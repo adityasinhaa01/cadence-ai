@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS: AppSettingsDTO = {
   leetcodeUsername: '',
   githubUsername: '',
   habitWarningTime: '22:00',
+  resumeSkills: '',
 };
 
 export function App() {
@@ -295,7 +296,11 @@ export function App() {
             onRefreshAll={loadAll}
           />
         ) : activeModule === 'scraper' ? (
-          <JobScraperView jobs={jobs} onRefreshAll={loadAll} />
+          <JobScraperView
+            jobs={jobs}
+            resumeSkills={settings.resumeSkills}
+            onRefreshAll={loadAll}
+          />
         ) : (
           <ModulePlaceholder
             module={activeModule}

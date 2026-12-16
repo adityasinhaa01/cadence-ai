@@ -239,11 +239,20 @@ export const api = {
     request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
 
   getJobs: () => request<{ jobs: ScrapedJobDTO[] }>('/jobs'),
+  uploadResumeText: (text: string) =>
+    request<{ skills: string[]; resumeSkills: string; extractedBy: string }>(
+      '/jobs/resume',
+      {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      }
+    ),
   scrapeJobs: () =>
     request<{
       jobs: ScrapedJobDTO[];
       scrapedCount: number;
       filteredBy: string;
+      sourcesUsed: string[];
     }>('/jobs/scrape', { method: 'POST' }),
   saveJobToCrm: (id: string) =>
     request<{ application: ApplicationDTO }>(`/jobs/${id}/save-to-crm`, {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, ChangeEvent } from 'react';
 import {
   Search,
   RefreshCw,
@@ -6,19 +6,86 @@ import {
   CalendarPlus,
   ExternalLink,
   Check,
+  Upload,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import type { ScrapedJobDTO } from '@cadence/shared';
 import { api } from '../lib/api';
 
 interface JobScraperViewProps {
   jobs: ScrapedJobDTO[];
+  resumeSkills: string;
   onRefreshAll: () => Promise<void>;
 }
 
-export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
+export function JobScraperView({
+  jobs,
+  resumeSkills,
+  onRefreshAll,
+}: JobScraperViewProps) {
   const [scraping, setScraping] = useState(false);
+  const [uploadingResume, setUploadingResume] = useState(false);
   const [query, setQuery] = useState('');
+  const [newSkill, setNewSkill] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
+
+  const skills = resumeSkills
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  async function handleResumeUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingResume(true);
+    setBanner(null);
+    try {
+      let text = '';
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Failed to read resume'));
+          reader.readAsDataURL(file);
+        });
+        const extracted = await api.extractPdfText(file.name, base64);
+        text = extracted.text;
+      } else {
+        text = await file.text();
+      }
+
+      if (!text.trim()) {
+        throw new Error('Could not extract text from resume');
+      }
+
+      const res = await api.uploadResumeText(text);
+      await onRefreshAll();
+      setBanner(
+        `Extracted ${res.skills.length} skills from ${file.name} (${res.extractedBy}). Click "Scrape Fresh Roles" to match jobs!`
+      );
+    } catch (err) {
+      setBanner(err instanceof Error ? err.message : 'Resume upload failed');
+    } finally {
+      setUploadingResume(false);
+      e.target.value = '';
+    }
+  }
+
+  async function handleRemoveSkill(skillToRemove: string) {
+    const next = skills.filter((s) => s !== skillToRemove).join(', ');
+    await api.updateSettings({ resumeSkills: next });
+    await onRefreshAll();
+  }
+
+  async function handleAddSkill() {
+    const trimmed = newSkill.trim();
+    if (!trimmed) return;
+    const next = Array.from(new Set([...skills, trimmed])).join(', ');
+    await api.updateSettings({ resumeSkills: next });
+    setNewSkill('');
+    await onRefreshAll();
+  }
 
   async function handleScrapeNow() {
     setScraping(true);
@@ -26,8 +93,12 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
     try {
       const res = await api.scrapeJobs();
       await onRefreshAll();
+      const srcInfo =
+        res.sourcesUsed && res.sourcesUsed.length > 0
+          ? ` across ${res.sourcesUsed.join(', ')}`
+          : '';
       setBanner(
-        `Scraped ${res.scrapedCount} new fresher/intern role(s) (filtered via ${res.filteredBy}).`
+        `Scraped ${res.scrapedCount} new fresher/intern role(s)${srcInfo} (${res.filteredBy}).`
       );
     } catch (err) {
       setBanner(err instanceof Error ? err.message : 'Job scrape failed');
@@ -39,13 +110,13 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
   async function handleSaveToCrm(jobId: string) {
     await api.saveJobToCrm(jobId);
     await onRefreshAll();
-    setBanner('Saved role to Internship CRM!');
+    setBanner('Saved role to Internship CRM.');
   }
 
   async function handleScheduleApply(jobId: string) {
     await api.scheduleJobApply(jobId);
     await onRefreshAll();
-    setBanner('Scheduled 45-min Apply block on your Calendar!');
+    setBanner('Scheduled 45-min Apply block on your Calendar.');
   }
 
   const filtered = jobs.filter((j) => {
@@ -54,44 +125,118 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
     return (
       j.company.toLowerCase().includes(q) ||
       j.role.toLowerCase().includes(q) ||
-      j.tags.toLowerCase().includes(q)
+      j.tags.toLowerCase().includes(q) ||
+      j.source.toLowerCase().includes(q)
     );
   });
 
   return (
     <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-6 sm:p-8">
-      <div className="max-w-5xl mx-auto space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="max-w-4xl mx-auto space-y-5">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-zinc-800">
           <div>
             <div className="flex items-center gap-2">
               <Search
                 className="w-5 h-5"
                 style={{ color: 'var(--accent-color)' }}
               />
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                Fresher & Intern Job Scraper
+              <h1 className="text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                Job & Internship Scraper
               </h1>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Aggregates open IT intern/new-grad roles, filters out senior listings, and offers 1-click Save to CRM or Schedule Apply.
+            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Aggregates Remotive, Arbeitnow, Jobicy, Himalayas, The Muse, Ashby & Greenhouse ATS feeds.
             </p>
           </div>
 
-          <button
-            onClick={handleScrapeNow}
-            disabled={scraping}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
-            style={{ backgroundColor: 'var(--accent-color)' }}
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${scraping ? 'animate-spin' : ''}`}
-            />
-            {scraping ? 'Scraping Feeds...' : 'Scrape Fresh Roles'}
-          </button>
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>
+                {uploadingResume ? 'Extracting…' : 'Upload Resume'}
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.txt,.md"
+                onChange={handleResumeUpload}
+                className="hidden"
+                disabled={uploadingResume}
+              />
+            </label>
+
+            <button
+              onClick={handleScrapeNow}
+              disabled={scraping}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-color)' }}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${scraping ? 'animate-spin' : ''}`}
+              />
+              {scraping ? 'Scraping…' : 'Scrape Fresh Roles'}
+            </button>
+          </div>
+        </div>
+
+        {/* Extracted Resume Skills Bar */}
+        <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>Resume Skills Filter ({skills.length})</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newSkill}
+                onChange={(e) => setNewSkill(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddSkill();
+                  }
+                }}
+                placeholder="Add skill…"
+                className="w-28 px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={handleAddSkill}
+                className="px-2 py-1 rounded-md text-[11px] font-medium border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+
+          {skills.length === 0 ? (
+            <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
+              Upload your resume (PDF/TXT) above to extract your tech stack and match jobs to your skills.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {skills.map((sk) => (
+                <span
+                  key={sk}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200"
+                >
+                  {sk}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSkill(sk)}
+                    className="text-zinc-400 hover:text-rose-500 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {banner && (
-          <div className="px-4 py-2.5 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/20">
+          <div className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[#FAF9F7] dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200">
             {banner}
           </div>
         )}
@@ -100,48 +245,48 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter by company, role, or tech stack (e.g., TypeScript, Intern, Backend)..."
-          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs"
+          placeholder="Filter by company, role, source, or tech stack…"
+          className="w-full px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[13px]"
         />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filtered.map((job) => (
             <div
               key={job.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60 p-4 flex flex-col justify-between gap-3"
+              className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7]/50 dark:bg-zinc-900/60 p-4 flex flex-col justify-between gap-3"
             >
               <div className="space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <div className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                       {job.role}
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                    <div className="text-[12px] text-zinc-600 dark:text-zinc-300">
                       {job.company} · {job.location}
                     </div>
                   </div>
-                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
-                    {job.matchScore}% Match
+                  <span className="shrink-0 px-2 py-0.5 rounded text-[11px] font-mono-num font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+                    {job.matchScore}%
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                  <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <span className="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-zinc-800 font-mono-num">
                     {job.source}
                   </span>
-                  {job.tags && <span>{job.tags}</span>}
+                  {job.tags && <span className="truncate">{job.tags}</span>}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-200/70 dark:border-zinc-800">
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleSaveToCrm(job.id)}
                     disabled={job.savedToCrm}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
                       job.savedToCrm
                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                        : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        : 'border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:bg-stone-50 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {job.savedToCrm ? (
@@ -158,10 +303,10 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
                   <button
                     onClick={() => handleScheduleApply(job.id)}
                     disabled={job.scheduledApply}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
                       job.scheduledApply
                         ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
-                        : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        : 'border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:bg-stone-50 dark:hover:bg-zinc-800'
                     }`}
                   >
                     <CalendarPlus className="w-3 h-3" />
@@ -173,7 +318,7 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
                   href={job.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                 >
                   Open <ExternalLink className="w-3 h-3" />
                 </a>

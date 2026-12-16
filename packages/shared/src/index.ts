@@ -72,6 +72,7 @@ export interface AppSettingsDTO {
   leetcodeUsername: string;
   githubUsername: string;
   habitWarningTime: string;
+  resumeSkills: string;
 }
 
 export const CreateCalendarSchema = z.object({
@@ -124,6 +125,7 @@ export const UpdateSettingsSchema = z.object({
   leetcodeUsername: z.string().max(80).optional(),
   githubUsername: z.string().max(80).optional(),
   habitWarningTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  resumeSkills: z.string().max(2000).optional(),
 });
 
 export const ACCENT_COLORS: Record<

@@ -1,9 +1,17 @@
 import { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '../db/index.js';
-import { applications, events, scrapedJobs } from '../db/schema.js';
-import { scrapeAndFilterFresherJobs } from '../services/scraper.js';
+import { applications, events, scrapedJobs, settings } from '../db/schema.js';
+import {
+  extractSkillsFromResume,
+  scrapeAndFilterFresherJobs,
+} from '../services/scraper.js';
+
+const ResumeTextSchema = z.object({
+  text: z.string().min(5).max(50000),
+});
 
 export async function jobRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/jobs', async () => {
@@ -14,8 +22,40 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
     return { jobs: rows };
   });
 
+  app.post('/api/jobs/resume', async (req, reply) => {
+    const parsed = ResumeTextSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+
+    const { skills, extractedBy } = await extractSkillsFromResume(
+      parsed.data.text
+    );
+    const now = new Date().toISOString();
+    const skillsCsv = skills.join(', ');
+
+    await db
+      .insert(settings)
+      .values({ key: 'resumeSkills', value: skillsCsv, updatedAt: now })
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { value: skillsCsv, updatedAt: now },
+      });
+
+    return { skills, resumeSkills: skillsCsv, extractedBy };
+  });
+
   app.post('/api/jobs/scrape', async () => {
-    const result = await scrapeAndFilterFresherJobs();
+    const [skillRow] = await db
+      .select()
+      .from(settings)
+      .where(eq(settings.key, 'resumeSkills'));
+    const userSkills = (skillRow?.value || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const result = await scrapeAndFilterFresherJobs(userSkills);
     const rows = await db
       .select()
       .from(scrapedJobs)

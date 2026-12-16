@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS: AppSettingsDTO = {
   leetcodeUsername: '',
   githubUsername: '',
   habitWarningTime: '22:00',
+  resumeSkills: '',
 };
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
@@ -33,6 +34,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       leetcodeUsername: map.leetcodeUsername ?? DEFAULT_SETTINGS.leetcodeUsername,
       githubUsername: map.githubUsername ?? DEFAULT_SETTINGS.githubUsername,
       habitWarningTime: map.habitWarningTime || DEFAULT_SETTINGS.habitWarningTime,
+      resumeSkills: map.resumeSkills ?? DEFAULT_SETTINGS.resumeSkills,
     };
     return { settings: result };
   });
