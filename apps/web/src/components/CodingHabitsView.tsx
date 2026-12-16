@@ -162,11 +162,11 @@ export function CodingHabitsView({
                 className="w-5 h-5"
                 style={{ color: 'var(--accent-color)' }}
               />
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                 Verified Coding & Habit Alarms
               </h1>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Live LeetCode & GitHub verification with pre-{habitWarningTime} native desktop warning alarms.
             </p>
           </div>
@@ -174,7 +174,7 @@ export function CodingHabitsView({
           <div className="flex items-center gap-2">
             <button
               onClick={handleTestAlarm}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-800 hover:bg-[#FAF9F7] dark:hover:bg-stone-900 cursor-pointer"
             >
               <BellRing className="w-3.5 h-3.5 text-amber-500" />
               Test Native Alarm
@@ -224,18 +224,18 @@ export function CodingHabitsView({
             return (
               <div
                 key={habit.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 p-5 space-y-3"
+                className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
                       <Icon className={`w-4 h-4 ${iconColor}`} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                         {label}
                       </h3>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                         {username ? `@${username}` : 'Username not set'}
                       </div>
                     </div>
@@ -246,7 +246,7 @@ export function CodingHabitsView({
                   </span>
                 </div>
 
-                <div className="text-xs text-slate-600 dark:text-slate-300">
+                <div className="text-xs text-zinc-600 dark:text-zinc-300">
                   {habit.lastDetails}
                 </div>
 
@@ -263,7 +263,7 @@ export function CodingHabitsView({
                         Pre-{habit.warningTime} Alarm Active!
                       </span>
                     ) : (
-                      <span className="text-slate-500 dark:text-slate-400">
+                      <span className="text-zinc-500 dark:text-zinc-400">
                         Pending ({habit.currentCount}/{habit.targetCount}) · Alarm at {habit.warningTime}
                       </span>
                     )}
@@ -286,15 +286,15 @@ export function CodingHabitsView({
 
         {/* LeetCode Goal / Milestone Planner */}
         {leetcode && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-amber-500" />
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                     LeetCode Goal & Milestone Planner
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {leetcode.goalTotalQuestions > 0 && leetcode.goalDays > 0
                       ? `Milestone: ${leetcode.goalTotalQuestions} problems in ${leetcode.goalDays} days (${leetcode.targetCount}/day avg)`
                       : `Daily Target: ${leetcode.targetCount} problem(s)/day`}
@@ -312,7 +312,7 @@ export function CodingHabitsView({
                       });
                       await onRefreshAll();
                     }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-700 hover:bg-[#FAF9F7] dark:hover:bg-stone-800 cursor-pointer"
                   >
                     +1 Milestone Progress ({leetcode.goalSolvedTotal}/{leetcode.goalTotalQuestions})
                   </button>
@@ -320,7 +320,7 @@ export function CodingHabitsView({
                 <button
                   type="button"
                   onClick={() => setEditingLcGoal((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-700 hover:bg-[#FAF9F7] dark:hover:bg-stone-800 cursor-pointer"
                 >
                   {editingLcGoal ? 'Close' : 'Configure Goal'}
                 </button>
@@ -329,7 +329,7 @@ export function CodingHabitsView({
 
             {leetcode.goalTotalQuestions > 0 && (
               <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                   <span>
                     Milestone Progress: {leetcode.goalSolvedTotal} /{' '}
                     {leetcode.goalTotalQuestions} solved
@@ -345,7 +345,7 @@ export function CodingHabitsView({
                     %
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-amber-500 transition-all"
                     style={{
@@ -366,16 +366,16 @@ export function CodingHabitsView({
             {editingLcGoal && (
               <form
                 onSubmit={handleSaveLcGoal}
-                className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3"
+                className="pt-3 border-t border-stone-100 dark:border-zinc-800 space-y-3"
               >
-                <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1">
+                <div className="inline-flex rounded-lg bg-stone-100 dark:bg-zinc-800 p-1">
                   <button
                     type="button"
                     onClick={() => setGoalMode('milestone')}
                     className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
                       goalMode === 'milestone'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs'
-                        : 'text-slate-500 dark:text-slate-400'
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                        : 'text-zinc-500 dark:text-zinc-400'
                     }`}
                   >
                     Milestone (Questions ÷ Days)
@@ -385,8 +385,8 @@ export function CodingHabitsView({
                     onClick={() => setGoalMode('direct')}
                     className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
                       goalMode === 'direct'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs'
-                        : 'text-slate-500 dark:text-slate-400'
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                        : 'text-zinc-500 dark:text-zinc-400'
                     }`}
                   >
                     Direct Problems / Day
@@ -396,7 +396,7 @@ export function CodingHabitsView({
                 {goalMode === 'milestone' ? (
                   <div className="flex flex-wrap items-end gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                         Total Questions to Solve
                       </label>
                       <input
@@ -406,11 +406,11 @@ export function CodingHabitsView({
                         required
                         value={totalQs}
                         onChange={(e) => setTotalQs(Number(e.target.value))}
-                        className="w-36 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+                        className="w-36 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                         Days in Hand
                       </label>
                       <input
@@ -420,7 +420,7 @@ export function CodingHabitsView({
                         required
                         value={totalDays}
                         onChange={(e) => setTotalDays(Number(e.target.value))}
-                        className="w-32 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+                        className="w-32 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
                       />
                     </div>
                     <div className="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs font-medium">
@@ -443,7 +443,7 @@ export function CodingHabitsView({
                 ) : (
                   <div className="flex flex-wrap items-end gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                         Problems per Day
                       </label>
                       <input
@@ -455,7 +455,7 @@ export function CodingHabitsView({
                         onChange={(e) =>
                           setDirectPerDay(Number(e.target.value))
                         }
-                        className="w-32 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+                        className="w-32 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
                       />
                     </div>
                     <button
@@ -474,13 +474,13 @@ export function CodingHabitsView({
         )}
 
         {/* Custom Daily Goals */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 Custom Daily Goals
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Track additional coding, reading, or interview prep habits with pre-{habitWarningTime} alarms.
               </p>
             </div>
@@ -493,7 +493,7 @@ export function CodingHabitsView({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Solve 2 System Design case studies"
-              className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+              className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
             />
             <input
               type="number"
@@ -501,7 +501,7 @@ export function CodingHabitsView({
               max={20}
               value={targetCount}
               onChange={(e) => setTargetCount(Number(e.target.value))}
-              className="w-20 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+              className="w-20 px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
               title="Daily target count"
             />
             <button
@@ -516,7 +516,7 @@ export function CodingHabitsView({
           </form>
 
           {customHabits.length === 0 ? (
-            <p className="text-xs text-slate-400 py-2">
+            <p className="text-xs text-zinc-400 py-2">
               No custom goals yet. Add one above!
             </p>
           ) : (
@@ -526,13 +526,13 @@ export function CodingHabitsView({
                 return (
                   <div
                     key={h.id}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+                    className="px-3.5 py-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate">
                         {h.name}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                         Progress: {h.currentCount}/{h.targetCount} · Streak: {h.streak}d
                       </div>
                     </div>
@@ -543,7 +543,7 @@ export function CodingHabitsView({
                         className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
                           met
                             ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                            : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            : 'border border-stone-200 dark:border-zinc-700 hover:bg-[#FAF9F7] dark:hover:bg-stone-800'
                         }`}
                       >
                         {met ? 'Met ✓' : '+1 Done'}
@@ -553,7 +553,7 @@ export function CodingHabitsView({
                         className={`p-1.5 rounded-md border text-xs cursor-pointer ${
                           h.alarmEnabled
                             ? 'border-amber-200 text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/20'
-                            : 'border-slate-200 text-slate-400 dark:border-slate-700'
+                            : 'border-stone-200 text-zinc-400 dark:border-zinc-700'
                         }`}
                         title={
                           h.alarmEnabled ? 'Alarm enabled' : 'Alarm muted'
@@ -563,7 +563,7 @@ export function CodingHabitsView({
                       </button>
                       <button
                         onClick={() => handleDelete(h.id)}
-                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1.5 rounded-md text-zinc-400 hover:text-rose-600 cursor-pointer"
                         title="Delete goal"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
