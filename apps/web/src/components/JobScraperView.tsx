@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
   Square,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { ScrapedJobDTO } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -18,6 +19,21 @@ interface JobScraperViewProps {
   jobs: ScrapedJobDTO[];
   resumeSkills: string;
   onRefreshAll: () => Promise<void>;
+}
+
+const INDIA_REGEX =
+  /\b(india|bengaluru|bangalore|mumbai|delhi|ncr|hyderabad|pune|chennai|noida|gurugram|gurgaon|kolkata|ahmedabad)\b/i;
+const USA_REGEX =
+  /\b(usa|u\.s\.|united states|san francisco|sf|new york|nyc|seattle|austin|boston|california)\b/i;
+const EUROPE_REGEX =
+  /\b(europe|eu|uk|united kingdom|london|berlin|germany|france|netherlands|amsterdam|ireland|dublin|spain|poland)\b/i;
+
+type LocationFilter = 'india' | 'outside_india' | 'usa' | 'europe' | 'worldwide';
+type ExperienceFilter = 'intern' | 'fresher' | 'mid';
+type WorkModeFilter = 'remote' | 'hybrid' | 'onsite';
+
+function toggleInList<T>(list: T[], val: T): T[] {
+  return list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
 }
 
 export function JobScraperView({
@@ -37,6 +53,10 @@ export function JobScraperView({
   const [query, setQuery] = useState('');
   const [newSkill, setNewSkill] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(true);
+  const [locationFilters, setLocationFilters] = useState<LocationFilter[]>([]);
+  const [expFilters, setExpFilters] = useState<ExperienceFilter[]>([]);
+  const [workModeFilters, setWorkModeFilters] = useState<WorkModeFilter[]>([]);
 
   useEffect(() => {
     if (!scrapeProgress?.isRunning) return;
@@ -154,14 +174,73 @@ export function JobScraperView({
 
   const filtered = jobs.filter((j) => {
     const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      j.company.toLowerCase().includes(q) ||
-      j.role.toLowerCase().includes(q) ||
-      j.tags.toLowerCase().includes(q) ||
-      j.source.toLowerCase().includes(q)
-    );
+    if (q) {
+      const textMatch =
+        j.company.toLowerCase().includes(q) ||
+        j.role.toLowerCase().includes(q) ||
+        j.tags.toLowerCase().includes(q) ||
+        j.location.toLowerCase().includes(q) ||
+        j.source.toLowerCase().includes(q);
+      if (!textMatch) return false;
+    }
+
+    const locText = `${j.location} ${j.tags}`;
+    if (locationFilters.length > 0) {
+      const isIndia = INDIA_REGEX.test(locText);
+      const isUsa = USA_REGEX.test(locText);
+      const isEurope = EUROPE_REGEX.test(locText);
+      const isWorldwide = /\b(worldwide|anywhere|global)\b/i.test(locText);
+
+      const matchesLoc = locationFilters.some((lf) => {
+        if (lf === 'india') return isIndia;
+        if (lf === 'outside_india') return !isIndia;
+        if (lf === 'usa') return isUsa;
+        if (lf === 'europe') return isEurope;
+        if (lf === 'worldwide') return isWorldwide;
+        return false;
+      });
+      if (!matchesLoc) return false;
+    }
+
+    const roleText = `${j.role} ${j.tags}`.toLowerCase();
+    if (expFilters.length > 0) {
+      const isIntern = /\b(intern|internship|trainee|apprentice)\b/i.test(
+        roleText
+      );
+      const isFresher =
+        /\b(fresher|new\s*grad|junior|jr\.?|entry|graduate|associate|sde[\s-]*1|0-1)\b/i.test(
+          roleText
+        );
+      const matchesExp = expFilters.some((ef) => {
+        if (ef === 'intern') return isIntern;
+        if (ef === 'fresher') return isFresher;
+        if (ef === 'mid') return !isIntern && !isFresher;
+        return false;
+      });
+      if (!matchesExp) return false;
+    }
+
+    const modeText = `${j.location} ${j.role} ${j.tags}`.toLowerCase();
+    if (workModeFilters.length > 0) {
+      const isHybrid = /\bhybrid\b/i.test(modeText);
+      const isRemote =
+        !isHybrid && /\b(remote|wfh|work from home|anywhere)\b/i.test(modeText);
+      const isOnsite = !isHybrid && !isRemote;
+
+      const matchesMode = workModeFilters.some((wm) => {
+        if (wm === 'remote') return isRemote;
+        if (wm === 'hybrid') return isHybrid;
+        if (wm === 'onsite') return isOnsite;
+        return false;
+      });
+      if (!matchesMode) return false;
+    }
+
+    return true;
   });
+
+  const activeFilterCount =
+    locationFilters.length + expFilters.length + workModeFilters.length;
 
   return (
     <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-6 sm:p-8">
@@ -292,13 +371,164 @@ export function JobScraperView({
           </div>
         )}
 
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter by company, role, source, or tech stack…"
-          className="w-full px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[13px]"
-        />
+        {/* Search + Multi-Filter Toggle */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search company, role, location, or tech stack…"
+              className="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[13px]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[12px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>
+                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              </span>
+            </button>
+            <span className="text-[12px] font-mono-num text-zinc-500 dark:text-zinc-400">
+              {filtered.length}/{jobs.length} roles
+            </span>
+          </div>
+
+          {showFilters && (
+            <div className="p-3.5 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Multi-Select Filters (Combine Any)
+                </span>
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationFilters([]);
+                      setExpFilters([]);
+                      setWorkModeFilters([]);
+                    }}
+                    className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
+                {/* Location / Area */}
+                <div className="space-y-1.5">
+                  <div className="font-medium text-zinc-600 dark:text-zinc-400">
+                    Area / Country
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'india', label: 'India' },
+                        { id: 'outside_india', label: 'Outside India' },
+                        { id: 'usa', label: 'USA' },
+                        { id: 'europe', label: 'Europe / UK' },
+                        { id: 'worldwide', label: 'Worldwide' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = locationFilters.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setLocationFilters((prev) =>
+                              toggleInList(prev, opt.id)
+                            )
+                          }
+                          className={`px-2 py-1 rounded-md font-medium border transition cursor-pointer ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 border-stone-200 dark:border-zinc-700 hover:bg-stone-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Experience */}
+                <div className="space-y-1.5">
+                  <div className="font-medium text-zinc-600 dark:text-zinc-400">
+                    Experience Level
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'intern', label: 'Intern' },
+                        { id: 'fresher', label: 'Fresher / Entry (0–1y)' },
+                        { id: 'mid', label: '1–3+ yrs / General' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = expFilters.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setExpFilters((prev) => toggleInList(prev, opt.id))
+                          }
+                          className={`px-2 py-1 rounded-md font-medium border transition cursor-pointer ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 border-stone-200 dark:border-zinc-700 hover:bg-stone-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Work Mode */}
+                <div className="space-y-1.5">
+                  <div className="font-medium text-zinc-600 dark:text-zinc-400">
+                    Work Mode
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'remote', label: 'Remote' },
+                        { id: 'hybrid', label: 'Hybrid' },
+                        { id: 'onsite', label: 'On-site' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = workModeFilters.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setWorkModeFilters((prev) =>
+                              toggleInList(prev, opt.id)
+                            )
+                          }
+                          className={`px-2 py-1 rounded-md font-medium border transition cursor-pointer ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 border-stone-200 dark:border-zinc-700 hover:bg-stone-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filtered.map((job) => (
