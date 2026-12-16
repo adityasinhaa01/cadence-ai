@@ -25,6 +25,7 @@ import { CodingHabitsView } from './components/CodingHabitsView';
 import { InternshipCrmView } from './components/InternshipCrmView';
 import { JobScraperView } from './components/JobScraperView';
 import { TodoListView } from './components/TodoListView';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const DEFAULT_SETTINGS: AppSettingsDTO = {
   theme: 'light',
@@ -239,6 +240,7 @@ export function App() {
           onOpenNewCalendar={() => setCalendarModalOpen(true)}
         />
 
+        <ErrorBoundary onReset={() => setActiveModule('calendar')}>
         {activeModule === 'calendar' ? (
           <CalendarGrid
             view={viewMode}
@@ -300,6 +302,7 @@ export function App() {
             onBackToCalendar={() => setActiveModule('calendar')}
           />
         )}
+        </ErrorBoundary>
 
         <RightSidebar
           collapsed={rightCollapsed}

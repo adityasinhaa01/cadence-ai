@@ -74,10 +74,11 @@ export function TodoListView({
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [sortBy, setSortBy] = useState<SortBy>('time');
   const [showCompleted, setShowCompleted] = useState(true);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const calMap = useMemo(() => {
     const m = new Map<string, CalendarDTO>();
-    for (const c of calendars) m.set(c.id, c);
+    for (const c of calendars || []) m.set(c.id, c);
     return m;
   }, [calendars]);
 
@@ -86,7 +87,7 @@ export function TodoListView({
     const items: UnifiedTodoItem[] = [];
 
     // 1. Calendar Events (including AI Exam blocks, CRM OAs/Interviews, Scraper Apply blocks, Personal tasks)
-    for (const evt of events) {
+    for (const evt of events || []) {
       const cal = calMap.get(evt.calendarId);
       const src: Exclude<SourceFilter, 'all'> =
         evt.sourceModule === 'exam_planner'
@@ -105,7 +106,7 @@ export function TodoListView({
           evt.description ? ` · ${evt.description}` : ''
         }`,
         source: src,
-        timeIso: evt.startTime,
+        timeIso: evt.startTime || null,
         completed: evt.status === 'completed',
         color: cal?.color || '#64748b',
         rawEvent: evt,
@@ -113,17 +114,17 @@ export function TodoListView({
     }
 
     // 2. Coding & Habit Goals (LeetCode, GitHub, Custom Goals)
-    for (const h of habits) {
+    for (const h of habits || []) {
       const met = h.currentCount >= h.targetCount;
       const warnDate = new Date();
       const [hh, mm] = (h.warningTime || '22:00').split(':').map(Number);
-      warnDate.setHours(hh || 22, mm || 0, 0, 0);
+      warnDate.setHours(Number.isFinite(hh) ? hh : 22, Number.isFinite(mm) ? mm : 0, 0, 0);
 
       items.push({
         id: `habit:${h.id}`,
         kind: 'habit',
         title: `${h.name} (${h.currentCount}/${h.targetCount})`,
-        subtitle: `Habit Goal · Streak: ${h.streak}d · Due by ${h.warningTime}`,
+        subtitle: `Habit Goal · Streak: ${h.streak}d · Due by ${h.warningTime || '22:00'}`,
         source: 'habit_alarm',
         timeIso: warnDate.toISOString(),
         completed: met,
@@ -133,15 +134,15 @@ export function TodoListView({
     }
 
     // 3. Exam Plan Topics (from AI Exam Planner)
-    for (const plan of examPlans) {
-      for (const topic of plan.topics) {
+    for (const plan of examPlans || []) {
+      for (const topic of plan.topics || []) {
         items.push({
           id: `topic:${topic.id}`,
           kind: 'exam_topic',
           title: `${plan.subject}: ${topic.title}`,
           subtitle: `AI Exam Topic · Weight ${topic.weight}/5 · Exam ${plan.examDate}`,
           source: 'exam_planner',
-          timeIso: `${plan.examDate}T09:00:00.000Z`,
+          timeIso: plan.examDate ? `${plan.examDate}T09:00:00.000Z` : null,
           completed: topic.status === 'completed',
           color: '#3b82f6',
           rawTopicId: topic.id,
@@ -150,14 +151,14 @@ export function TodoListView({
     }
 
     // 4. CRM Applications without a scheduled calendar event (Saved / Applied)
-    for (const app of applications) {
-      if (app.calendarEventId) continue; // Already represented via Calendar event
+    for (const app of applications || []) {
+      if (app.calendarEventId) continue;
       if (app.stage === 'rejected' || app.stage === 'offer') continue;
       items.push({
         id: `app:${app.id}`,
         kind: 'crm_app',
         title: `Follow up: ${app.role} @ ${app.company}`,
-        subtitle: `Internship CRM · Stage: ${app.stage.toUpperCase()}`,
+        subtitle: `Internship CRM · Stage: ${(app.stage || 'saved').toUpperCase()}`,
         source: 'crm',
         timeIso: null,
         completed: false,
@@ -208,6 +209,7 @@ export function TodoListView({
     e.preventDefault();
     if (!title.trim() || adding) return;
     setAdding(true);
+    setErrorBanner(null);
     try {
       const start = new Date(`${dateStr}T${timeStr}:00`);
       const end = new Date(start.getTime() + durationMins * 60_000);
@@ -221,37 +223,51 @@ export function TodoListView({
       });
       setTitle('');
       await onRefreshAll();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to add task');
     } finally {
       setAdding(false);
     }
   }
 
   async function handleToggleItem(item: UnifiedTodoItem) {
-    if (item.kind === 'event' && item.rawEvent) {
-      await api.updateEvent(item.rawEvent.id, {
-        status: item.completed ? 'scheduled' : 'completed',
-      });
-      await onRefreshAll();
-    } else if (item.kind === 'habit' && item.rawHabit) {
-      await api.updateHabit(item.rawHabit.id, {
-        currentCount: item.completed
-          ? 0
-          : item.rawHabit.currentCount + 1,
-      });
-      await onRefreshAll();
-    } else if (item.kind === 'exam_topic' && item.rawTopicId) {
-      await api.updateExamTopic(
-        item.rawTopicId,
-        item.completed ? 'scheduled' : 'completed'
+    setErrorBanner(null);
+    try {
+      if (item.kind === 'event' && item.rawEvent) {
+        await api.updateEvent(item.rawEvent.id, {
+          status: item.completed ? 'scheduled' : 'completed',
+        });
+        await onRefreshAll();
+      } else if (item.kind === 'habit' && item.rawHabit) {
+        await api.updateHabit(item.rawHabit.id, {
+          currentCount: item.completed ? 0 : item.rawHabit.currentCount + 1,
+        });
+        await onRefreshAll();
+      } else if (item.kind === 'exam_topic' && item.rawTopicId) {
+        await api.updateExamTopic(
+          item.rawTopicId,
+          item.completed ? 'scheduled' : 'completed'
+        );
+        await onRefreshAll();
+      }
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : 'Failed to update task'
       );
-      await onRefreshAll();
     }
   }
 
   async function handleDeleteItem(item: UnifiedTodoItem) {
-    if (item.kind === 'event' && item.rawEvent) {
-      await api.deleteEvent(item.rawEvent.id);
-      await onRefreshAll();
+    setErrorBanner(null);
+    try {
+      if (item.kind === 'event' && item.rawEvent) {
+        await api.deleteEvent(item.rawEvent.id);
+        await onRefreshAll();
+      }
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : 'Failed to delete task'
+      );
     }
   }
 
@@ -288,6 +304,12 @@ export function TodoListView({
             View on Calendar
           </button>
         </div>
+
+        {errorBanner && (
+          <div className="px-4 py-2.5 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20">
+            {errorBanner}
+          </div>
+        )}
 
         {/* Add Custom Task with Date & Time */}
         <form
