@@ -1,0 +1,104 @@
+import { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
+import { desc, eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { applications, events, scrapedJobs } from '../db/schema.js';
+import { scrapeAndFilterFresherJobs } from '../services/scraper.js';
+
+export async function jobRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/api/jobs', async () => {
+    const rows = await db
+      .select()
+      .from(scrapedJobs)
+      .orderBy(desc(scrapedJobs.matchScore));
+    return { jobs: rows };
+  });
+
+  app.post('/api/jobs/scrape', async () => {
+    const result = await scrapeAndFilterFresherJobs();
+    const rows = await db
+      .select()
+      .from(scrapedJobs)
+      .orderBy(desc(scrapedJobs.matchScore));
+    return {
+      jobs: rows,
+      ...result,
+    };
+  });
+
+  app.post('/api/jobs/:id/save-to-crm', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const [job] = await db
+      .select()
+      .from(scrapedJobs)
+      .where(eq(scrapedJobs.id, id));
+    if (!job) {
+      return reply.status(404).send({ error: 'Job not found' });
+    }
+
+    const now = new Date().toISOString();
+    const appId = `app-${crypto.randomUUID().slice(0, 8)}`;
+    const appRow = {
+      id: appId,
+      company: job.company,
+      role: job.role,
+      location: job.location,
+      stage: 'saved',
+      oaDeadline: null,
+      interviewTime: null,
+      jobUrl: job.url,
+      notes: `Saved from Job Scraper (${job.matchScore}% match · ${job.tags})`,
+      calendarEventId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await db.insert(applications).values(appRow);
+    await db
+      .update(scrapedJobs)
+      .set({ savedToCrm: true })
+      .where(eq(scrapedJobs.id, id));
+
+    return reply.status(201).send({ application: appRow });
+  });
+
+  app.post('/api/jobs/:id/schedule-apply', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const [job] = await db
+      .select()
+      .from(scrapedJobs)
+      .where(eq(scrapedJobs.id, id));
+    if (!job) {
+      return reply.status(404).send({ error: 'Job not found' });
+    }
+
+    const now = new Date();
+    const start = new Date(now);
+    start.setHours(Math.min(20, Math.max(10, now.getHours() + 1)), 0, 0, 0);
+    const end = new Date(start.getTime() + 45 * 60_000);
+    const nowIso = now.toISOString();
+
+    const evtRow = {
+      id: `evt-${crypto.randomUUID().slice(0, 8)}`,
+      calendarId: 'cal-scraper',
+      title: `Apply: ${job.role} @ ${job.company}`,
+      description: `${job.location} · ${job.url}`,
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+      allDay: false,
+      status: 'scheduled',
+      sourceModule: 'scraper',
+      metadataJson: JSON.stringify({ jobId: job.id }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    await db.insert(events).values(evtRow);
+    await db
+      .update(scrapedJobs)
+      .set({ scheduledApply: true })
+      .where(eq(scrapedJobs.id, id));
+
+    return reply.status(201).send({ event: evtRow });
+  });
+}

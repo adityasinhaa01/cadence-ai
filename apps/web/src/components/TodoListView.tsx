@@ -1,0 +1,526 @@
+import { useMemo, useState, FormEvent } from 'react';
+import {
+  CheckSquare,
+  CheckCircle2,
+  Circle,
+  Plus,
+  Trash2,
+  Clock,
+  Calendar as CalendarIcon,
+  GraduationCap,
+  Terminal,
+  Briefcase,
+  SlidersHorizontal,
+} from 'lucide-react';
+import type {
+  ApplicationDTO,
+  CalendarDTO,
+  CalendarEventDTO,
+  ExamPlanDTO,
+  HabitDTO,
+} from '@cadence/shared';
+import { api } from '../lib/api';
+import { formatTimeShort, isSameDay } from '../lib/dateUtils';
+
+interface TodoListViewProps {
+  events: CalendarEventDTO[];
+  calendars: CalendarDTO[];
+  examPlans: ExamPlanDTO[];
+  habits: HabitDTO[];
+  applications: ApplicationDTO[];
+  onRefreshAll: () => Promise<void>;
+  onOpenCalendar: () => void;
+}
+
+type DateScope = 'today' | 'upcoming' | 'all';
+type SourceFilter = 'all' | 'personal' | 'exam_planner' | 'habit_alarm' | 'crm';
+type SortBy = 'time' | 'source' | 'status';
+
+interface UnifiedTodoItem {
+  id: string;
+  kind: 'event' | 'habit' | 'exam_topic' | 'crm_app';
+  title: string;
+  subtitle: string;
+  source: Exclude<SourceFilter, 'all'>;
+  timeIso: string | null;
+  completed: boolean;
+  color: string;
+  rawEvent?: CalendarEventDTO;
+  rawHabit?: HabitDTO;
+  rawTopicId?: string;
+}
+
+export function TodoListView({
+  events,
+  calendars,
+  examPlans,
+  habits,
+  applications,
+  onRefreshAll,
+  onOpenCalendar,
+}: TodoListViewProps) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  // Add Task form state
+  const [title, setTitle] = useState('');
+  const [dateStr, setDateStr] = useState(todayStr);
+  const [timeStr, setTimeStr] = useState('17:00');
+  const [durationMins, setDurationMins] = useState(60);
+  const [calendarId, setCalendarId] = useState('cal-personal');
+  const [adding, setAdding] = useState(false);
+
+  // Config / Filter state
+  const [dateScope, setDateScope] = useState<DateScope>('all');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [sortBy, setSortBy] = useState<SortBy>('time');
+  const [showCompleted, setShowCompleted] = useState(true);
+
+  const calMap = useMemo(() => {
+    const m = new Map<string, CalendarDTO>();
+    for (const c of calendars) m.set(c.id, c);
+    return m;
+  }, [calendars]);
+
+  // Build unified items synced across all modules
+  const unifiedItems = useMemo<UnifiedTodoItem[]>(() => {
+    const items: UnifiedTodoItem[] = [];
+
+    // 1. Calendar Events (including AI Exam blocks, CRM OAs/Interviews, Scraper Apply blocks, Personal tasks)
+    for (const evt of events) {
+      const cal = calMap.get(evt.calendarId);
+      const src: Exclude<SourceFilter, 'all'> =
+        evt.sourceModule === 'exam_planner'
+          ? 'exam_planner'
+          : evt.sourceModule === 'habit_alarm'
+          ? 'habit_alarm'
+          : evt.sourceModule === 'crm' || evt.sourceModule === 'scraper'
+          ? 'crm'
+          : 'personal';
+
+      items.push({
+        id: `evt:${evt.id}`,
+        kind: 'event',
+        title: evt.title,
+        subtitle: `${cal?.name || 'Calendar'}${
+          evt.description ? ` · ${evt.description}` : ''
+        }`,
+        source: src,
+        timeIso: evt.startTime,
+        completed: evt.status === 'completed',
+        color: cal?.color || '#64748b',
+        rawEvent: evt,
+      });
+    }
+
+    // 2. Coding & Habit Goals (LeetCode, GitHub, Custom Goals)
+    for (const h of habits) {
+      const met = h.currentCount >= h.targetCount;
+      const warnDate = new Date();
+      const [hh, mm] = (h.warningTime || '22:00').split(':').map(Number);
+      warnDate.setHours(hh || 22, mm || 0, 0, 0);
+
+      items.push({
+        id: `habit:${h.id}`,
+        kind: 'habit',
+        title: `${h.name} (${h.currentCount}/${h.targetCount})`,
+        subtitle: `Habit Goal · Streak: ${h.streak}d · Due by ${h.warningTime}`,
+        source: 'habit_alarm',
+        timeIso: warnDate.toISOString(),
+        completed: met,
+        color: '#10b981',
+        rawHabit: h,
+      });
+    }
+
+    // 3. Exam Plan Topics (from AI Exam Planner)
+    for (const plan of examPlans) {
+      for (const topic of plan.topics) {
+        items.push({
+          id: `topic:${topic.id}`,
+          kind: 'exam_topic',
+          title: `${plan.subject}: ${topic.title}`,
+          subtitle: `AI Exam Topic · Weight ${topic.weight}/5 · Exam ${plan.examDate}`,
+          source: 'exam_planner',
+          timeIso: `${plan.examDate}T09:00:00.000Z`,
+          completed: topic.status === 'completed',
+          color: '#3b82f6',
+          rawTopicId: topic.id,
+        });
+      }
+    }
+
+    // 4. CRM Applications without a scheduled calendar event (Saved / Applied)
+    for (const app of applications) {
+      if (app.calendarEventId) continue; // Already represented via Calendar event
+      if (app.stage === 'rejected' || app.stage === 'offer') continue;
+      items.push({
+        id: `app:${app.id}`,
+        kind: 'crm_app',
+        title: `Follow up: ${app.role} @ ${app.company}`,
+        subtitle: `Internship CRM · Stage: ${app.stage.toUpperCase()}`,
+        source: 'crm',
+        timeIso: null,
+        completed: false,
+        color: '#6366f1',
+      });
+    }
+
+    return items;
+  }, [events, calMap, habits, examPlans, applications]);
+
+  const filteredItems = useMemo(() => {
+    const now = new Date();
+    const weekLater = new Date(now.getTime() + 7 * 86400_000);
+
+    return unifiedItems
+      .filter((item) => {
+        if (!showCompleted && item.completed) return false;
+        if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
+
+        if (dateScope === 'today') {
+          if (!item.timeIso) return true;
+          return isSameDay(new Date(item.timeIso), now);
+        }
+        if (dateScope === 'upcoming') {
+          if (!item.timeIso) return true;
+          const d = new Date(item.timeIso);
+          return d >= new Date(now.setHours(0, 0, 0, 0)) && d <= weekLater;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'status') {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        }
+        if (sortBy === 'source') {
+          const cmp = a.source.localeCompare(b.source);
+          if (cmp !== 0) return cmp;
+        }
+        // Default: time
+        if (a.timeIso && b.timeIso) return a.timeIso.localeCompare(b.timeIso);
+        if (a.timeIso) return -1;
+        if (b.timeIso) return 1;
+        return a.title.localeCompare(b.title);
+      });
+  }, [unifiedItems, showCompleted, sourceFilter, dateScope, sortBy]);
+
+  async function handleAddTask(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || adding) return;
+    setAdding(true);
+    try {
+      const start = new Date(`${dateStr}T${timeStr}:00`);
+      const end = new Date(start.getTime() + durationMins * 60_000);
+      await api.createEvent({
+        calendarId,
+        title: title.trim(),
+        description: 'Added via To-Do List',
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+        status: 'scheduled',
+      });
+      setTitle('');
+      await onRefreshAll();
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleToggleItem(item: UnifiedTodoItem) {
+    if (item.kind === 'event' && item.rawEvent) {
+      await api.updateEvent(item.rawEvent.id, {
+        status: item.completed ? 'scheduled' : 'completed',
+      });
+      await onRefreshAll();
+    } else if (item.kind === 'habit' && item.rawHabit) {
+      await api.updateHabit(item.rawHabit.id, {
+        currentCount: item.completed
+          ? 0
+          : item.rawHabit.currentCount + 1,
+      });
+      await onRefreshAll();
+    } else if (item.kind === 'exam_topic' && item.rawTopicId) {
+      await api.updateExamTopic(
+        item.rawTopicId,
+        item.completed ? 'scheduled' : 'completed'
+      );
+      await onRefreshAll();
+    }
+  }
+
+  async function handleDeleteItem(item: UnifiedTodoItem) {
+    if (item.kind === 'event' && item.rawEvent) {
+      await api.deleteEvent(item.rawEvent.id);
+      await onRefreshAll();
+    }
+  }
+
+  const pendingCount = unifiedItems.filter((i) => !i.completed).length;
+
+  return (
+    <div className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 p-6">
+      <div className="max-w-5xl mx-auto space-y-5">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <CheckSquare
+                className="w-5 h-5"
+                style={{ color: 'var(--accent-color)' }}
+              />
+              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                Unified To-Do List
+              </h1>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {pendingCount} pending
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Synced across Calendar, AI Exam Planner, LeetCode/GitHub Habits, and Internship CRM.
+            </p>
+          </div>
+
+          <button
+            onClick={onOpenCalendar}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 cursor-pointer"
+          >
+            <CalendarIcon className="w-3.5 h-3.5" />
+            View on Calendar
+          </button>
+        </div>
+
+        {/* Add Custom Task with Date & Time */}
+        <form
+          onSubmit={handleAddTask}
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-4 flex flex-wrap items-end gap-2.5"
+        >
+          <div className="flex-1 min-w-[200px]">
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Task Title
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Revise DBMS Normalization & submit resume"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Date
+            </label>
+            <input
+              type="date"
+              required
+              value={dateStr}
+              onChange={(e) => setDateStr(e.target.value)}
+              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Time
+            </label>
+            <input
+              type="time"
+              required
+              value={timeStr}
+              onChange={(e) => setTimeStr(e.target.value)}
+              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Duration
+            </label>
+            <select
+              value={durationMins}
+              onChange={(e) => setDurationMins(Number(e.target.value))}
+              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            >
+              <option value={15}>15 min</option>
+              <option value={30}>30 min</option>
+              <option value={60}>1 hour</option>
+              <option value={120}>2 hours</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Calendar
+            </label>
+            <select
+              value={calendarId}
+              onChange={(e) => setCalendarId(e.target.value)}
+              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            >
+              {calendars.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            disabled={adding}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 cursor-pointer"
+            style={{ backgroundColor: 'var(--accent-color)' }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {adding ? 'Adding...' : 'Add Task'}
+          </button>
+        </form>
+
+        {/* Configurable Filter & Sort Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2 border-y border-slate-200/80 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-2">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+            <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5">
+              {(['today', 'upcoming', 'all'] as DateScope[]).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setDateScope(s)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize cursor-pointer ${
+                    dateScope === s
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {s === 'upcoming' ? 'Next 7d' : s}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+            >
+              <option value="all">All Sources</option>
+              <option value="personal">Personal & Tasks</option>
+              <option value="exam_planner">AI Exam Planner</option>
+              <option value="habit_alarm">Coding & Habits</option>
+              <option value="crm">CRM & Job Scraper</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortBy)}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+            >
+              <option value="time">Sort: Time</option>
+              <option value="status">Sort: Pending First</option>
+              <option value="source">Sort: Module</option>
+            </select>
+          </div>
+
+          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showCompleted}
+              onChange={(e) => setShowCompleted(e.target.checked)}
+              className="rounded"
+            />
+            Show completed
+          </label>
+        </div>
+
+        {/* Unified To-Do Items */}
+        <div className="space-y-2">
+          {filteredItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-400">
+              No tasks match the current filters. Add a task above or adjust filters.
+            </div>
+          ) : (
+            filteredItems.map((item) => {
+              const SourceIcon =
+                item.source === 'exam_planner'
+                  ? GraduationCap
+                  : item.source === 'habit_alarm'
+                  ? Terminal
+                  : item.source === 'crm'
+                  ? Briefcase
+                  : CalendarIcon;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`px-4 py-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 transition ${
+                    item.completed ? 'opacity-60' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      onClick={() => handleToggleItem(item)}
+                      className="shrink-0 cursor-pointer text-slate-400 hover:text-emerald-500"
+                      title={
+                        item.kind === 'crm_app'
+                          ? 'Update stage in Internship CRM'
+                          : 'Toggle complete'
+                      }
+                    >
+                      {item.completed ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                      ) : (
+                        <Circle className="w-5 h-5" />
+                      )}
+                    </button>
+
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs font-semibold truncate ${
+                          item.completed
+                            ? 'line-through text-slate-400'
+                            : 'text-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {item.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 truncate mt-0.5">
+                        <SourceIcon
+                          className="w-3 h-3 shrink-0"
+                          style={{ color: item.color }}
+                        />
+                        <span className="truncate">{item.subtitle}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {item.timeIso && (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        {new Date(item.timeIso).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                        })}{' '}
+                        · {formatTimeShort(item.timeIso)}
+                      </span>
+                    )}
+
+                    {item.kind === 'event' && (
+                      <button
+                        onClick={() => handleDeleteItem(item)}
+                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
+                        title="Delete task"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

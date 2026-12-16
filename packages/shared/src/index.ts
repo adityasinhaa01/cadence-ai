@@ -1,0 +1,326 @@
+import { z } from 'zod';
+
+export const CalendarTypeSchema = z.enum([
+  'exam',
+  'habit',
+  'internship',
+  'scraper',
+  'personal',
+]);
+export type CalendarType = z.infer<typeof CalendarTypeSchema>;
+
+export const EventStatusSchema = z.enum([
+  'scheduled',
+  'completed',
+  'missed',
+  'cancelled',
+]);
+export type EventStatus = z.infer<typeof EventStatusSchema>;
+
+export const SourceModuleSchema = z.enum([
+  'calendar',
+  'exam_planner',
+  'habit_alarm',
+  'crm',
+  'scraper',
+]);
+export type SourceModule = z.infer<typeof SourceModuleSchema>;
+
+export const ThemeModeSchema = z.enum(['light', 'dark']);
+export type ThemeMode = z.infer<typeof ThemeModeSchema>;
+
+export const AccentPresetSchema = z.enum([
+  'indigo',
+  'blue',
+  'emerald',
+  'violet',
+  'rose',
+]);
+export type AccentPreset = z.infer<typeof AccentPresetSchema>;
+
+export interface CalendarDTO {
+  id: string;
+  name: string;
+  color: string;
+  type: CalendarType;
+  isVisible: boolean;
+  createdAt: string;
+}
+
+export interface CalendarEventDTO {
+  id: string;
+  calendarId: string;
+  title: string;
+  description: string | null;
+  startTime: string; // ISO 8601
+  endTime: string; // ISO 8601
+  allDay: boolean;
+  status: EventStatus;
+  sourceModule: SourceModule;
+  metadataJson: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppSettingsDTO {
+  theme: ThemeMode;
+  accentColor: AccentPreset;
+  userName: string;
+  userInitials: string;
+  geminiApiKey: string;
+  geminiModel: string;
+  leetcodeUsername: string;
+  githubUsername: string;
+  habitWarningTime: string;
+}
+
+export const CreateCalendarSchema = z.object({
+  name: z.string().min(1).max(80),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  type: CalendarTypeSchema.default('personal'),
+  isVisible: z.boolean().default(true),
+});
+
+export const UpdateCalendarSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  isVisible: z.boolean().optional(),
+});
+
+export const CreateEventSchema = z.object({
+  calendarId: z.string().min(1),
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+  startTime: z.string().datetime({ offset: true }).or(z.string().min(1)),
+  endTime: z.string().datetime({ offset: true }).or(z.string().min(1)),
+  allDay: z.boolean().default(false),
+  status: EventStatusSchema.default('scheduled'),
+  sourceModule: SourceModuleSchema.default('calendar'),
+  metadataJson: z.string().nullable().optional(),
+});
+
+export const UpdateEventSchema = z.object({
+  calendarId: z.string().min(1).optional(),
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().max(2000).nullable().optional(),
+  startTime: z.string().min(1).optional(),
+  endTime: z.string().min(1).optional(),
+  allDay: z.boolean().optional(),
+  status: EventStatusSchema.optional(),
+});
+
+export const QuickAddSchema = z.object({
+  text: z.string().min(1).max(500),
+  referenceDate: z.string().optional(),
+});
+
+export const UpdateSettingsSchema = z.object({
+  theme: ThemeModeSchema.optional(),
+  accentColor: AccentPresetSchema.optional(),
+  userName: z.string().min(1).max(80).optional(),
+  userInitials: z.string().min(1).max(4).optional(),
+  geminiApiKey: z.string().max(200).optional(),
+  geminiModel: z.string().min(1).max(80).optional(),
+  leetcodeUsername: z.string().max(80).optional(),
+  githubUsername: z.string().max(80).optional(),
+  habitWarningTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+});
+
+export const ACCENT_COLORS: Record<
+  AccentPreset,
+  { label: string; hex: string; ring: string }
+> = {
+  indigo: { label: 'Indigo', hex: '#4f46e5', ring: '#6366f1' },
+  blue: { label: 'Blue', hex: '#2563eb', ring: '#3b82f6' },
+  emerald: { label: 'Emerald', hex: '#059669', ring: '#10b981' },
+  violet: { label: 'Violet', hex: '#7c3aed', ring: '#8b5cf6' },
+  rose: { label: 'Rose', hex: '#e11d48', ring: '#f43f5e' },
+};
+
+// --- Milestone 2: AI Exam & Syllabus Planner ---
+
+export const ExamTopicStatusSchema = z.enum(['pending', 'scheduled', 'completed']);
+export type ExamTopicStatus = z.infer<typeof ExamTopicStatusSchema>;
+
+export interface ExamTopicDTO {
+  id: string;
+  planId: string;
+  title: string;
+  weight: number; // 1..5
+  estimatedHours: number;
+  status: ExamTopicStatus;
+  orderIndex: number;
+  createdAt: string;
+}
+
+export const StudySourceTypeSchema = z.enum(['text', 'pdf', 'youtube_playlist']);
+export type StudySourceType = z.infer<typeof StudySourceTypeSchema>;
+
+export interface ExamPlannedBlockDTO {
+  topicTitle: string;
+  blockType: 'study' | 'revision' | 'checkpoint';
+  title: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface ExamPlanDTO {
+  id: string;
+  subject: string;
+  examDate: string; // YYYY-MM-DD
+  prepStartDate: string; // YYYY-MM-DD
+  syllabusEndDate: string; // YYYY-MM-DD
+  dailyHours: number;
+  syllabusText: string;
+  pyqsText: string;
+  studySourceType: StudySourceType;
+  studySourceText: string;
+  examTimetableText: string;
+  generatedBy: string;
+  isRegisteredToCalendar: boolean;
+  plannedBlocks: ExamPlannedBlockDTO[];
+  status: 'active' | 'completed' | 'archived';
+  createdAt: string;
+  updatedAt: string;
+  topics: ExamTopicDTO[];
+}
+
+export const CreateExamPlanSchema = z.object({
+  subject: z.string().min(1).max(120),
+  examDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  prepStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  syllabusEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dailyHours: z.number().min(0.5).max(16),
+  syllabusText: z.string().min(5).max(50000),
+  pyqsText: z.string().max(50000).optional().default(''),
+  studySourceType: StudySourceTypeSchema.optional().default('text'),
+  studySourceText: z.string().max(50000).optional().default(''),
+  examTimetableText: z.string().max(50000).optional().default(''),
+});
+
+export const UpdateExamTopicSchema = z.object({
+  status: ExamTopicStatusSchema,
+});
+
+export const ExtractPdfSchema = z.object({
+  fileName: z.string().min(1),
+  base64Data: z.string().min(1),
+});
+
+// --- Milestone 3: Verified Coding & Habit Alarms ---
+
+export const HabitTypeSchema = z.enum(['leetcode', 'github', 'custom']);
+export type HabitType = z.infer<typeof HabitTypeSchema>;
+
+export const HabitStatusSchema = z.enum(['met', 'pending', 'warning']);
+export type HabitStatus = z.infer<typeof HabitStatusSchema>;
+
+export interface HabitDTO {
+  id: string;
+  name: string;
+  type: HabitType;
+  targetCount: number;
+  currentCount: number;
+  streak: number;
+  goalTotalQuestions: number;
+  goalDays: number;
+  goalSolvedTotal: number;
+  lastVerifiedDate: string;
+  lastStatus: HabitStatus;
+  lastDetails: string;
+  warningTime: string;
+  alarmEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface HabitAlarmDTO {
+  id: string;
+  habitId: string;
+  title: string;
+  body: string;
+  triggeredAt: string;
+}
+
+export const CreateHabitSchema = z.object({
+  name: z.string().min(1).max(100),
+  targetCount: z.number().int().min(1).max(50).default(1),
+  warningTime: z.string().regex(/^\d{2}:\d{2}$/).default('22:00'),
+  alarmEnabled: z.boolean().default(true),
+});
+
+export const UpdateHabitSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  targetCount: z.number().int().min(1).max(50).optional(),
+  currentCount: z.number().int().min(0).max(500).optional(),
+  goalTotalQuestions: z.number().int().min(0).max(5000).optional(),
+  goalDays: z.number().int().min(0).max(3650).optional(),
+  goalSolvedTotal: z.number().int().min(0).max(5000).optional(),
+  warningTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  alarmEnabled: z.boolean().optional(),
+});
+
+// --- Milestone 4: Internship & Placement CRM + Job Scraper ---
+
+export const ApplicationStageSchema = z.enum([
+  'saved',
+  'applied',
+  'oa_test',
+  'interview',
+  'offer',
+  'rejected',
+]);
+export type ApplicationStage = z.infer<typeof ApplicationStageSchema>;
+
+export interface ApplicationDTO {
+  id: string;
+  company: string;
+  role: string;
+  location: string;
+  stage: ApplicationStage;
+  oaDeadline: string | null;
+  interviewTime: string | null;
+  jobUrl: string;
+  notes: string;
+  calendarEventId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const CreateApplicationSchema = z.object({
+  company: z.string().min(1).max(120),
+  role: z.string().min(1).max(160),
+  location: z.string().max(120).optional().default('Remote'),
+  stage: ApplicationStageSchema.default('saved'),
+  oaDeadline: z.string().nullable().optional(),
+  interviewTime: z.string().nullable().optional(),
+  jobUrl: z.string().max(500).optional().default(''),
+  notes: z.string().max(2000).optional().default(''),
+});
+
+export const UpdateApplicationSchema = z.object({
+  company: z.string().min(1).max(120).optional(),
+  role: z.string().min(1).max(160).optional(),
+  location: z.string().max(120).optional(),
+  stage: ApplicationStageSchema.optional(),
+  oaDeadline: z.string().nullable().optional(),
+  interviewTime: z.string().nullable().optional(),
+  jobUrl: z.string().max(500).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+export interface ScrapedJobDTO {
+  id: string;
+  company: string;
+  role: string;
+  location: string;
+  source: string;
+  url: string;
+  matchScore: number;
+  isFresherFriendly: boolean;
+  tags: string;
+  savedToCrm: boolean;
+  scheduledApply: boolean;
+  scrapedAt: string;
+}
+

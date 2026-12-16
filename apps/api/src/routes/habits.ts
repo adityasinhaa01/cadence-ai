@@ -1,0 +1,126 @@
+import { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { CreateHabitSchema, UpdateHabitSchema } from '@cadence/shared';
+import { db } from '../db/index.js';
+import { habits } from '../db/schema.js';
+import {
+  acknowledgeAlarms,
+  getActiveAlarms,
+  runHabitVerificationAndAlarmCheck,
+  triggerTestAlarm,
+} from '../services/verifiers.js';
+
+export async function habitRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/api/habits', async () => {
+    const rows = await db.select().from(habits);
+    return {
+      habits: rows,
+      alarms: getActiveAlarms(),
+    };
+  });
+
+  app.post('/api/habits', async (req, reply) => {
+    const parsed = CreateHabitSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+
+    const now = new Date().toISOString();
+    const row = {
+      id: `habit-${crypto.randomUUID().slice(0, 8)}`,
+      name: parsed.data.name,
+      type: 'custom',
+      targetCount: parsed.data.targetCount,
+      currentCount: 0,
+      streak: 0,
+      lastVerifiedDate: '',
+      lastStatus: 'pending',
+      lastDetails: 'Custom daily goal',
+      warningTime: parsed.data.warningTime,
+      alarmEnabled: parsed.data.alarmEnabled,
+      updatedAt: now,
+    };
+
+    await db.insert(habits).values(row);
+    return reply.status(201).send({ habit: row });
+  });
+
+  app.post('/api/habits/verify', async () => {
+    await runHabitVerificationAndAlarmCheck();
+    const rows = await db.select().from(habits);
+    return {
+      habits: rows,
+      alarms: getActiveAlarms(),
+    };
+  });
+
+  app.post('/api/habits/test-alarm', async () => {
+    const alarm = triggerTestAlarm();
+    return { alarm };
+  });
+
+  app.post('/api/habits/alarms/ack', async (req) => {
+    const body = (req.body as { ids?: string[] } | undefined) || {};
+    acknowledgeAlarms(body.ids);
+    return { ok: true };
+  });
+
+  app.patch('/api/habits/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = UpdateHabitSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+
+    const [existing] = await db.select().from(habits).where(eq(habits.id, id));
+    if (!existing) {
+      return reply.status(404).send({ error: 'Habit not found' });
+    }
+
+    const nextCount = parsed.data.currentCount ?? existing.currentCount;
+    const nextGoalTotal =
+      parsed.data.goalTotalQuestions ?? existing.goalTotalQuestions;
+    const nextGoalDays = parsed.data.goalDays ?? existing.goalDays;
+    const computedTarget =
+      parsed.data.targetCount ??
+      (nextGoalTotal > 0 && nextGoalDays > 0
+        ? Math.min(50, Math.max(1, Math.ceil(nextGoalTotal / nextGoalDays)))
+        : existing.targetCount);
+    const nextTarget = computedTarget;
+    const met = nextCount >= nextTarget;
+
+    const today = new Date().toISOString().slice(0, 10);
+    let nextStreak = existing.streak;
+    let nextVerifiedDate = existing.lastVerifiedDate;
+    if (met && existing.lastVerifiedDate !== today) {
+      nextStreak = existing.streak + 1;
+      nextVerifiedDate = today;
+    }
+
+    await db
+      .update(habits)
+      .set({
+        ...parsed.data,
+        targetCount: nextTarget,
+        lastStatus: met ? 'met' : 'pending',
+        streak: nextStreak,
+        lastVerifiedDate: nextVerifiedDate,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(habits.id, id));
+
+    const [updated] = await db.select().from(habits).where(eq(habits.id, id));
+    return { habit: updated };
+  });
+
+  app.delete('/api/habits/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const [existing] = await db.select().from(habits).where(eq(habits.id, id));
+    if (!existing) {
+      return reply.status(404).send({ error: 'Habit not found' });
+    }
+    await db.delete(habits).where(eq(habits.id, id));
+    return { ok: true };
+  });
+}

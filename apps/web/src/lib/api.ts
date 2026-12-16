@@ -1,0 +1,256 @@
+import type {
+  ApplicationDTO,
+  ApplicationStage,
+  AppSettingsDTO,
+  CalendarDTO,
+  CalendarEventDTO,
+  CalendarType,
+  EventStatus,
+  ExamPlanDTO,
+  ExamTopicDTO,
+  ExamTopicStatus,
+  HabitAlarmDTO,
+  HabitDTO,
+  ScrapedJobDTO,
+  StudySourceType,
+} from '@cadence/shared';
+
+const BASE = '/api';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (init?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: {
+      ...headers,
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(body || `Request failed: ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => request<{ status: string; service: string }>('/health'),
+
+  getCalendars: () => request<{ calendars: CalendarDTO[] }>('/calendars'),
+  createCalendar: (data: { name: string; color: string; type: CalendarType }) =>
+    request<{ calendar: CalendarDTO }>('/calendars', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateCalendar: (
+    id: string,
+    data: Partial<Pick<CalendarDTO, 'name' | 'color' | 'isVisible'>>
+  ) =>
+    request<{ calendar: CalendarDTO }>(`/calendars/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteCalendar: (id: string) =>
+    request<{ ok: boolean }>(`/calendars/${id}`, { method: 'DELETE' }),
+
+  getEvents: (params?: { start?: string; end?: string; calendarId?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.start) q.set('start', params.start);
+    if (params?.end) q.set('end', params.end);
+    if (params?.calendarId) q.set('calendarId', params.calendarId);
+    const qs = q.toString();
+    return request<{ events: CalendarEventDTO[] }>(`/events${qs ? `?${qs}` : ''}`);
+  },
+  createEvent: (data: {
+    calendarId: string;
+    title: string;
+    description?: string | null;
+    startTime: string;
+    endTime: string;
+    allDay?: boolean;
+    status?: EventStatus;
+  }) =>
+    request<{ event: CalendarEventDTO }>('/events', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  quickAddEvent: (text: string) =>
+    request<{ event: CalendarEventDTO }>('/events/quick-add', {
+      method: 'POST',
+      body: JSON.stringify({ text, referenceDate: new Date().toISOString() }),
+    }),
+  updateEvent: (
+    id: string,
+    data: Partial<
+      Pick<
+        CalendarEventDTO,
+        'calendarId' | 'title' | 'description' | 'startTime' | 'endTime' | 'allDay' | 'status'
+      >
+    >
+  ) =>
+    request<{ event: CalendarEventDTO }>(`/events/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteEvent: (id: string) =>
+    request<{ ok: boolean }>(`/events/${id}`, { method: 'DELETE' }),
+  resetEvents: () => request<{ ok: boolean }>('/events', { method: 'DELETE' }),
+
+  getSettings: () => request<{ settings: AppSettingsDTO }>('/settings'),
+  updateSettings: (data: Partial<AppSettingsDTO>) =>
+    request<{ settings: AppSettingsDTO }>('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  getExamPlans: () => request<{ plans: ExamPlanDTO[] }>('/exam-plans'),
+  extractPdfText: (fileName: string, base64Data: string) =>
+    request<{ text: string }>('/exam-plans/extract-pdf', {
+      method: 'POST',
+      body: JSON.stringify({ fileName, base64Data }),
+    }),
+  createExamPlan: (data: {
+    subject: string;
+    examDate: string;
+    prepStartDate: string;
+    syllabusEndDate?: string;
+    dailyHours: number;
+    syllabusText: string;
+    pyqsText?: string;
+    studySourceType?: StudySourceType;
+    studySourceText?: string;
+    examTimetableText?: string;
+  }) =>
+    request<{ plan: ExamPlanDTO; blocksGenerated: number; generatedBy: string }>(
+      '/exam-plans',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    ),
+  registerExamPlan: (id: string) =>
+    request<{ plan: ExamPlanDTO; eventsCreated: number; alreadyRegistered?: boolean }>(
+      `/exam-plans/${id}/register`,
+      { method: 'POST' }
+    ),
+  rebalanceExamPlan: (id: string) =>
+    request<{
+      plan: ExamPlanDTO;
+      eventsCreated: number;
+      missedCount: number;
+      generatedBy?: string;
+    }>(`/exam-plans/${id}/rebalance`, { method: 'POST' }),
+  updateExamTopic: (topicId: string, status: ExamTopicStatus) =>
+    request<{ topic: ExamTopicDTO }>(`/exam-plans/topics/${topicId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  deleteExamPlan: (id: string) =>
+    request<{ ok: boolean }>(`/exam-plans/${id}`, { method: 'DELETE' }),
+
+  getHabits: () =>
+    request<{ habits: HabitDTO[]; alarms: HabitAlarmDTO[] }>('/habits'),
+  createHabit: (data: {
+    name: string;
+    targetCount: number;
+    warningTime: string;
+    alarmEnabled: boolean;
+  }) =>
+    request<{ habit: HabitDTO }>('/habits', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  verifyHabits: () =>
+    request<{ habits: HabitDTO[]; alarms: HabitAlarmDTO[] }>('/habits/verify', {
+      method: 'POST',
+    }),
+  testHabitAlarm: () =>
+    request<{ alarm: HabitAlarmDTO }>('/habits/test-alarm', {
+      method: 'POST',
+    }),
+  ackAlarms: (ids?: string[]) =>
+    request<{ ok: boolean }>('/habits/alarms/ack', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
+  updateHabit: (
+    id: string,
+    data: Partial<
+      Pick<
+        HabitDTO,
+        | 'name'
+        | 'targetCount'
+        | 'currentCount'
+        | 'goalTotalQuestions'
+        | 'goalDays'
+        | 'goalSolvedTotal'
+        | 'warningTime'
+        | 'alarmEnabled'
+      >
+    >
+  ) =>
+    request<{ habit: HabitDTO }>(`/habits/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteHabit: (id: string) =>
+    request<{ ok: boolean }>(`/habits/${id}`, { method: 'DELETE' }),
+
+  getApplications: () =>
+    request<{ applications: ApplicationDTO[] }>('/applications'),
+  createApplication: (data: {
+    company: string;
+    role: string;
+    location?: string;
+    stage?: ApplicationStage;
+    oaDeadline?: string | null;
+    interviewTime?: string | null;
+    jobUrl?: string;
+    notes?: string;
+  }) =>
+    request<{ application: ApplicationDTO }>('/applications', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateApplication: (
+    id: string,
+    data: Partial<
+      Pick<
+        ApplicationDTO,
+        | 'company'
+        | 'role'
+        | 'location'
+        | 'stage'
+        | 'oaDeadline'
+        | 'interviewTime'
+        | 'jobUrl'
+        | 'notes'
+      >
+    >
+  ) =>
+    request<{ application: ApplicationDTO }>(`/applications/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteApplication: (id: string) =>
+    request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
+
+  getJobs: () => request<{ jobs: ScrapedJobDTO[] }>('/jobs'),
+  scrapeJobs: () =>
+    request<{
+      jobs: ScrapedJobDTO[];
+      scrapedCount: number;
+      filteredBy: string;
+    }>('/jobs/scrape', { method: 'POST' }),
+  saveJobToCrm: (id: string) =>
+    request<{ application: ApplicationDTO }>(`/jobs/${id}/save-to-crm`, {
+      method: 'POST',
+    }),
+  scheduleJobApply: (id: string) =>
+    request<{ event: CalendarEventDTO }>(`/jobs/${id}/schedule-apply`, {
+      method: 'POST',
+    }),
+};

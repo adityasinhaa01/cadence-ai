@@ -1,0 +1,59 @@
+import { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { CreateCalendarSchema, UpdateCalendarSchema } from '@cadence/shared';
+import { db } from '../db/index.js';
+import { calendars } from '../db/schema.js';
+
+export async function calendarRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/api/calendars', async () => {
+    const rows = await db.select().from(calendars);
+    return { calendars: rows };
+  });
+
+  app.post('/api/calendars', async (req, reply) => {
+    const parsed = CreateCalendarSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+    const id = `cal-${crypto.randomUUID().slice(0, 8)}`;
+    const now = new Date().toISOString();
+    const row = {
+      id,
+      name: parsed.data.name,
+      color: parsed.data.color,
+      type: parsed.data.type,
+      isVisible: parsed.data.isVisible,
+      createdAt: now,
+    };
+    await db.insert(calendars).values(row);
+    return reply.status(201).send({ calendar: row });
+  });
+
+  app.patch('/api/calendars/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = UpdateCalendarSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+
+    const existing = await db.select().from(calendars).where(eq(calendars.id, id));
+    if (existing.length === 0) {
+      return reply.status(404).send({ error: 'Calendar not found' });
+    }
+
+    await db.update(calendars).set(parsed.data).where(eq(calendars.id, id));
+    const [updated] = await db.select().from(calendars).where(eq(calendars.id, id));
+    return { calendar: updated };
+  });
+
+  app.delete('/api/calendars/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const existing = await db.select().from(calendars).where(eq(calendars.id, id));
+    if (existing.length === 0) {
+      return reply.status(404).send({ error: 'Calendar not found' });
+    }
+    await db.delete(calendars).where(eq(calendars.id, id));
+    return { ok: true };
+  });
+}

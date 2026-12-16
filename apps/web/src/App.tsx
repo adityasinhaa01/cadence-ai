@@ -1,0 +1,356 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  ACCENT_COLORS,
+  type AppSettingsDTO,
+  type CalendarDTO,
+  type CalendarEventDTO,
+  type CalendarType,
+  type EventStatus,
+  type ExamPlanDTO,
+  type HabitDTO,
+  type ApplicationDTO,
+  type ScrapedJobDTO,
+} from '@cadence/shared';
+import { api } from './lib/api';
+import { TopBar } from './components/TopBar';
+import { LeftSidebar, type ActiveModule } from './components/LeftSidebar';
+import { RightSidebar } from './components/RightSidebar';
+import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
+import { EventModal } from './components/EventModal';
+import { CalendarModal } from './components/CalendarModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ModulePlaceholder } from './components/ModulePlaceholder';
+import { ExamPlannerView } from './components/ExamPlannerView';
+import { CodingHabitsView } from './components/CodingHabitsView';
+import { InternshipCrmView } from './components/InternshipCrmView';
+import { JobScraperView } from './components/JobScraperView';
+import { TodoListView } from './components/TodoListView';
+
+const DEFAULT_SETTINGS: AppSettingsDTO = {
+  theme: 'light',
+  accentColor: 'indigo',
+  userName: 'Aditya',
+  userInitials: 'AR',
+  geminiApiKey: '',
+  geminiModel: 'gemini-3.5-flash-lite',
+  leetcodeUsername: '',
+  githubUsername: '',
+  habitWarningTime: '22:00',
+};
+
+export function App() {
+  const [calendars, setCalendars] = useState<CalendarDTO[]>([]);
+  const [events, setEvents] = useState<CalendarEventDTO[]>([]);
+  const [examPlans, setExamPlans] = useState<ExamPlanDTO[]>([]);
+  const [habits, setHabits] = useState<HabitDTO[]>([]);
+  const [applications, setApplications] = useState<ApplicationDTO[]>([]);
+  const [jobs, setJobs] = useState<ScrapedJobDTO[]>([]);
+  const [settings, setSettings] = useState<AppSettingsDTO>(DEFAULT_SETTINGS);
+  const [apiConnected, setApiConnected] = useState(true);
+
+  const [activeModule, setActiveModule] = useState<ActiveModule>('calendar');
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
+  const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+
+  const [eventModalState, setEventModalState] = useState<{
+    open: boolean;
+    event?: CalendarEventDTO | null;
+    startIso?: string | null;
+  }>({ open: false });
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+
+  const fireNotification = useCallback((title: string, body: string) => {
+    if (window.cadenceDesktop?.notify) {
+      window.cadenceDesktop.notify(title, body);
+    } else if ('Notification' in window) {
+      if (Notification.permission === 'granted') {
+        new Notification(title, { body });
+      } else if (Notification.permission !== 'denied') {
+        Notification.requestPermission().then((perm) => {
+          if (perm === 'granted') new Notification(title, { body });
+        });
+      }
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [calRes, evtRes, setRes, planRes, habRes, appRes, jobRes] =
+        await Promise.all([
+          api.getCalendars(),
+          api.getEvents(),
+          api.getSettings(),
+          api.getExamPlans(),
+          api.getHabits(),
+          api.getApplications(),
+          api.getJobs(),
+        ]);
+      setCalendars(calRes.calendars);
+      setEvents(evtRes.events);
+      setSettings(setRes.settings);
+      setExamPlans(planRes.plans);
+      setHabits(habRes.habits);
+      setApplications(appRes.applications);
+      setJobs(jobRes.jobs);
+      if (habRes.alarms.length > 0) {
+        for (const a of habRes.alarms) fireNotification(a.title, a.body);
+        await api.ackAlarms(habRes.alarms.map((a) => a.id));
+      }
+      setApiConnected(true);
+    } catch (err) {
+      console.error('Failed to load Cadence data:', err);
+      setApiConnected(false);
+    }
+  }, [fireNotification]);
+
+  useEffect(() => {
+    loadAll();
+    const timer = setInterval(() => {
+      api
+        .getHabits()
+        .then((res) => {
+          setHabits(res.habits);
+          if (res.alarms.length > 0) {
+            for (const a of res.alarms) fireNotification(a.title, a.body);
+            api.ackAlarms(res.alarms.map((a) => a.id)).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [loadAll, fireNotification]);
+
+  // Apply theme & accent CSS variable
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    const accent = ACCENT_COLORS[settings.accentColor] || ACCENT_COLORS.indigo;
+    root.style.setProperty('--accent-color', accent.hex);
+  }, [settings.theme, settings.accentColor]);
+
+  async function handleToggleTheme() {
+    const nextTheme = settings.theme === 'dark' ? 'light' : 'dark';
+    setSettings((prev) => ({ ...prev, theme: nextTheme }));
+    try {
+      await api.updateSettings({ theme: nextTheme });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleQuickAdd(text: string) {
+    const { event } = await api.quickAddEvent(text);
+    setEvents((prev) => [...prev, event]);
+    setAnchorDate(new Date(event.startTime));
+    setActiveModule('calendar');
+  }
+
+  async function handleToggleCalendar(cal: CalendarDTO) {
+    const nextVisible = !cal.isVisible;
+    setCalendars((prev) =>
+      prev.map((c) => (c.id === cal.id ? { ...c, isVisible: nextVisible } : c))
+    );
+    await api.updateCalendar(cal.id, { isVisible: nextVisible });
+  }
+
+  async function handleSaveEvent(data: {
+    id?: string;
+    calendarId: string;
+    title: string;
+    description: string;
+    startTime: string;
+    endTime: string;
+    status: EventStatus;
+  }) {
+    if (data.id) {
+      const { event } = await api.updateEvent(data.id, data);
+      setEvents((prev) => prev.map((e) => (e.id === event.id ? event : e)));
+    } else {
+      const { event } = await api.createEvent(data);
+      setEvents((prev) => [...prev, event]);
+    }
+  }
+
+  async function handleDeleteEvent(id: string) {
+    await api.deleteEvent(id);
+    setEvents((prev) => prev.filter((e) => e.id !== id));
+  }
+
+  async function handleToggleEventStatus(evt: CalendarEventDTO) {
+    const nextStatus: EventStatus =
+      evt.status === 'completed' ? 'scheduled' : 'completed';
+    const { event } = await api.updateEvent(evt.id, { status: nextStatus });
+    setEvents((prev) => prev.map((e) => (e.id === event.id ? event : e)));
+  }
+
+  async function handleCreateCalendar(data: {
+    name: string;
+    color: string;
+    type: CalendarType;
+  }) {
+    const { calendar } = await api.createCalendar(data);
+    setCalendars((prev) => [...prev, calendar]);
+  }
+
+  async function handleSaveSettings(next: Partial<AppSettingsDTO>) {
+    const { settings: updated } = await api.updateSettings(next);
+    setSettings(updated);
+  }
+
+  const lcStreak = habits.find((h) => h.type === 'leetcode')?.streak ?? 0;
+  const ghStreak = habits.find((h) => h.type === 'github')?.streak ?? 0;
+
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <TopBar
+        theme={settings.theme}
+        onToggleTheme={handleToggleTheme}
+        onQuickAdd={handleQuickAdd}
+        onOpenNewEvent={() =>
+          setEventModalState({ open: true, startIso: new Date().toISOString() })
+        }
+        onOpenSettings={() => setSettingsModalOpen(true)}
+        userInitials={settings.userInitials}
+        apiConnected={apiConnected}
+        leetcodeStreak={lcStreak}
+        githubStreak={ghStreak}
+      />
+
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        <LeftSidebar
+          collapsed={leftCollapsed}
+          onToggleCollapse={() => setLeftCollapsed((c) => !c)}
+          activeModule={activeModule}
+          onSelectModule={setActiveModule}
+          calendars={calendars}
+          examPlans={examPlans}
+          habits={habits}
+          applications={applications}
+          jobs={jobs}
+          onToggleCalendar={handleToggleCalendar}
+          onOpenNewCalendar={() => setCalendarModalOpen(true)}
+        />
+
+        {activeModule === 'calendar' ? (
+          <CalendarGrid
+            view={viewMode}
+            onChangeView={setViewMode}
+            anchorDate={anchorDate}
+            onChangeAnchorDate={setAnchorDate}
+            events={events}
+            calendars={calendars}
+            onClickSlot={(startIso) =>
+              setEventModalState({ open: true, startIso })
+            }
+            onClickEvent={(evt) =>
+              setEventModalState({ open: true, event: evt })
+            }
+            onToggleEventStatus={handleToggleEventStatus}
+            onResetCalendar={async () => {
+              await api.resetEvents();
+              await loadAll();
+            }}
+          />
+        ) : activeModule === 'todo' ? (
+          <TodoListView
+            events={events}
+            calendars={calendars}
+            examPlans={examPlans}
+            habits={habits}
+            applications={applications}
+            onRefreshAll={loadAll}
+            onOpenCalendar={() => setActiveModule('calendar')}
+          />
+        ) : activeModule === 'exam_planner' ? (
+          <ExamPlannerView
+            plans={examPlans}
+            hasGeminiKey={Boolean(settings.geminiApiKey)}
+            onRefreshAll={loadAll}
+            onOpenCalendar={() => setActiveModule('calendar')}
+            onOpenSettings={() => setSettingsModalOpen(true)}
+          />
+        ) : activeModule === 'habit_alarm' ? (
+          <CodingHabitsView
+            habits={habits}
+            leetcodeUsername={settings.leetcodeUsername}
+            githubUsername={settings.githubUsername}
+            habitWarningTime={settings.habitWarningTime}
+            onRefreshAll={loadAll}
+            onOpenSettings={() => setSettingsModalOpen(true)}
+            onFireNotification={fireNotification}
+          />
+        ) : activeModule === 'crm' ? (
+          <InternshipCrmView
+            applications={applications}
+            onRefreshAll={loadAll}
+          />
+        ) : activeModule === 'scraper' ? (
+          <JobScraperView jobs={jobs} onRefreshAll={loadAll} />
+        ) : (
+          <ModulePlaceholder
+            module={activeModule}
+            onBackToCalendar={() => setActiveModule('calendar')}
+          />
+        )}
+
+        <RightSidebar
+          collapsed={rightCollapsed}
+          onToggleCollapse={() => setRightCollapsed((c) => !c)}
+          events={events}
+          examPlans={examPlans}
+          habits={habits}
+          applications={applications}
+          jobs={jobs}
+          onRebalanceExam={async (planId) => {
+            await api.rebalanceExamPlan(planId);
+            await loadAll();
+          }}
+          onSaveJobToCrm={async (jobId) => {
+            await api.saveJobToCrm(jobId);
+            await loadAll();
+          }}
+          onScheduleJobApply={async (jobId) => {
+            await api.scheduleJobApply(jobId);
+            await loadAll();
+          }}
+          onNavigateModule={setActiveModule}
+        />
+      </div>
+
+      {eventModalState.open && (
+        <EventModal
+          calendars={calendars}
+          initialEvent={eventModalState.event}
+          initialStartIso={eventModalState.startIso}
+          onClose={() => setEventModalState({ open: false })}
+          onSave={handleSaveEvent}
+          onDelete={handleDeleteEvent}
+        />
+      )}
+
+      {calendarModalOpen && (
+        <CalendarModal
+          onClose={() => setCalendarModalOpen(false)}
+          onSave={handleCreateCalendar}
+        />
+      )}
+
+      {settingsModalOpen && (
+        <SettingsModal
+          settings={settings}
+          onClose={() => setSettingsModalOpen(false)}
+          onSave={handleSaveSettings}
+        />
+      )}
+    </div>
+  );
+}
+export default App;
