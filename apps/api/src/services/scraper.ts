@@ -13,6 +13,15 @@ interface RawJobCandidate {
   tags: string;
 }
 
+export interface ScrapeStatus {
+  isRunning: boolean;
+  currentSource: string;
+  sourcesDone: number;
+  totalSources: number;
+  newJobsFound: number;
+  startedAt: string | null;
+}
+
 const SENIOR_REGEX =
   /\b(senior|sr\.?|staff|principal|lead|manager|director|vp|head of|architect|iii|iv|5\+?\s*years|7\+?\s*years|10\+?\s*years)\b/i;
 
@@ -27,6 +36,27 @@ const KNOWN_SKILLS = [
   'HTML', 'CSS', 'Linux', 'Machine Learning', 'PyTorch', 'TensorFlow', 'LangChain',
   'GenAI', 'Gemini', 'OpenAI', 'Electron', 'Flutter', 'Dart', 'React Native',
 ];
+
+let scrapeStatus: ScrapeStatus = {
+  isRunning: false,
+  currentSource: '',
+  sourcesDone: 0,
+  totalSources: 0,
+  newJobsFound: 0,
+  startedAt: null,
+};
+let stopRequested = false;
+
+export function getScrapeStatus(): ScrapeStatus {
+  return { ...scrapeStatus };
+}
+
+export function stopBackgroundScrape(): ScrapeStatus {
+  stopRequested = true;
+  scrapeStatus.isRunning = false;
+  scrapeStatus.currentSource = 'Stopped';
+  return { ...scrapeStatus };
+}
 
 async function getGeminiKeyAndModel(): Promise<{ apiKey: string; model: string }> {
   const rows = await db.select().from(settings);
@@ -92,13 +122,13 @@ ${clean}
   return { skills: matched.slice(0, 20), extractedBy: 'local-fallback' };
 }
 
-// --- 1. Official & Public No-Auth REST APIs ---
+// --- Source Fetchers ---
 
-async function fetchRemotiveJobs(): Promise<RawJobCandidate[]> {
+async function fetchRemotiveCategory(category: string): Promise<RawJobCandidate[]> {
   try {
     const res = await fetch(
-      'https://remotive.com/api/remote-jobs?category=software-dev&limit=25',
-      { signal: AbortSignal.timeout(7000) }
+      `https://remotive.com/api/remote-jobs?category=${encodeURIComponent(category)}&limit=50`,
+      { signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) return [];
     const json = (await res.json()) as {
@@ -123,11 +153,12 @@ async function fetchRemotiveJobs(): Promise<RawJobCandidate[]> {
   }
 }
 
-async function fetchArbeitnowJobs(): Promise<RawJobCandidate[]> {
+async function fetchArbeitnowPage(page: number): Promise<RawJobCandidate[]> {
   try {
-    const res = await fetch('https://www.arbeitnow.com/api/job-board-api', {
-      signal: AbortSignal.timeout(7000),
-    });
+    const res = await fetch(
+      `https://www.arbeitnow.com/api/job-board-api?page=${page}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
     if (!res.ok) return [];
     const json = (await res.json()) as {
       data?: Array<{
@@ -138,7 +169,7 @@ async function fetchArbeitnowJobs(): Promise<RawJobCandidate[]> {
         tags?: string[];
       }>;
     };
-    return (json.data || []).slice(0, 25).map((j) => ({
+    return (json.data || []).map((j) => ({
       company: j.company_name || 'Unknown',
       role: cheerio.load(j.title || '').text().trim(),
       location: j.location || 'Remote',
@@ -151,11 +182,41 @@ async function fetchArbeitnowJobs(): Promise<RawJobCandidate[]> {
   }
 }
 
+async function fetchRemoteOkJobs(): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch('https://remoteok.com/api', {
+      headers: { 'User-Agent': 'Cadence-App/0.1' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as Array<{
+      position?: string;
+      company?: string;
+      location?: string;
+      url?: string;
+      tags?: string[];
+    }>;
+    return (Array.isArray(json) ? json : [])
+      .filter((j) => j.position && j.url)
+      .slice(0, 60)
+      .map((j) => ({
+        company: j.company || 'Unknown',
+        role: cheerio.load(j.position || '').text().trim(),
+        location: j.location || 'Remote',
+        source: 'remoteok',
+        url: j.url!,
+        tags: (j.tags || []).slice(0, 5).join(', '),
+      }));
+  } catch {
+    return [];
+  }
+}
+
 async function fetchJobicyJobs(): Promise<RawJobCandidate[]> {
   try {
     const res = await fetch(
-      'https://jobicy.com/api/v2/remote-jobs?count=20&industry=dev',
-      { signal: AbortSignal.timeout(7000) }
+      'https://jobicy.com/api/v2/remote-jobs?count=50&industry=dev',
+      { signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) return [];
     const json = (await res.json()) as {
@@ -182,8 +243,8 @@ async function fetchJobicyJobs(): Promise<RawJobCandidate[]> {
 
 async function fetchHimalayasJobs(): Promise<RawJobCandidate[]> {
   try {
-    const res = await fetch('https://himalayas.app/jobs/api?limit=20', {
-      signal: AbortSignal.timeout(7000),
+    const res = await fetch('https://himalayas.app/jobs/api?limit=50', {
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return [];
     const json = (await res.json()) as {
@@ -209,11 +270,45 @@ async function fetchHimalayasJobs(): Promise<RawJobCandidate[]> {
   }
 }
 
-async function fetchTheMuseJobs(): Promise<RawJobCandidate[]> {
+async function fetchWeWorkRemotelyRss(): Promise<RawJobCandidate[]> {
   try {
     const res = await fetch(
-      'https://www.themuse.com/api/public/jobs?category=Software%20Engineering&level=Internship&level=Entry%20Level&page=1',
-      { signal: AbortSignal.timeout(7000) }
+      'https://weworkremotely.com/categories/remote-programming-jobs.rss',
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const $ = cheerio.load(xml, { xmlMode: true });
+    const items: RawJobCandidate[] = [];
+    $('item').each((_, el) => {
+      const rawTitle = $(el).find('title').text().trim();
+      const link = $(el).find('link').text().trim();
+      if (!rawTitle || !link) return;
+      const parts = rawTitle.split(':');
+      const company = parts.length > 1 ? parts[0].trim() : 'Remote Company';
+      const role = parts.length > 1 ? parts.slice(1).join(':').trim() : rawTitle;
+      items.push({
+        company,
+        role,
+        location: 'Remote',
+        source: 'weworkremotely',
+        url: link,
+        tags: 'Programming, Remote',
+      });
+    });
+    return items.slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchTheMusePage(level: string, page: number): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch(
+      `https://www.themuse.com/api/public/jobs?category=Software%20Engineering&level=${encodeURIComponent(
+        level
+      )}&page=${page}`,
+      { signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) return [];
     const json = (await res.json()) as {
@@ -225,7 +320,7 @@ async function fetchTheMuseJobs(): Promise<RawJobCandidate[]> {
         levels?: Array<{ name?: string }>;
       }>;
     };
-    return (json.results || []).slice(0, 20).map((j) => ({
+    return (json.results || []).map((j) => ({
       company: j.company?.name || 'Unknown',
       role: j.name || 'Software Engineer',
       location: j.locations?.[0]?.name || 'Remote',
@@ -238,85 +333,137 @@ async function fetchTheMuseJobs(): Promise<RawJobCandidate[]> {
   }
 }
 
-// --- 2. Direct ATS Public JSON Endpoints (Ashby & Greenhouse) ---
-
-async function fetchAshbyBoards(): Promise<RawJobCandidate[]> {
-  const slugs = [
-    { slug: 'linear', company: 'Linear' },
-    { slug: 'retool', company: 'Retool' },
-    { slug: 'perplexity', company: 'Perplexity' },
-  ];
-  const results = await Promise.allSettled(
-    slugs.map(async ({ slug, company }) => {
-      const res = await fetch(
-        `https://api.ashbyhq.com/posting-api/job-board/${slug}`,
-        { signal: AbortSignal.timeout(6000) }
-      );
-      if (!res.ok) return [];
-      const json = (await res.json()) as {
-        jobs?: Array<{
-          title: string;
-          location?: string;
-          jobUrl?: string;
-          department?: string;
-        }>;
-      };
-      return (json.jobs || []).slice(0, 12).map((j) => ({
-        company,
-        role: j.title,
-        location: j.location || 'Remote',
-        source: 'ashby-ats',
-        url: j.jobUrl || `https://jobs.ashbyhq.com/${slug}`,
-        tags: j.department || 'Engineering',
-      }));
-    })
-  );
-  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-}
-
-async function fetchGreenhouseBoards(): Promise<RawJobCandidate[]> {
-  const slugs = [
-    { slug: 'stripe', company: 'Stripe' },
-    { slug: 'databricks', company: 'Databricks' },
-    { slug: 'discord', company: 'Discord' },
-  ];
-  const results = await Promise.allSettled(
-    slugs.map(async ({ slug, company }) => {
-      const res = await fetch(
-        `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`,
-        { signal: AbortSignal.timeout(6000) }
-      );
-      if (!res.ok) return [];
-      const json = (await res.json()) as {
-        jobs?: Array<{
-          title: string;
-          location?: { name?: string };
-          absolute_url?: string;
-        }>;
-      };
-      return (json.jobs || [])
-        .filter((j) => FRESHER_REGEX.test(j.title))
-        .slice(0, 10)
-        .map((j) => ({
+async function fetchLinkedInGuest(keywords: string, location: string): Promise<RawJobCandidate[]> {
+  try {
+    const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(
+      keywords
+    )}&location=${encodeURIComponent(location)}&start=0`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const $ = cheerio.load(html);
+    const items: RawJobCandidate[] = [];
+    $('li').each((_, el) => {
+      const role = $(el).find('h3.base-search-card__title').text().trim();
+      const company = $(el).find('h4.base-search-card__subtitle').text().trim();
+      const loc = $(el).find('span.job-search-card__location').text().trim();
+      const link =
+        $(el).find('a.base-card__full-link').attr('href') ||
+        $(el).find('a').attr('href') ||
+        '';
+      if (role && company && link) {
+        items.push({
           company,
-          role: j.title,
-          location: j.location?.name || 'Remote',
-          source: 'greenhouse-ats',
-          url: j.absolute_url || `https://boards.greenhouse.io/${slug}`,
-          tags: 'Intern / New Grad',
-        }));
-    })
-  );
-  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+          role,
+          location: loc || location,
+          source: 'linkedin',
+          url: link.split('?')[0],
+          tags: keywords,
+        });
+      }
+    });
+    return items;
+  } catch {
+    return [];
+  }
 }
 
-// --- 3. Optional Local India Portal Bridge (Cutshort / Internshala / JobSpy) ---
+async function fetchAshbyBoard(slug: string, company: string): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch(
+      `https://api.ashbyhq.com/posting-api/job-board/${slug}`,
+      { signal: AbortSignal.timeout(7000) }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      jobs?: Array<{
+        title: string;
+        location?: string;
+        jobUrl?: string;
+        department?: string;
+      }>;
+    };
+    return (json.jobs || []).map((j) => ({
+      company,
+      role: j.title,
+      location: j.location || 'Remote',
+      source: 'ashby-ats',
+      url: j.jobUrl || `https://jobs.ashbyhq.com/${slug}`,
+      tags: j.department || 'Engineering',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchGreenhouseBoard(slug: string, company: string): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch(
+      `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`,
+      { signal: AbortSignal.timeout(7000) }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      jobs?: Array<{
+        title: string;
+        location?: { name?: string };
+        absolute_url?: string;
+      }>;
+    };
+    return (json.jobs || []).map((j) => ({
+      company,
+      role: j.title,
+      location: j.location?.name || 'Remote',
+      source: 'greenhouse-ats',
+      url: j.absolute_url || `https://boards.greenhouse.io/${slug}`,
+      tags: 'Engineering',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchLeverBoard(slug: string, company: string): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch(
+      `https://api.lever.co/v0/postings/${slug}?mode=json`,
+      { signal: AbortSignal.timeout(7000) }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as Array<{
+      text?: string;
+      hostedUrl?: string;
+      categories?: { location?: string; team?: string; commitment?: string };
+    }>;
+    if (!Array.isArray(json)) return [];
+    return json
+      .filter((j) => j.text && j.hostedUrl)
+      .map((j) => ({
+        company,
+        role: j.text!,
+        location: j.categories?.location || 'Remote',
+        source: 'lever-ats',
+        url: j.hostedUrl!,
+        tags: [j.categories?.team, j.categories?.commitment]
+          .filter(Boolean)
+          .join(', '),
+      }));
+  } catch {
+    return [];
+  }
+}
 
 async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
   const url = process.env.LOCAL_JOB_SCRAPER_URL;
   if (!url) return [];
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return [];
     const data = (await res.json()) as Array<{
       title?: string;
@@ -327,7 +474,7 @@ async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
       source?: string;
     }>;
     if (!Array.isArray(data)) return [];
-    return data.slice(0, 20).map((j) => ({
+    return data.map((j) => ({
       company: j.company || 'Startup',
       role: j.title || 'Software Intern',
       location: j.location || 'India / Remote',
@@ -340,26 +487,26 @@ async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
   }
 }
 
-function scoreLocally(
+function filterAndScoreBatch(
   candidates: RawJobCandidate[],
   userSkills: string[]
 ): Array<RawJobCandidate & { matchScore: number; isFresherFriendly: boolean }> {
   const skillsLower = userSkills.map((s) => s.toLowerCase()).filter(Boolean);
 
   return candidates
-    .filter((c) => !SENIOR_REGEX.test(c.role))
+    .filter((c) => c.role && c.url && !SENIOR_REGEX.test(c.role))
     .map((c) => {
       const hay = `${c.role} ${c.tags}`.toLowerCase();
       const isFresher = FRESHER_REGEX.test(hay);
       const isSwe =
-        /\b(software|developer|engineer|backend|frontend|fullstack|data|ml|ai|devops|web)\b/i.test(
+        /\b(software|developer|engineer|backend|frontend|fullstack|data|ml|ai|devops|web|sde|intern)\b/i.test(
           hay
         );
 
       const matchedSkills = skillsLower.filter((sk) => hay.includes(sk));
-      let matchScore = isFresher ? (isSwe ? 86 : 80) : isSwe ? 72 : 60;
+      let matchScore = isFresher ? (isSwe ? 88 : 82) : isSwe ? 74 : 62;
       if (matchedSkills.length > 0) {
-        matchScore = Math.min(98, matchScore + matchedSkills.length * 4);
+        matchScore = Math.min(99, matchScore + matchedSkills.length * 4);
       }
 
       return {
@@ -372,117 +519,23 @@ function scoreLocally(
         isFresherFriendly: isFresher || isSwe,
       };
     })
-    .filter((c) => c.isFresherFriendly)
-    .sort((a, b) => b.matchScore - a.matchScore)
-    .slice(0, 25);
+    .filter((c) => c.isFresherFriendly);
 }
 
-export async function scrapeAndFilterFresherJobs(
-  userSkills: string[] = []
-): Promise<{
-  scrapedCount: number;
-  filteredBy: 'gemini' | 'local-filter';
-  sourcesUsed: string[];
-}> {
-  const results = await Promise.allSettled([
-    fetchRemotiveJobs(),
-    fetchArbeitnowJobs(),
-    fetchJobicyJobs(),
-    fetchHimalayasJobs(),
-    fetchTheMuseJobs(),
-    fetchAshbyBoards(),
-    fetchGreenhouseBoards(),
-    fetchLocalIndiaBridge(),
-  ]);
-
-  let candidates = results.flatMap((r) =>
-    r.status === 'fulfilled' ? r.value : []
-  );
-
-  const sourcesUsed = Array.from(new Set(candidates.map((c) => c.source)));
-
-  if (candidates.length === 0) {
-    candidates = [
-      {
-        company: 'Retool',
-        role: 'Software Engineering Intern',
-        location: 'Remote / SF',
-        source: 'curated-feed',
-        url: 'https://retool.com/careers',
-        tags: 'TypeScript, React, Intern',
-      },
-      {
-        company: 'Cloudflare',
-        role: 'Systems / Backend Intern (New Grad)',
-        location: 'Remote',
-        source: 'curated-feed',
-        url: 'https://www.cloudflare.com/careers',
-        tags: 'Rust, Go, Distributed Systems, Intern',
-      },
-    ];
-  }
-
-  let scored = scoreLocally(candidates, userSkills);
-  let filteredBy: 'gemini' | 'local-filter' = 'local-filter';
-
-  const { apiKey, model } = await getGeminiKeyAndModel();
-  if (apiKey && candidates.length > 0) {
-    try {
-      const client = new GoogleGenAI({ apiKey });
-      const sample = candidates.slice(0, 30).map((c, idx) => ({
-        idx,
-        company: c.company,
-        role: c.role,
-        location: c.location,
-        tags: c.tags,
-      }));
-      const skillText =
-        userSkills.length > 0
-          ? `Candidate Resume Skills: ${userSkills.join(', ')}. Boost matchScore (85-99) when roles match these skills!`
-          : 'Score based on fresher/intern software engineering fit.';
-
-      const prompt = `Filter these IT job & internship listings for IT students, interns, and freshers (0-1 years experience). Exclude ALL senior/staff/lead/manager roles.
-${skillText}
-Return ONLY a valid JSON array: [{"idx": 0, "matchScore": 92}] for suitable fresher/intern roles (max 20).
-Jobs: ${JSON.stringify(sample)}`;
-
-      const interaction = await client.interactions.create({
-        model,
-        input: prompt,
-        store: false,
-      });
-
-      if (interaction.output_text) {
-        const fenced = interaction.output_text.match(
-          /```(?:json)?\s*([\s\S]*?)```/i
-        );
-        const parsed = JSON.parse(
-          fenced ? fenced[1].trim() : interaction.output_text.trim()
-        ) as Array<{ idx: number; matchScore: number }>;
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          scored = parsed
-            .filter((p) => candidates[p.idx])
-            .map((p) => ({
-              ...candidates[p.idx],
-              matchScore: Math.min(99, Math.max(50, Math.round(p.matchScore))),
-              isFresherFriendly: true,
-            }))
-            .sort((a, b) => b.matchScore - a.matchScore);
-          filteredBy = 'gemini';
-        }
-      }
-    } catch (err) {
-      console.warn('Gemini job filtering failed, using local filter:', err);
-    }
-  }
-
-  const now = new Date().toISOString();
+async function persistNewJobs(
+  jobsBatch: Array<
+    RawJobCandidate & { matchScore: number; isFresherFriendly: boolean }
+  >
+): Promise<number> {
+  if (jobsBatch.length === 0) return 0;
   const existing = await db.select().from(scrapedJobs);
   const existingUrls = new Set(existing.map((e) => e.url));
+  const now = new Date().toISOString();
 
   let added = 0;
-  for (const job of scored) {
+  for (const job of jobsBatch) {
     if (existingUrls.has(job.url)) continue;
+    existingUrls.add(job.url);
     await db.insert(scrapedJobs).values({
       id: `job-${crypto.randomUUID().slice(0, 8)}`,
       company: job.company,
@@ -499,6 +552,79 @@ Jobs: ${JSON.stringify(sample)}`;
     });
     added += 1;
   }
+  return added;
+}
 
-  return { scrapedCount: added, filteredBy, sourcesUsed };
+export function startBackgroundScrape(userSkills: string[]): ScrapeStatus {
+  if (scrapeStatus.isRunning) {
+    return getScrapeStatus();
+  }
+
+  const tasks: Array<{ name: string; run: () => Promise<RawJobCandidate[]> }> = [
+    { name: 'LinkedIn (India Intern)', run: () => fetchLinkedInGuest('software engineer intern', 'India') },
+    { name: 'LinkedIn (India Fresher)', run: () => fetchLinkedInGuest('software developer fresher', 'India') },
+    { name: 'LinkedIn (Remote Intern)', run: () => fetchLinkedInGuest('software intern', 'Remote') },
+    { name: 'Remotive (Software Dev)', run: () => fetchRemotiveCategory('software-dev') },
+    { name: 'Remotive (Data & AI)', run: () => fetchRemotiveCategory('data') },
+    { name: 'Arbeitnow (Page 1)', run: () => fetchArbeitnowPage(1) },
+    { name: 'Arbeitnow (Page 2)', run: () => fetchArbeitnowPage(2) },
+    { name: 'RemoteOK', run: () => fetchRemoteOkJobs() },
+    { name: 'Jobicy (Dev)', run: () => fetchJobicyJobs() },
+    { name: 'Himalayas', run: () => fetchHimalayasJobs() },
+    { name: 'WeWorkRemotely RSS', run: () => fetchWeWorkRemotelyRss() },
+    { name: 'The Muse (Internships)', run: () => fetchTheMusePage('Internship', 1) },
+    { name: 'The Muse (Entry Level)', run: () => fetchTheMusePage('Entry Level', 1) },
+    { name: 'Ashby: Linear', run: () => fetchAshbyBoard('linear', 'Linear') },
+    { name: 'Ashby: Retool', run: () => fetchAshbyBoard('retool', 'Retool') },
+    { name: 'Ashby: Perplexity', run: () => fetchAshbyBoard('perplexity', 'Perplexity') },
+    { name: 'Ashby: Supabase', run: () => fetchAshbyBoard('supabase', 'Supabase') },
+    { name: 'Ashby: Ramp', run: () => fetchAshbyBoard('ramp', 'Ramp') },
+    { name: 'Ashby: Modal', run: () => fetchAshbyBoard('modal', 'Modal') },
+    { name: 'Greenhouse: Stripe', run: () => fetchGreenhouseBoard('stripe', 'Stripe') },
+    { name: 'Greenhouse: Databricks', run: () => fetchGreenhouseBoard('databricks', 'Databricks') },
+    { name: 'Greenhouse: Discord', run: () => fetchGreenhouseBoard('discord', 'Discord') },
+    { name: 'Greenhouse: Figma', run: () => fetchGreenhouseBoard('figma', 'Figma') },
+    { name: 'Greenhouse: Cloudflare', run: () => fetchGreenhouseBoard('cloudflare', 'Cloudflare') },
+    { name: 'Greenhouse: GitLab', run: () => fetchGreenhouseBoard('gitlab', 'GitLab') },
+    { name: 'Greenhouse: MongoDB', run: () => fetchGreenhouseBoard('mongodb', 'MongoDB') },
+    { name: 'Greenhouse: Postman', run: () => fetchGreenhouseBoard('postman', 'Postman') },
+    { name: 'Lever: Plaid', run: () => fetchLeverBoard('plaid', 'Plaid') },
+    { name: 'Lever: Palantir', run: () => fetchLeverBoard('palantir', 'Palantir') },
+    { name: 'Local India Bridge', run: () => fetchLocalIndiaBridge() },
+  ];
+
+  stopRequested = false;
+  scrapeStatus = {
+    isRunning: true,
+    currentSource: tasks[0].name,
+    sourcesDone: 0,
+    totalSources: tasks.length,
+    newJobsFound: 0,
+    startedAt: new Date().toISOString(),
+  };
+
+  // Run in background up to 15 minutes max, streaming results after EVERY site!
+  const deadline = Date.now() + 15 * 60 * 1000;
+
+  (async () => {
+    try {
+      for (let i = 0; i < tasks.length; i++) {
+        if (stopRequested || Date.now() > deadline) break;
+        const task = tasks[i];
+        scrapeStatus.currentSource = task.name;
+        const raw = await task.run();
+        const filtered = filterAndScoreBatch(raw, userSkills);
+        const added = await persistNewJobs(filtered);
+        scrapeStatus.newJobsFound += added;
+        scrapeStatus.sourcesDone = i + 1;
+      }
+    } catch (err) {
+      console.error('Background scrape error:', err);
+    } finally {
+      scrapeStatus.isRunning = false;
+      scrapeStatus.currentSource = stopRequested ? 'Stopped' : 'Completed';
+    }
+  })();
+
+  return getScrapeStatus();
 }

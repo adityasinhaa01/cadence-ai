@@ -1,4 +1,4 @@
-import { useState, ChangeEvent } from 'react';
+import { useState, useEffect, ChangeEvent } from 'react';
 import {
   Search,
   RefreshCw,
@@ -9,6 +9,7 @@ import {
   Upload,
   Sparkles,
   X,
+  Square,
 } from 'lucide-react';
 import type { ScrapedJobDTO } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -25,10 +26,39 @@ export function JobScraperView({
   onRefreshAll,
 }: JobScraperViewProps) {
   const [scraping, setScraping] = useState(false);
+  const [scrapeProgress, setScrapeProgress] = useState<{
+    isRunning: boolean;
+    currentSource: string;
+    sourcesDone: number;
+    totalSources: number;
+    newJobsFound: number;
+  } | null>(null);
   const [uploadingResume, setUploadingResume] = useState(false);
   const [query, setQuery] = useState('');
   const [newSkill, setNewSkill] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!scrapeProgress?.isRunning) return;
+    const id = setInterval(async () => {
+      try {
+        const res = await api.getJobs();
+        if (res.status) {
+          setScrapeProgress(res.status);
+          if (!res.status.isRunning) {
+            setScraping(false);
+            setBanner(
+              `Scrape finished: +${res.status.newJobsFound} new fresher/intern role(s) found across ${res.status.sourcesDone} sources.`
+            );
+          }
+        }
+        await onRefreshAll();
+      } catch {
+        // ignore transient poll error
+      }
+    }, 2000);
+    return () => clearInterval(id);
+  }, [scrapeProgress?.isRunning, onRefreshAll]);
 
   const skills = resumeSkills
     .split(',')
@@ -92,19 +122,22 @@ export function JobScraperView({
     setBanner(null);
     try {
       const res = await api.scrapeJobs();
-      await onRefreshAll();
-      const srcInfo =
-        res.sourcesUsed && res.sourcesUsed.length > 0
-          ? ` across ${res.sourcesUsed.join(', ')}`
-          : '';
+      setScrapeProgress(res.status);
       setBanner(
-        `Scraped ${res.scrapedCount} new fresher/intern role(s)${srcInfo} (${res.filteredBy}).`
+        `Started live multi-site crawl across ${res.status.totalSources} sources (LinkedIn, Remotive, Arbeitnow, RemoteOK, Jobicy, Himalayas, WWR, The Muse, Ashby, Greenhouse, Lever)…`
       );
     } catch (err) {
-      setBanner(err instanceof Error ? err.message : 'Job scrape failed');
-    } finally {
       setScraping(false);
+      setBanner(err instanceof Error ? err.message : 'Job scrape failed');
     }
+  }
+
+  async function handleStopScrape() {
+    await api.stopScrape();
+    setScraping(false);
+    setScrapeProgress((p) => (p ? { ...p, isRunning: false } : null));
+    await onRefreshAll();
+    setBanner('Stopped background job scraper.');
   }
 
   async function handleSaveToCrm(jobId: string) {
@@ -165,17 +198,25 @@ export function JobScraperView({
               />
             </label>
 
-            <button
-              onClick={handleScrapeNow}
-              disabled={scraping}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-color)' }}
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${scraping ? 'animate-spin' : ''}`}
-              />
-              {scraping ? 'Scraping…' : 'Scrape Fresh Roles'}
-            </button>
+            {scraping || scrapeProgress?.isRunning ? (
+              <button
+                onClick={handleStopScrape}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                Stop ({scrapeProgress?.sourcesDone ?? 0}/
+                {scrapeProgress?.totalSources ?? 30})
+              </button>
+            ) : (
+              <button
+                onClick={handleScrapeNow}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-color)' }}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Scrape Fresh Roles
+              </button>
+            )}
           </div>
         </div>
 
@@ -234,6 +275,16 @@ export function JobScraperView({
             </div>
           )}
         </div>
+
+        {scrapeProgress?.isRunning && (
+          <div className="px-4 py-2.5 rounded-xl text-[12px] font-mono-num bg-blue-50 text-blue-800 border border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/20 flex items-center justify-between">
+            <span>
+              Scraping: {scrapeProgress.currentSource} ({scrapeProgress.sourcesDone}/
+              {scrapeProgress.totalSources})
+            </span>
+            <span>+{scrapeProgress.newJobsFound} new roles found</span>
+          </div>
+        )}
 
         {banner && (
           <div className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[#FAF9F7] dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200">

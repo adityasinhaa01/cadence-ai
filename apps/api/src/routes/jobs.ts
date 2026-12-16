@@ -6,7 +6,9 @@ import { db } from '../db/index.js';
 import { applications, events, scrapedJobs, settings } from '../db/schema.js';
 import {
   extractSkillsFromResume,
-  scrapeAndFilterFresherJobs,
+  getScrapeStatus,
+  startBackgroundScrape,
+  stopBackgroundScrape,
 } from '../services/scraper.js';
 
 const ResumeTextSchema = z.object({
@@ -19,7 +21,7 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
       .select()
       .from(scrapedJobs)
       .orderBy(desc(scrapedJobs.matchScore));
-    return { jobs: rows };
+    return { jobs: rows, status: getScrapeStatus() };
   });
 
   app.post('/api/jobs/resume', async (req, reply) => {
@@ -55,15 +57,13 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const result = await scrapeAndFilterFresherJobs(userSkills);
-    const rows = await db
-      .select()
-      .from(scrapedJobs)
-      .orderBy(desc(scrapedJobs.matchScore));
-    return {
-      jobs: rows,
-      ...result,
-    };
+    const status = startBackgroundScrape(userSkills);
+    return { started: true, status };
+  });
+
+  app.post('/api/jobs/scrape/stop', async () => {
+    const status = stopBackgroundScrape();
+    return { stopped: true, status };
   });
 
   app.post('/api/jobs/:id/save-to-crm', async (req, reply) => {
