@@ -120,5 +120,6 @@ export const scrapedJobs = sqliteTable('scraped_jobs', {
   scheduledApply: integer('scheduled_apply', { mode: 'boolean' })
     .notNull()
     .default(false),
+  postedAt: text('posted_at').notNull().default(''),
   scrapedAt: text('scraped_at').notNull(),
 });

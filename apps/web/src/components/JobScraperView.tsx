@@ -31,6 +31,22 @@ const EUROPE_REGEX =
 type LocationFilter = 'india' | 'outside_india' | 'usa' | 'europe' | 'worldwide';
 type ExperienceFilter = 'intern' | 'fresher' | 'mid';
 type WorkModeFilter = 'remote' | 'hybrid' | 'onsite';
+type JobSortBy = 'newest' | 'match';
+
+function formatRelativePosted(iso: string): string {
+  if (!iso) return '';
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return '';
+  const diffMins = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
+  if (diffMins < 5) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHrs = Math.floor(diffMins / 60);
+  if (diffHrs < 24) return `${diffHrs}h ago`;
+  const diffDays = Math.floor(diffHrs / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  const diffMonths = Math.floor(diffDays / 30);
+  return `${diffMonths}mo ago`;
+}
 
 function toggleInList<T>(list: T[], val: T): T[] {
   return list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
@@ -57,6 +73,7 @@ export function JobScraperView({
   const [locationFilters, setLocationFilters] = useState<LocationFilter[]>([]);
   const [expFilters, setExpFilters] = useState<ExperienceFilter[]>([]);
   const [workModeFilters, setWorkModeFilters] = useState<WorkModeFilter[]>([]);
+  const [sortBy, setSortBy] = useState<JobSortBy>('newest');
 
   useEffect(() => {
     if (!scrapeProgress?.isRunning) return;
@@ -237,6 +254,13 @@ export function JobScraperView({
     }
 
     return true;
+  }).sort((a, b) => {
+    if (sortBy === 'newest') {
+      const ta = new Date(a.postedAt || a.scrapedAt).getTime() || 0;
+      const tb = new Date(b.postedAt || b.scrapedAt).getTime() || 0;
+      if (tb !== ta) return tb - ta;
+    }
+    return b.matchScore - a.matchScore;
   });
 
   const activeFilterCount =
@@ -381,6 +405,14 @@ export function JobScraperView({
               placeholder="Search company, role, location, or tech stack…"
               className="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[13px]"
             />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as JobSortBy)}
+              className="px-2.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[12px] font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              <option value="newest">Sort: Newest Posted</option>
+              <option value="match">Sort: Best Match</option>
+            </select>
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
@@ -555,6 +587,11 @@ export function JobScraperView({
                   <span className="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-zinc-800 font-mono-num">
                     {job.source}
                   </span>
+                  {(job.postedAt || job.scrapedAt) && (
+                    <span className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800/70 font-mono-num">
+                      {formatRelativePosted(job.postedAt || job.scrapedAt)}
+                    </span>
+                  )}
                   {job.tags && <span className="truncate">{job.tags}</span>}
                 </div>
               </div>

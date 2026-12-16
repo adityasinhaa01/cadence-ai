@@ -135,6 +135,7 @@ export function initDatabase(): void {
       tags TEXT NOT NULL DEFAULT '',
       saved_to_crm INTEGER NOT NULL DEFAULT 0,
       scheduled_apply INTEGER NOT NULL DEFAULT 0,
+      posted_at TEXT NOT NULL DEFAULT '',
       scraped_at TEXT NOT NULL
     );
   `);
@@ -195,6 +196,16 @@ export function initDatabase(): void {
   if (!habitColNames.has('goal_solved_total')) {
     sqlite.exec(
       `ALTER TABLE habits ADD COLUMN goal_solved_total INTEGER NOT NULL DEFAULT 0`
+    );
+  }
+
+  const jobCols = sqlite
+    .prepare(`PRAGMA table_info(scraped_jobs)`)
+    .all() as { name: string }[];
+  const jobColNames = new Set(jobCols.map((c) => c.name));
+  if (!jobColNames.has('posted_at')) {
+    sqlite.exec(
+      `ALTER TABLE scraped_jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''`
     );
   }
 

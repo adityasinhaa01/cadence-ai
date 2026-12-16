@@ -11,6 +11,7 @@ interface RawJobCandidate {
   source: string;
   url: string;
   tags: string;
+  postedAt: string;
 }
 
 export interface ScrapeStatus {
@@ -56,6 +57,17 @@ export function stopBackgroundScrape(): ScrapeStatus {
   scrapeStatus.isRunning = false;
   scrapeStatus.currentSource = 'Stopped';
   return { ...scrapeStatus };
+}
+
+function safeIsoDate(input: string | number | undefined | null): string {
+  if (input === undefined || input === null || input === '') {
+    return new Date().toISOString();
+  }
+  const d =
+    typeof input === 'number'
+      ? new Date(input > 1e12 ? input : input * 1000)
+      : new Date(input);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
 async function getGeminiKeyAndModel(): Promise<{ apiKey: string; model: string }> {
@@ -136,6 +148,7 @@ async function fetchRemotiveCategory(category: string): Promise<RawJobCandidate[
         title: string;
         company_name: string;
         candidate_required_location?: string;
+        publication_date?: string;
         url: string;
         tags?: string[];
       }>;
@@ -147,6 +160,7 @@ async function fetchRemotiveCategory(category: string): Promise<RawJobCandidate[
       source: 'remotive',
       url: j.url,
       tags: (j.tags || []).slice(0, 5).join(', '),
+      postedAt: safeIsoDate(j.publication_date),
     }));
   } catch {
     return [];
@@ -165,6 +179,7 @@ async function fetchArbeitnowPage(page: number): Promise<RawJobCandidate[]> {
         title: string;
         company_name: string;
         location?: string;
+        created_at?: number;
         url: string;
         tags?: string[];
       }>;
@@ -176,6 +191,7 @@ async function fetchArbeitnowPage(page: number): Promise<RawJobCandidate[]> {
       source: 'arbeitnow',
       url: j.url,
       tags: (j.tags || []).slice(0, 5).join(', '),
+      postedAt: safeIsoDate(j.created_at),
     }));
   } catch {
     return [];
@@ -193,6 +209,7 @@ async function fetchRemoteOkJobs(): Promise<RawJobCandidate[]> {
       position?: string;
       company?: string;
       location?: string;
+      date?: string;
       url?: string;
       tags?: string[];
     }>;
@@ -206,6 +223,7 @@ async function fetchRemoteOkJobs(): Promise<RawJobCandidate[]> {
         source: 'remoteok',
         url: j.url!,
         tags: (j.tags || []).slice(0, 5).join(', '),
+        postedAt: safeIsoDate(j.date),
       }));
   } catch {
     return [];
@@ -224,6 +242,7 @@ async function fetchJobicyJobs(): Promise<RawJobCandidate[]> {
         jobTitle: string;
         companyName: string;
         jobGeo?: string;
+        pubDate?: string;
         url: string;
         jobType?: string[];
       }>;
@@ -235,6 +254,7 @@ async function fetchJobicyJobs(): Promise<RawJobCandidate[]> {
       source: 'jobicy',
       url: j.url,
       tags: (j.jobType || []).join(', '),
+      postedAt: safeIsoDate(j.pubDate),
     }));
   } catch {
     return [];
@@ -252,6 +272,7 @@ async function fetchHimalayasJobs(): Promise<RawJobCandidate[]> {
         title: string;
         companyName: string;
         locationRestrictions?: string[];
+        pubDate?: number | string;
         applicationLink?: string;
         guid?: string;
         categories?: string[];
@@ -264,18 +285,48 @@ async function fetchHimalayasJobs(): Promise<RawJobCandidate[]> {
       source: 'himalayas',
       url: j.applicationLink || j.guid || 'https://himalayas.app/jobs',
       tags: (j.categories || []).slice(0, 4).join(', '),
+      postedAt: safeIsoDate(j.pubDate),
     }));
   } catch {
     return [];
   }
 }
 
-async function fetchWeWorkRemotelyRss(): Promise<RawJobCandidate[]> {
+async function fetchWorkingNomadsJobs(): Promise<RawJobCandidate[]> {
   try {
-    const res = await fetch(
-      'https://weworkremotely.com/categories/remote-programming-jobs.rss',
-      { signal: AbortSignal.timeout(8000) }
-    );
+    const res = await fetch('https://www.workingnomads.com/api/exposed_jobs/', {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as Array<{
+      title?: string;
+      company_name?: string;
+      location?: string;
+      pub_date?: string;
+      url?: string;
+      tags?: string;
+      category_name?: string;
+    }>;
+    return (Array.isArray(json) ? json : [])
+      .slice(0, 50)
+      .filter((j) => j.title && j.url)
+      .map((j) => ({
+        company: j.company_name || 'Remote Company',
+        role: cheerio.load(j.title || '').text().trim(),
+        location: j.location || 'Remote',
+        source: 'workingnomads',
+        url: j.url!,
+        tags: j.tags || j.category_name || 'Remote',
+        postedAt: safeIsoDate(j.pub_date),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchWeWorkRemotelyRss(rssUrl: string): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch(rssUrl, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
     const xml = await res.text();
     const $ = cheerio.load(xml, { xmlMode: true });
@@ -283,6 +334,7 @@ async function fetchWeWorkRemotelyRss(): Promise<RawJobCandidate[]> {
     $('item').each((_, el) => {
       const rawTitle = $(el).find('title').text().trim();
       const link = $(el).find('link').text().trim();
+      const pubDate = $(el).find('pubDate').text().trim();
       if (!rawTitle || !link) return;
       const parts = rawTitle.split(':');
       const company = parts.length > 1 ? parts[0].trim() : 'Remote Company';
@@ -294,9 +346,79 @@ async function fetchWeWorkRemotelyRss(): Promise<RawJobCandidate[]> {
         source: 'weworkremotely',
         url: link,
         tags: 'Programming, Remote',
+        postedAt: safeIsoDate(pubDate),
       });
     });
     return items.slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchRemoteCoJobs(): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch('https://remote.co/remote-jobs/developer/', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const $ = cheerio.load(html);
+    const items: RawJobCandidate[] = [];
+    $('a[href*="/job/"]').each((_, el) => {
+      const role = $(el).find('p.m-0, span.font-weight-bold').first().text().trim() || $(el).text().trim().split('\n')[0]?.trim();
+      const href = $(el).attr('href');
+      if (!role || !href || role.length < 3) return;
+      const fullUrl = href.startsWith('http') ? href : `https://remote.co${href}`;
+      items.push({
+        company: 'Remote.co Listing',
+        role: role.slice(0, 120),
+        location: 'Remote',
+        source: 'remote.co',
+        url: fullUrl,
+        tags: 'Remote, Developer',
+        postedAt: new Date().toISOString(),
+      });
+    });
+    return items.slice(0, 30);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchNoDeskJobs(): Promise<RawJobCandidate[]> {
+  try {
+    const res = await fetch('https://nodesk.co/remote-jobs/', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const $ = cheerio.load(html);
+    const items: RawJobCandidate[] = [];
+    $('li.item, article').each((_, el) => {
+      const role = $(el).find('h2, h3').first().text().trim();
+      const company = $(el).find('h3, h4, .company').eq(1).text().trim() || 'NoDesk Remote';
+      const href = $(el).find('a').first().attr('href');
+      if (!role || !href) return;
+      const fullUrl = href.startsWith('http') ? href : `https://nodesk.co${href}`;
+      items.push({
+        company,
+        role,
+        location: 'Remote',
+        source: 'nodesk',
+        url: fullUrl,
+        tags: 'Remote',
+        postedAt: new Date().toISOString(),
+      });
+    });
+    return items.slice(0, 30);
   } catch {
     return [];
   }
@@ -314,6 +436,7 @@ async function fetchTheMusePage(level: string, page: number): Promise<RawJobCand
     const json = (await res.json()) as {
       results?: Array<{
         name: string;
+        publication_date?: string;
         company?: { name?: string };
         locations?: Array<{ name?: string }>;
         refs?: { landing_page?: string };
@@ -327,6 +450,7 @@ async function fetchTheMusePage(level: string, page: number): Promise<RawJobCand
       source: 'themuse',
       url: j.refs?.landing_page || 'https://www.themuse.com/jobs',
       tags: (j.levels || []).map((l) => l.name).filter(Boolean).join(', '),
+      postedAt: safeIsoDate(j.publication_date),
     }));
   } catch {
     return [];
@@ -337,7 +461,7 @@ async function fetchLinkedInGuest(keywords: string, location: string): Promise<R
   try {
     const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(
       keywords
-    )}&location=${encodeURIComponent(location)}&start=0`;
+    )}&location=${encodeURIComponent(location)}&sortBy=DD&start=0`;
     const res = await fetch(url, {
       headers: {
         'User-Agent':
@@ -353,6 +477,7 @@ async function fetchLinkedInGuest(keywords: string, location: string): Promise<R
       const role = $(el).find('h3.base-search-card__title').text().trim();
       const company = $(el).find('h4.base-search-card__subtitle').text().trim();
       const loc = $(el).find('span.job-search-card__location').text().trim();
+      const dt = $(el).find('time').attr('datetime');
       const link =
         $(el).find('a.base-card__full-link').attr('href') ||
         $(el).find('a').attr('href') ||
@@ -365,6 +490,7 @@ async function fetchLinkedInGuest(keywords: string, location: string): Promise<R
           source: 'linkedin',
           url: link.split('?')[0],
           tags: keywords,
+          postedAt: safeIsoDate(dt),
         });
       }
     });
@@ -385,6 +511,7 @@ async function fetchAshbyBoard(slug: string, company: string): Promise<RawJobCan
       jobs?: Array<{
         title: string;
         location?: string;
+        publishedAt?: string;
         jobUrl?: string;
         department?: string;
       }>;
@@ -396,6 +523,7 @@ async function fetchAshbyBoard(slug: string, company: string): Promise<RawJobCan
       source: 'ashby-ats',
       url: j.jobUrl || `https://jobs.ashbyhq.com/${slug}`,
       tags: j.department || 'Engineering',
+      postedAt: safeIsoDate(j.publishedAt),
     }));
   } catch {
     return [];
@@ -412,6 +540,7 @@ async function fetchGreenhouseBoard(slug: string, company: string): Promise<RawJ
     const json = (await res.json()) as {
       jobs?: Array<{
         title: string;
+        updated_at?: string;
         location?: { name?: string };
         absolute_url?: string;
       }>;
@@ -423,6 +552,7 @@ async function fetchGreenhouseBoard(slug: string, company: string): Promise<RawJ
       source: 'greenhouse-ats',
       url: j.absolute_url || `https://boards.greenhouse.io/${slug}`,
       tags: 'Engineering',
+      postedAt: safeIsoDate(j.updated_at),
     }));
   } catch {
     return [];
@@ -438,6 +568,7 @@ async function fetchLeverBoard(slug: string, company: string): Promise<RawJobCan
     if (!res.ok) return [];
     const json = (await res.json()) as Array<{
       text?: string;
+      createdAt?: number;
       hostedUrl?: string;
       categories?: { location?: string; team?: string; commitment?: string };
     }>;
@@ -453,6 +584,7 @@ async function fetchLeverBoard(slug: string, company: string): Promise<RawJobCan
         tags: [j.categories?.team, j.categories?.commitment]
           .filter(Boolean)
           .join(', '),
+        postedAt: safeIsoDate(j.createdAt),
       }));
   } catch {
     return [];
@@ -470,6 +602,7 @@ async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
       company?: string;
       location?: string;
       url?: string;
+      postedAt?: string;
       skills?: string[];
       source?: string;
     }>;
@@ -481,6 +614,7 @@ async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
       source: j.source || 'india-scraper',
       url: j.url || url,
       tags: Array.isArray(j.skills) ? j.skills.slice(0, 5).join(', ') : '',
+      postedAt: safeIsoDate(j.postedAt),
     }));
   } catch {
     return [];
@@ -548,6 +682,7 @@ async function persistNewJobs(
       tags: job.tags,
       savedToCrm: false,
       scheduledApply: false,
+      postedAt: job.postedAt || now,
       scrapedAt: now,
     });
     added += 1;
@@ -564,14 +699,20 @@ export function startBackgroundScrape(userSkills: string[]): ScrapeStatus {
     { name: 'LinkedIn (India Intern)', run: () => fetchLinkedInGuest('software engineer intern', 'India') },
     { name: 'LinkedIn (India Fresher)', run: () => fetchLinkedInGuest('software developer fresher', 'India') },
     { name: 'LinkedIn (Remote Intern)', run: () => fetchLinkedInGuest('software intern', 'Remote') },
+    { name: 'WeWorkRemotely (Programming)', run: () => fetchWeWorkRemotelyRss('https://weworkremotely.com/categories/remote-programming-jobs.rss') },
+    { name: 'WeWorkRemotely (Full-Stack)', run: () => fetchWeWorkRemotelyRss('https://weworkremotely.com/categories/remote-full-stack-programming-jobs.rss') },
+    { name: 'WeWorkRemotely (Front-End)', run: () => fetchWeWorkRemotelyRss('https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss') },
+    { name: 'WeWorkRemotely (Back-End)', run: () => fetchWeWorkRemotelyRss('https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss') },
+    { name: 'RemoteOK', run: () => fetchRemoteOkJobs() },
     { name: 'Remotive (Software Dev)', run: () => fetchRemotiveCategory('software-dev') },
     { name: 'Remotive (Data & AI)', run: () => fetchRemotiveCategory('data') },
+    { name: 'Himalayas', run: () => fetchHimalayasJobs() },
+    { name: 'Working Nomads', run: () => fetchWorkingNomadsJobs() },
+    { name: 'Remote.co (Developer)', run: () => fetchRemoteCoJobs() },
+    { name: 'NoDesk (Remote)', run: () => fetchNoDeskJobs() },
+    { name: 'Jobicy (Dev)', run: () => fetchJobicyJobs() },
     { name: 'Arbeitnow (Page 1)', run: () => fetchArbeitnowPage(1) },
     { name: 'Arbeitnow (Page 2)', run: () => fetchArbeitnowPage(2) },
-    { name: 'RemoteOK', run: () => fetchRemoteOkJobs() },
-    { name: 'Jobicy (Dev)', run: () => fetchJobicyJobs() },
-    { name: 'Himalayas', run: () => fetchHimalayasJobs() },
-    { name: 'WeWorkRemotely RSS', run: () => fetchWeWorkRemotelyRss() },
     { name: 'The Muse (Internships)', run: () => fetchTheMusePage('Internship', 1) },
     { name: 'The Muse (Entry Level)', run: () => fetchTheMusePage('Entry Level', 1) },
     { name: 'Ashby: Linear', run: () => fetchAshbyBoard('linear', 'Linear') },
@@ -603,7 +744,6 @@ export function startBackgroundScrape(userSkills: string[]): ScrapeStatus {
     startedAt: new Date().toISOString(),
   };
 
-  // Run in background up to 15 minutes max, streaming results after EVERY site!
   const deadline = Date.now() + 15 * 60 * 1000;
 
   (async () => {

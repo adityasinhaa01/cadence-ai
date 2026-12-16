@@ -323,6 +323,7 @@ export interface ScrapedJobDTO {
   tags: string;
   savedToCrm: boolean;
   scheduledApply: boolean;
+  postedAt: string;
   scrapedAt: string;
 }
 
