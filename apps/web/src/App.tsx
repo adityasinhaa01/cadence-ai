@@ -210,7 +210,7 @@ export function App() {
   const ghStreak = habits.find((h) => h.type === 'github')?.streak ?? 0;
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#FAF9F7] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100">
       <TopBar
         theme={settings.theme}
         onToggleTheme={handleToggleTheme}

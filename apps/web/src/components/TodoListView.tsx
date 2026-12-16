@@ -67,6 +67,7 @@ export function TodoListView({
   const [timeStr, setTimeStr] = useState('17:00');
   const [durationMins, setDurationMins] = useState(60);
   const [calendarId, setCalendarId] = useState('cal-personal');
+  const [showAddOptions, setShowAddOptions] = useState(false);
   const [adding, setAdding] = useState(false);
 
   // Config / Filter state
@@ -74,6 +75,7 @@ export function TodoListView({
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [sortBy, setSortBy] = useState<SortBy>('time');
   const [showCompleted, setShowCompleted] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const calMap = useMemo(() => {
@@ -274,145 +276,134 @@ export function TodoListView({
   const pendingCount = unifiedItems.filter((i) => !i.completed).length;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 p-6">
-      <div className="max-w-5xl mx-auto space-y-5">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-6 sm:p-8">
+      <div className="max-w-4xl mx-auto space-y-5">
+        {/* Clean Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-zinc-800">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <CheckSquare
                 className="w-5 h-5"
                 style={{ color: 'var(--accent-color)' }}
               />
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                Unified To-Do List
+              <h1 className="text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                To-Do List
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span className="px-2 py-0.5 rounded text-[11px] font-mono-num bg-stone-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
                 {pendingCount} pending
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Synced across Calendar, AI Exam Planner, LeetCode/GitHub Habits, and Internship CRM.
+            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Synced across Calendar, Exam Planner, Coding Habits, and CRM.
             </p>
           </div>
 
           <button
             onClick={onOpenCalendar}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-900 cursor-pointer"
           >
             <CalendarIcon className="w-3.5 h-3.5" />
-            View on Calendar
+            Calendar
           </button>
         </div>
 
         {errorBanner && (
-          <div className="px-4 py-2.5 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20">
+          <div className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20">
             {errorBanner}
           </div>
         )}
 
-        {/* Add Custom Task with Date & Time */}
+        {/* Compact Add Task Bar (Progressive Disclosure for Duration & Calendar) */}
         <form
           onSubmit={handleAddTask}
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-4 flex flex-wrap items-end gap-2.5"
+          className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-3 space-y-2.5"
         >
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Task Title
-            </label>
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Revise DBMS Normalization & submit resume"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              placeholder="Add a task with a scheduled time…"
+              className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px] focus:outline-none focus:border-zinc-400"
             />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Date
-            </label>
             <input
               type="date"
               required
               value={dateStr}
               onChange={(e) => setDateStr(e.target.value)}
-              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              className="px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] font-mono-num"
             />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Time
-            </label>
             <input
               type="time"
               required
               value={timeStr}
               onChange={(e) => setTimeStr(e.target.value)}
-              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              className="px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] font-mono-num"
             />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Duration
-            </label>
-            <select
-              value={durationMins}
-              onChange={(e) => setDurationMins(Number(e.target.value))}
-              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            <button
+              type="button"
+              onClick={() => setShowAddOptions((v) => !v)}
+              className="px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              <option value={15}>15 min</option>
-              <option value={30}>30 min</option>
-              <option value={60}>1 hour</option>
-              <option value={120}>2 hours</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Calendar
-            </label>
-            <select
-              value={calendarId}
-              onChange={(e) => setCalendarId(e.target.value)}
-              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              Options {showAddOptions ? '▴' : '▾'}
+            </button>
+            <button
+              type="submit"
+              disabled={adding}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-color)' }}
             >
-              {calendars.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              <Plus className="w-3.5 h-3.5" />
+              {adding ? 'Adding…' : 'Add'}
+            </button>
           </div>
 
-          <button
-            type="submit"
-            disabled={adding}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 cursor-pointer"
-            style={{ backgroundColor: 'var(--accent-color)' }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {adding ? 'Adding...' : 'Add Task'}
-          </button>
+          {showAddOptions && (
+            <div className="pt-2 border-t border-stone-200/80 dark:border-zinc-800 flex flex-wrap items-center gap-3 text-[12px]">
+              <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                <span>Duration:</span>
+                <select
+                  value={durationMins}
+                  onChange={(e) => setDurationMins(Number(e.target.value))}
+                  className="px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
+                >
+                  <option value={15}>15 min</option>
+                  <option value={30}>30 min</option>
+                  <option value={60}>1 hour</option>
+                  <option value={120}>2 hours</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                <span>Calendar:</span>
+                <select
+                  value={calendarId}
+                  onChange={(e) => setCalendarId(e.target.value)}
+                  className="px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
+                >
+                  {calendars.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
         </form>
 
-        {/* Configurable Filter & Sort Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-2 border-y border-slate-200/80 dark:border-slate-800">
-          <div className="flex flex-wrap items-center gap-2">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-            <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5">
+        {/* Clean Scope Switcher + Collapsible Filters */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
               {(['today', 'upcoming', 'all'] as DateScope[]).map((s) => (
                 <button
                   key={s}
                   onClick={() => setDateScope(s)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-[12px] font-medium capitalize cursor-pointer ${
                     dateScope === s
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
-                      : 'text-slate-500 dark:text-slate-400'
+                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                      : 'text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
                   {s === 'upcoming' ? 'Next 7d' : s}
@@ -420,38 +411,53 @@ export function TodoListView({
               ))}
             </div>
 
-            <select
-              value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-stone-50 dark:hover:bg-zinc-900 cursor-pointer"
             >
-              <option value="all">All Sources</option>
-              <option value="personal">Personal & Tasks</option>
-              <option value="exam_planner">AI Exam Planner</option>
-              <option value="habit_alarm">Coding & Habits</option>
-              <option value="crm">CRM & Job Scraper</option>
-            </select>
-
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
-            >
-              <option value="time">Sort: Time</option>
-              <option value="status">Sort: Pending First</option>
-              <option value="source">Sort: Module</option>
-            </select>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Filters {showFilters ? '▴' : '▾'}
+            </button>
           </div>
 
-          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showCompleted}
-              onChange={(e) => setShowCompleted(e.target.checked)}
-              className="rounded"
-            />
-            Show completed
-          </label>
+          {showFilters && (
+            <div className="p-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 flex flex-wrap items-center justify-between gap-3 text-[12px]">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
+                  className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
+                >
+                  <option value="all">All Sources</option>
+                  <option value="personal">Personal & Tasks</option>
+                  <option value="exam_planner">Exam Planner</option>
+                  <option value="habit_alarm">Coding & Habits</option>
+                  <option value="crm">CRM & Job Scraper</option>
+                </select>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortBy)}
+                  className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
+                >
+                  <option value="time">Sort: Time</option>
+                  <option value="status">Sort: Pending First</option>
+                  <option value="source">Sort: Module</option>
+                </select>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[12px] text-zinc-600 dark:text-zinc-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showCompleted}
+                  onChange={(e) => setShowCompleted(e.target.checked)}
+                  className="rounded"
+                />
+                Show completed
+              </label>
+            </div>
+          )}
         </div>
 
         {/* Unified To-Do Items */}

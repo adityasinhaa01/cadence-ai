@@ -14,6 +14,8 @@ import {
   CalendarPlus,
   ChevronDown,
   ChevronUp,
+  Plus,
+  X,
 } from 'lucide-react';
 import type {
   ExamPlanDTO,
@@ -45,6 +47,10 @@ export function ExamPlannerView({
     .toISOString()
     .slice(0, 10);
 
+  // Modal & Wizard State
+  const [modalOpen, setModalOpen] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+
   const [subject, setSubject] = useState('');
   const [prepStartDate, setPrepStartDate] = useState(todayStr);
   const [syllabusEndDate, setSyllabusEndDate] = useState(tenDaysLater);
@@ -56,6 +62,7 @@ export function ExamPlannerView({
     useState<StudySourceType>('youtube_playlist');
   const [studySourceText, setStudySourceText] = useState('');
   const [examTimetableText, setExamTimetableText] = useState('');
+
   const [creating, setCreating] = useState(false);
   const [extractingTarget, setExtractingTarget] = useState<
     'syllabus' | 'pyqs' | 'source' | 'timetable' | null
@@ -141,10 +148,12 @@ export function ExamPlannerView({
       setPyqsText('');
       setStudySourceText('');
       setExamTimetableText('');
+      setModalOpen(false);
+      setStep(1);
       setExpandedScheduleId(res.plan.id);
       await onRefreshAll();
       setStatusBanner(
-        `Draft plan "${res.plan.subject}" created with ${res.plan.topics.length} topics and ${res.blocksGenerated} scheduled blocks (${res.generatedBy}). Review it on the right and click "Register to Calendar" when ready.`
+        `Draft plan "${res.plan.subject}" created with ${res.plan.topics.length} topics and ${res.blocksGenerated} scheduled blocks. Review below and click "Register to Calendar" when ready.`
       );
     } catch (err) {
       setStatusBanner(
@@ -203,22 +212,22 @@ export function ExamPlannerView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 p-6">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-6 sm:p-8">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Clean Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-zinc-800">
           <div>
             <div className="flex items-center gap-2">
               <GraduationCap
                 className="w-5 h-5"
                 style={{ color: 'var(--accent-color)' }}
               />
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                AI Exam & Syllabus Planner
+              <h1 className="text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                Exam & Syllabus Planner
               </h1>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Generate weighted study blocks & spaced-repetition revisions synced to your calendar.
+            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Plan syllabus completion, lecture schedules, and gap-day revisions.
             </p>
           </div>
 
@@ -226,518 +235,589 @@ export function ExamPlannerView({
             {!hasGeminiKey && (
               <button
                 onClick={onOpenSettings}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20 cursor-pointer hover:opacity-90"
+                className="px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20 cursor-pointer"
               >
-                Add Gemini API Key in Settings (using local fallback)
+                Add Gemini Key
               </button>
             )}
             <button
               onClick={onOpenCalendar}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-900 cursor-pointer"
             >
               <CalendarIcon className="w-3.5 h-3.5" />
-              View on Calendar
+              Calendar
+            </button>
+            <button
+              onClick={() => {
+                setStep(1);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-color)' }}
+            >
+              <Plus className="w-4 h-4" />
+              New Exam Plan
             </button>
           </div>
         </div>
 
         {statusBanner && (
-          <div className="px-4 py-2.5 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/20">
+          <div className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[#FAF9F7] dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200">
             {statusBanner}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Create Form */}
-          <form
-            onSubmit={handleCreatePlan}
-            className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-5 space-y-4 h-fit"
-          >
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-              <Sparkles className="w-4 h-4 text-indigo-500" />
-              <span>New Exam Plan</span>
+        {/* Active Plans */}
+        {plans.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-[#FAF9F7]/60 dark:bg-zinc-900/30 p-12 text-center space-y-3">
+            <GraduationCap className="w-8 h-8 text-zinc-400 mx-auto" />
+            <div className="text-[14px] font-medium text-zinc-800 dark:text-zinc-200">
+              No exam plans yet
             </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Subject / Exam Name
-              </label>
-              <input
-                type="text"
-                required
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="e.g., Operating Systems Final"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Start Date
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={prepStartDate}
-                  onChange={(e) => setPrepStartDate(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Syllabus End Date
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={syllabusEndDate}
-                  onChange={(e) => setSyllabusEndDate(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Final Exam Date
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={examDate}
-                  onChange={(e) => setExamDate(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Hrs / Day
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  max="12"
-                  required
-                  value={dailyHours}
-                  onChange={(e) => setDailyHours(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                />
-              </div>
-            </div>
-
-            {/* 1. Syllabus */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  1. Syllabus (Text or PDF)
-                </label>
-                <label className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                  <Upload className="w-3 h-3" />
-                  <span>
-                    {extractingTarget === 'syllabus'
-                      ? 'Extracting...'
-                      : 'Upload PDF'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    multiple
-                    onChange={(e) => handlePdfUpload(e, 'syllabus')}
-                    className="hidden"
-                    disabled={extractingTarget !== null}
-                  />
-                </label>
-              </div>
-              <textarea
-                rows={4}
-                required
-                value={syllabusText}
-                onChange={(e) => setSyllabusText(e.target.value)}
-                placeholder={'Process Scheduling\nDeadlocks & Banker Algorithm\nMemory Management & Paging\nVirtual Memory & Page Replacement'}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            {/* 2. Previous Year Questions (PYQs) */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  2. Previous Year Questions (Text or PDF)
-                </label>
-                <label className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                  <Upload className="w-3 h-3" />
-                  <span>
-                    {extractingTarget === 'pyqs'
-                      ? 'Extracting...'
-                      : 'Upload PDF(s)'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    multiple
-                    onChange={(e) => handlePdfUpload(e, 'pyqs')}
-                    className="hidden"
-                    disabled={extractingTarget !== null}
-                  />
-                </label>
-              </div>
-              <textarea
-                rows={3}
-                value={pyqsText}
-                onChange={(e) => setPyqsText(e.target.value)}
-                placeholder="Paste PYQs or upload past paper PDF — AI boosts weight for frequently asked topics..."
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            {/* 3. Study Source */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  3. Study Source
-                </label>
-                {studySourceType === 'pdf' && (
-                  <label className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                    <Upload className="w-3 h-3" />
-                    <span>
-                      {extractingTarget === 'source'
-                        ? 'Extracting...'
-                        : 'Upload PDF'}
-                    </span>
-                    <input
-                      type="file"
-                      accept="application/pdf"
-                      multiple
-                      onChange={(e) => handlePdfUpload(e, 'source')}
-                      className="hidden"
-                      disabled={extractingTarget !== null}
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/80">
-                {(
-                  [
-                    {
-                      id: 'youtube_playlist',
-                      label: 'YT Playlist',
-                      icon: Youtube,
-                    },
-                    { id: 'text', label: 'Text / Notes', icon: FileText },
-                    { id: 'pdf', label: 'PDF Book', icon: Upload },
-                  ] as const
-                ).map((opt) => {
-                  const Icon = opt.icon;
-                  const active = studySourceType === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setStudySourceType(opt.id)}
-                      className={`py-1 px-2 rounded-md text-[11px] font-medium flex items-center justify-center gap-1 transition cursor-pointer ${
-                        active
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      <Icon className="w-3 h-3" />
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <textarea
-                rows={4}
-                value={studySourceText}
-                onChange={(e) => setStudySourceText(e.target.value)}
-                placeholder={
-                  studySourceType === 'youtube_playlist'
-                    ? 'Paste playlist videos with links/titles & durations:\n1. Process Scheduling (45:20) - https://youtu.be/...\n2. Deadlocks & Banker Algo (1h 10m) - https://youtu.be/...'
-                    : studySourceType === 'pdf'
-                    ? 'Upload a textbook/notes PDF above or paste extracted chapters...'
-                    : 'Paste textbook chapters, lecture notes, or study links...'
-                }
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            {/* 4. Exam Timetable / Schedule */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  4. Exam Timetable (Optional — Text or PDF)
-                </label>
-                <label className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                  <Upload className="w-3 h-3" />
-                  <span>
-                    {extractingTarget === 'timetable'
-                      ? 'Extracting...'
-                      : 'Upload PDF'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    multiple
-                    onChange={(e) => handlePdfUpload(e, 'timetable')}
-                    className="hidden"
-                    disabled={extractingTarget !== null}
-                  />
-                </label>
-              </div>
-              <textarea
-                rows={2}
-                value={examTimetableText}
-                onChange={(e) => setExamTimetableText(e.target.value)}
-                placeholder="Paste your exam datesheet (e.g. Dec 22: DBMS, Dec 24: OS, Dec 28: CN) so AI schedules gap-day revisions around other exams..."
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
-
+            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+              Create a plan with your syllabus, PYQs, YouTube playlist, and exam datesheet to generate a conflict-free timetable.
+            </p>
             <button
-              type="submit"
-              disabled={creating}
-              className="w-full py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              onClick={() => {
+                setStep(1);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
               style={{ backgroundColor: 'var(--accent-color)' }}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              {creating ? 'Generating Study Plan...' : 'Generate AI Study & Revision Plan'}
+              <Plus className="w-4 h-4" />
+              Create First Exam Plan
             </button>
-          </form>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {plans.map((plan) => {
+              const completedCount = plan.topics.filter(
+                (t) => t.status === 'completed'
+              ).length;
+              const totalCount = plan.topics.length;
+              const pct =
+                totalCount > 0
+                  ? Math.round((completedCount / totalCount) * 100)
+                  : 0;
+              const daysLeft = Math.max(
+                0,
+                Math.ceil(
+                  (new Date(plan.examDate).getTime() - Date.now()) / 86400_000
+                )
+              );
 
-          {/* Active Plans List */}
-          <div className="lg:col-span-7 space-y-4">
-            {plans.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500 dark:text-slate-400">
-                No exam plans yet. Paste a syllabus or upload a PDF on the left to generate your study & spaced-repetition schedule.
-              </div>
-            ) : (
-              plans.map((plan) => {
-                const completedCount = plan.topics.filter(
-                  (t) => t.status === 'completed'
-                ).length;
-                const totalCount = plan.topics.length;
-                const pct =
-                  totalCount > 0
-                    ? Math.round((completedCount / totalCount) * 100)
-                    : 0;
-                const daysLeft = Math.max(
-                  0,
-                  Math.ceil(
-                    (new Date(plan.examDate).getTime() - Date.now()) / 86400_000
-                  )
-                );
-
-                return (
-                  <div
-                    key={plan.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                            {plan.subject}
-                          </h3>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                            {plan.generatedBy === 'gemini'
-                              ? 'Gemini AI'
-                              : 'Local Scheduler'}
-                          </span>
-                          {plan.pyqsText && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                              PYQs Weighted
-                            </span>
-                          )}
-                          {plan.studySourceText && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                              {plan.studySourceType === 'youtube_playlist'
-                                ? 'YT Playlist'
-                                : plan.studySourceType === 'pdf'
-                                ? 'PDF Source'
-                                : 'Notes Source'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-3">
-                          <span>Exam: {plan.examDate} ({daysLeft}d left)</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            {plan.dailyHours}h/day
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {!plan.isRegisteredToCalendar ? (
-                          <button
-                            onClick={() => handleRegisterPlan(plan.id)}
-                            disabled={registeringId === plan.id}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 cursor-pointer disabled:opacity-50"
-                            style={{ backgroundColor: 'var(--accent-color)' }}
-                          >
-                            <CalendarPlus className="w-3.5 h-3.5" />
-                            {registeringId === plan.id
-                              ? 'Registering...'
-                              : 'Register to Calendar'}
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            On Calendar
+              return (
+                <div
+                  key={plan.id}
+                  className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7]/50 dark:bg-zinc-900/60 p-5 space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                          {plan.subject}
+                        </h3>
+                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-stone-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+                          {plan.generatedBy === 'gemini' ? 'Gemini AI' : 'Local'}
+                        </span>
+                        {plan.pyqsText && (
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                            PYQs Weighted
                           </span>
                         )}
-                        <button
-                          onClick={() => handleRebalance(plan.id)}
-                          disabled={rebalancingId === plan.id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 ${
-                              rebalancingId === plan.id ? 'animate-spin' : ''
-                            }`}
-                          />
-                          {rebalancingId === plan.id
-                            ? 'Rebalancing...'
-                            : 'Rebalance'}
-                        </button>
-                        <button
-                          onClick={() => handleDeletePlan(plan.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
-                          title="Delete exam plan"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
-                    </div>
-
-                    {/* Progress */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                        <span>
-                          {completedCount} / {totalCount} topics mastered
+                      <div className="text-[12px] text-zinc-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-3 font-mono-num">
+                        <span>Exam: {plan.examDate} ({daysLeft}d left)</span>
+                        {plan.syllabusEndDate && (
+                          <span>Syllabus by: {plan.syllabusEndDate}</span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {plan.dailyHours}h/day
                         </span>
-                        <span>{pct}%</span>
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: 'var(--accent-color)',
-                          }}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {!plan.isRegisteredToCalendar ? (
+                        <button
+                          onClick={() => handleRegisterPlan(plan.id)}
+                          disabled={registeringId === plan.id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white hover:opacity-90 cursor-pointer disabled:opacity-50"
+                          style={{ backgroundColor: 'var(--accent-color)' }}
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          {registeringId === plan.id
+                            ? 'Registering…'
+                            : 'Register to Calendar'}
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[12px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          On Calendar
+                        </span>
+                      )}
+                      <button
+                        onClick={() => handleRebalance(plan.id)}
+                        disabled={rebalancingId === plan.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            rebalancingId === plan.id ? 'animate-spin' : ''
+                          }`}
                         />
-                      </div>
+                        Rebalance
+                      </button>
+                      <button
+                        onClick={() => handleDeletePlan(plan.id)}
+                        className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
+                        title="Delete exam plan"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
+                  </div>
 
-                    {/* Topics */}
-                    <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                      {plan.topics.map((topic) => (
-                        <button
-                          key={topic.id}
-                          onClick={() => handleToggleTopic(topic)}
-                          className="w-full text-left px-3 py-2 rounded-lg border border-slate-200/70 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-950/60 flex items-center justify-between gap-2 transition cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {topic.status === 'completed' ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                            ) : (
-                              <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
-                            )}
-                            <span
-                              className={`text-xs truncate ${
-                                topic.status === 'completed'
-                                  ? 'line-through text-slate-400'
-                                  : 'text-slate-800 dark:text-slate-200 font-medium'
-                              }`}
-                            >
-                              {topic.title}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300 font-medium">
-                              W{topic.weight}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {topic.estimatedHours}h
-                            </span>
-                          </div>
-                        </button>
-                      ))}
+                  {/* Progress */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px] text-zinc-500 dark:text-zinc-400 font-mono-num">
+                      <span>
+                        {completedCount} / {totalCount} topics mastered
+                      </span>
+                      <span>{pct}%</span>
                     </div>
+                    <div className="w-full h-1.5 rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: 'var(--accent-color)',
+                        }}
+                      />
+                    </div>
+                  </div>
 
-                    {/* Generated Schedule Preview */}
-                    {plan.plannedBlocks && plan.plannedBlocks.length > 0 && (
-                      <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedScheduleId(
-                              expandedScheduleId === plan.id ? null : plan.id
-                            )
-                          }
-                          className="w-full flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 py-1 cursor-pointer"
-                        >
-                          <span>
-                            Generated Schedule Preview ({plan.plannedBlocks.length}{' '}
-                            blocks)
-                          </span>
-                          {expandedScheduleId === plan.id ? (
-                            <ChevronUp className="w-4 h-4" />
+                  {/* Topics */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                    {plan.topics.map((topic) => (
+                      <button
+                        key={topic.id}
+                        onClick={() => handleToggleTopic(topic)}
+                        className="text-left px-3 py-2 rounded-lg border border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 hover:border-stone-300 dark:hover:border-zinc-700 flex items-center justify-between gap-2 transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {topic.status === 'completed' ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                           ) : (
-                            <ChevronDown className="w-4 h-4" />
+                            <Circle className="w-4 h-4 text-zinc-300 dark:text-zinc-600 shrink-0" />
                           )}
-                        </button>
+                          <span
+                            className={`text-[12px] truncate ${
+                              topic.status === 'completed'
+                                ? 'line-through text-zinc-400'
+                                : 'text-zinc-800 dark:text-zinc-200 font-medium'
+                            }`}
+                          >
+                            {topic.title}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono-num text-zinc-400 shrink-0">
+                          W{topic.weight}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
 
-                        {expandedScheduleId === plan.id && (
-                          <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                            {plan.plannedBlocks.map((blk, idx) => (
-                              <div
-                                key={`${blk.startTime}-${idx}`}
-                                className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]"
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                                    {blk.title}
+                  {/* Collapsible Schedule Preview */}
+                  {plan.plannedBlocks && plan.plannedBlocks.length > 0 && (
+                    <div className="pt-2 border-t border-stone-200/80 dark:border-zinc-800">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedScheduleId(
+                            expandedScheduleId === plan.id ? null : plan.id
+                          )
+                        }
+                        className="w-full flex items-center justify-between text-[12px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 py-1 cursor-pointer"
+                      >
+                        <span>
+                          Generated Timetable ({plan.plannedBlocks.length} blocks)
+                        </span>
+                        {expandedScheduleId === plan.id ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )}
+                      </button>
+
+                      {expandedScheduleId === plan.id && (
+                        <div className="mt-2 space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                          {plan.plannedBlocks.map((blk, idx) => (
+                            <div
+                              key={`${blk.startTime}-${idx}`}
+                              className="px-3 py-2 rounded-lg bg-white dark:bg-zinc-950/70 border border-stone-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 text-[12px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                                  {blk.title}
+                                </div>
+                                {blk.description && (
+                                  <div className="text-[11px] text-zinc-400 truncate">
+                                    {blk.description}
                                   </div>
-                                  {blk.description && (
-                                    <div className="text-[10px] text-slate-400 truncate">
-                                      {blk.description}
-                                    </div>
+                                )}
+                              </div>
+                              <div className="shrink-0 text-right text-[11px] font-mono-num text-zinc-500">
+                                <div>
+                                  {new Date(blk.startTime).toLocaleDateString(
+                                    'en-US',
+                                    { month: 'short', day: 'numeric' }
                                   )}
                                 </div>
-                                <div className="shrink-0 text-right text-[10px] text-slate-500">
-                                  <div>
-                                    {new Date(blk.startTime).toLocaleDateString(
-                                      'en-US',
-                                      { month: 'short', day: 'numeric' }
-                                    )}
-                                  </div>
-                                  <div>
-                                    {new Date(blk.startTime).toLocaleTimeString(
-                                      'en-US',
-                                      {
-                                        hour: 'numeric',
-                                        minute: '2-digit',
-                                      }
-                                    )}
-                                  </div>
+                                <div>
+                                  {new Date(blk.startTime).toLocaleTimeString(
+                                    'en-US',
+                                    { hour: 'numeric', minute: '2-digit' }
+                                  )}
                                 </div>
                               </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Stepped Creation Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="w-full max-w-xl rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-color)' }} />
+                <h3 className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-100">
+                  New Exam Plan
+                </h3>
+              </div>
+              <button
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Stepper Tabs */}
+            <div className="px-5 pt-3 flex items-center gap-2 border-b border-stone-100 dark:border-zinc-800/80 pb-3">
+              {[
+                { n: 1 as const, label: '1. Exam & Dates' },
+                { n: 2 as const, label: '2. Syllabus & PYQs' },
+                { n: 3 as const, label: '3. Study Source & Timetable' },
+              ].map((s) => (
+                <button
+                  key={s.n}
+                  type="button"
+                  onClick={() => setStep(s.n)}
+                  className={`px-3 py-1 rounded-md text-[12px] font-medium transition cursor-pointer ${
+                    step === s.n
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                      : 'text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleCreatePlan} className="p-5 space-y-4">
+              {step === 1 && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      Subject / Exam Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      placeholder="e.g., Operating Systems Final"
+                      className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                    />
                   </div>
-                );
-              })
-            )}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        Start Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={prepStartDate}
+                        onChange={(e) => setPrepStartDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        Syllabus End Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={syllabusEndDate}
+                        onChange={(e) => setSyllabusEndDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        Final Exam Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={examDate}
+                        onChange={(e) => setExamDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        Daily Study Budget (Hrs)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        max="12"
+                        required
+                        value={dailyHours}
+                        onChange={(e) => setDailyHours(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+                        Syllabus (Text or PDFs)
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>
+                          {extractingTarget === 'syllabus'
+                            ? 'Extracting…'
+                            : 'Upload PDF(s)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          multiple
+                          onChange={(e) => handlePdfUpload(e, 'syllabus')}
+                          className="hidden"
+                          disabled={extractingTarget !== null}
+                        />
+                      </label>
+                    </div>
+                    <textarea
+                      rows={4}
+                      required
+                      value={syllabusText}
+                      onChange={(e) => setSyllabusText(e.target.value)}
+                      placeholder={'Process Scheduling\nDeadlocks & Banker Algorithm\nMemory Management & Paging'}
+                      className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+                        Previous Year Questions — PYQs (Optional)
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>
+                          {extractingTarget === 'pyqs'
+                            ? 'Extracting…'
+                            : 'Upload PDF(s)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          multiple
+                          onChange={(e) => handlePdfUpload(e, 'pyqs')}
+                          className="hidden"
+                          disabled={extractingTarget !== null}
+                        />
+                      </label>
+                    </div>
+                    <textarea
+                      rows={4}
+                      value={pyqsText}
+                      onChange={(e) => setPyqsText(e.target.value)}
+                      placeholder="Paste PYQs or upload past paper PDFs to weight high-yield topics..."
+                      className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {step === 3 && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+                        Study Source (Videos, Notes, or PDF)
+                      </label>
+                      {studySourceType === 'pdf' && (
+                        <label className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                          <Upload className="w-3 h-3" />
+                          <span>
+                            {extractingTarget === 'source'
+                              ? 'Extracting…'
+                              : 'Upload PDF(s)'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="application/pdf"
+                            multiple
+                            onChange={(e) => handlePdfUpload(e, 'source')}
+                            className="hidden"
+                            disabled={extractingTarget !== null}
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-stone-100 dark:bg-zinc-800">
+                      {(
+                        [
+                          {
+                            id: 'youtube_playlist',
+                            label: 'YT Playlist',
+                            icon: Youtube,
+                          },
+                          { id: 'text', label: 'Notes', icon: FileText },
+                          { id: 'pdf', label: 'PDF Book', icon: Upload },
+                        ] as const
+                      ).map((opt) => {
+                        const Icon = opt.icon;
+                        const active = studySourceType === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setStudySourceType(opt.id)}
+                            className={`py-1.5 px-2 rounded-md text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
+                              active
+                                ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                                : 'text-zinc-500 dark:text-zinc-400'
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <textarea
+                      rows={4}
+                      value={studySourceText}
+                      onChange={(e) => setStudySourceText(e.target.value)}
+                      placeholder={
+                        studySourceType === 'youtube_playlist'
+                          ? '1. Process Scheduling (45:20) - https://youtu.be/...\n2. Deadlocks (1h 10m) - https://youtu.be/...'
+                          : 'Paste study chapters, notes, or upload PDF above...'
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+                        Exam Timetable / Datesheet (Optional)
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>
+                          {extractingTarget === 'timetable'
+                            ? 'Extracting…'
+                            : 'Upload PDF(s)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          multiple
+                          onChange={(e) => handlePdfUpload(e, 'timetable')}
+                          className="hidden"
+                          disabled={extractingTarget !== null}
+                        />
+                      </label>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={examTimetableText}
+                      onChange={(e) => setExamTimetableText(e.target.value)}
+                      placeholder="e.g., Dec 22: DBMS, Dec 24: OS, Dec 28: CN"
+                      className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Footer Navigation */}
+              <div className="pt-3 border-t border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() =>
+                    step > 1 ? setStep((s) => (s - 1) as 1 | 2) : setModalOpen(false)
+                  }
+                  className="px-3 py-1.5 rounded-lg text-[12px] font-medium text-zinc-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  {step > 1 ? 'Back' : 'Cancel'}
+                </button>
+
+                {step < 3 ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep((s) => (s + 1) as 2 | 3)}
+                    className="px-4 py-1.5 rounded-lg text-[12px] font-medium text-white cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-color)' }}
+                  >
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={creating || !subject.trim() || !syllabusText.trim()}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-color)' }}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {creating ? 'Generating…' : 'Generate Study Plan'}
+                  </button>
+                )}
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -80,7 +80,7 @@ export function InternshipCrmView({
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-950">
+    <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-[#111113]">
       {/* Header */}
       <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>

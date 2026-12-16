@@ -59,7 +59,7 @@ export function JobScraperView({ jobs, onRefreshAll }: JobScraperViewProps) {
   });
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 p-6">
+    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-6 sm:p-8">
       <div className="max-w-5xl mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>

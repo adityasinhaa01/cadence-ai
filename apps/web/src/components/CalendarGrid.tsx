@@ -196,33 +196,33 @@ export function CalendarGrid({
     nowMinutes >= START_HOUR * 60 && nowMinutes <= (END_HOUR + 1) * 60;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950">
+    <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#111113]">
       {/* Toolbar */}
-      <div className="h-12 shrink-0 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="h-12 shrink-0 px-5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => onChangeAnchorDate(new Date())}
-            className="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="px-2.5 py-1 rounded-md text-[12px] font-medium border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
           >
             Today
           </button>
           <div className="flex items-center">
             <button
               onClick={() => navigate(-1)}
-              className="p-1 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="p-1 rounded-md text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
               aria-label="Previous"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => navigate(1)}
-              className="p-1 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="p-1 rounded-md text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
               aria-label="Next"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-          <h1 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-slate-100 ml-1">
+          <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 ml-1">
             {headerLabel}
           </h1>
         </div>
@@ -243,25 +243,25 @@ export function CalendarGrid({
               }
             }}
             disabled={resetting}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-50"
             title="Reset all calendar activities"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">
-              {resetting ? 'Resetting...' : 'Reset'}
+              {resetting ? 'Resetting…' : 'Reset'}
             </span>
           </button>
 
-          <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900 p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
             {(['day', 'week', 'month', 'pipeline'] as CalendarViewMode[]).map(
               (v) => (
                 <button
                   key={v}
                   onClick={() => onChangeView(v)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[12px] font-medium capitalize transition cursor-pointer ${
                     view === v
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
                   }`}
                 >
                   {v}
