@@ -91,3 +91,10 @@ body {
   transform-origin: center;
   animation: cadencePulseRing 4.5s ease-in-out infinite;
 }
+
+@media (max-width: 767px) {
+  .cadence-main-stage .overflow-y-auto,
+  .cadence-main-stage .overflow-auto {
+    padding-bottom: 5.5rem;
+  }
+}

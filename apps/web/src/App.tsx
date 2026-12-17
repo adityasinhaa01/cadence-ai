@@ -375,6 +375,7 @@ export function App() {
           onCloseMobile={() => setMobileNavOpen(false)}
         />
 
+        <div className="cadence-main-stage flex-1 flex min-w-0 min-h-0 overflow-hidden">
         <ErrorBoundary key={activeModule} onReset={() => setActiveModule('calendar')}>
         <Suspense
           fallback={
@@ -454,6 +455,7 @@ export function App() {
         )}
         </Suspense>
         </ErrorBoundary>
+        </div>
 
         <RightSidebar
           collapsed={rightCollapsed}
