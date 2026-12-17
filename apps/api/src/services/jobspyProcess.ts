@@ -9,7 +9,11 @@ const bridgeDir = path.resolve(__dirname, '../../../../services/jobspy-bridge');
 let bridgeProc: ChildProcess | null = null;
 
 export function startJobSpyBridge(): void {
-  if (bridgeProc || !fs.existsSync(path.join(bridgeDir, 'main.py'))) {
+  if (
+    process.env.ENABLE_LOCAL_JOBSPY === 'false' ||
+    bridgeProc ||
+    !fs.existsSync(path.join(bridgeDir, 'main.py'))
+  ) {
     return;
   }
 

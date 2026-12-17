@@ -21,7 +21,11 @@ import type {
   UserRole,
 } from '@cadence/shared';
 
-const BASE = '/api';
+const API_ORIGIN = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_API_URL || ''
+).replace(/\/+$/, '');
+const BASE = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
 const TOKEN_KEY = 'cadence_auth_token';
 
 export function getAuthToken(): string | null {

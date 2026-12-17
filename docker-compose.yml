@@ -1,0 +1,30 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3001
+      - DATABASE_URL=/app/data/cadence.db
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
+      - ENABLE_LOCAL_JOBSPY=false
+      - LOCAL_JOB_SCRAPER_URL=http://jobspy:8000/jobs/search
+    volumes:
+      - cadence_data:/app/data
+    depends_on:
+      - jobspy
+
+  jobspy:
+    build:
+      context: ./services/jobspy-bridge
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8000"
+
+volumes:
+  cadence_data:

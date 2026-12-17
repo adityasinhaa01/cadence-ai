@@ -20,6 +20,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 const PORT = Number(process.env.PORT || 3001);
+const HOST = process.env.HOST || '0.0.0.0';
 
 async function main() {
   initDatabase();
@@ -28,9 +29,15 @@ async function main() {
     logger: true,
     bodyLimit: 25 * 1024 * 1024, // 25MB for multi-page PDF base64 uploads
   });
+  const corsOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : null;
   await app.register(cors, {
-    origin: true,
+    origin: corsOrigins && corsOrigins.length > 0 ? corsOrigins : true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    credentials: true,
   });
 
   app.get('/api/health', async () => ({
@@ -51,8 +58,8 @@ async function main() {
   startHabitCron();
   startJobSpyBridge();
 
-  await app.listen({ port: PORT, host: '127.0.0.1' });
-  app.log.info(`Cadence API listening on http://127.0.0.1:${PORT}`);
+  await app.listen({ port: PORT, host: HOST });
+  app.log.info(`Cadence API listening on http://${HOST}:${PORT}`);
 }
 
 main().catch((err) => {
