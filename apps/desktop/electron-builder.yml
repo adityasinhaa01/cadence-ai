@@ -1,0 +1,33 @@
+appId: com.cadence.app
+productName: Cadence
+copyright: Copyright © 2026 Cadence
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - web-dist/**/*
+  - package.json
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+
+win:
+  target:
+    - nsis
+    - portable
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.productivity

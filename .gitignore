@@ -39,3 +39,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+apps/desktop/web-dist/
+apps/desktop/release/

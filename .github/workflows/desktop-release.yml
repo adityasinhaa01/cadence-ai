@@ -1,0 +1,63 @@
+name: Build Desktop Installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Hosted Cadence API URL (e.g. https://api.yourdomain.com)"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cmd: pnpm --filter @cadence/desktop pack:linux
+          - os: windows-latest
+            cmd: pnpm --filter @cadence/desktop pack:win
+          - os: macos-latest
+            cmd: pnpm --filter @cadence/desktop pack:mac
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared & web bundle for Electron
+        env:
+          CADENCE_DESKTOP_BUILD: "1"
+          VITE_API_URL: ${{ github.event.inputs.api_url || vars.CADENCE_API_URL || '' }}
+        run: pnpm --filter @cadence/shared build && pnpm --filter @cadence/web build
+
+      - name: Package desktop installer
+        run: ${{ matrix.cmd }}
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadence-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+          if-no-files-found: warn

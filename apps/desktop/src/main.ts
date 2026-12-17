@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, ipcMain, Menu, Notification, Tray, nativeImage } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, Notification, Tray, nativeImage, shell } from 'electron';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
@@ -14,7 +15,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 680,
     title: 'Cadence',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0D0D0F',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -37,8 +38,17 @@ function createWindow(): void {
     });
     mainWindow.loadURL(devUrl);
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../../web/dist/index.html'));
+    const packagedWeb = path.join(__dirname, '../web-dist/index.html');
+    const fallbackWeb = path.join(__dirname, '../../web/dist/index.html');
+    mainWindow.loadFile(fs.existsSync(packagedWeb) ? packagedWeb : fallbackWeb);
   }
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
 
   mainWindow.on('close', (e) => {
     if (!isQuitting && tray) {

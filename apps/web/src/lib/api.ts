@@ -21,11 +21,20 @@ import type {
   UserRole,
 } from '@cadence/shared';
 
-const API_ORIGIN = (
+const ENV_API_ORIGIN = (
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env
     ?.VITE_API_URL || ''
 ).replace(/\/+$/, '');
-const BASE = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
+
+function getApiBase(): string {
+  try {
+    const override = localStorage.getItem('cadence_api_url')?.trim().replace(/\/+$/, '');
+    if (override) return `${override}/api`;
+  } catch {
+    // ignore storage errors
+  }
+  return ENV_API_ORIGIN ? `${ENV_API_ORIGIN}/api` : '/api';
+}
 const TOKEN_KEY = 'cadence_auth_token';
 
 export function getAuthToken(): string | null {
@@ -62,7 +71,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     ...init,
     headers: {
       ...headers,

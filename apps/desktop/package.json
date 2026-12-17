@@ -3,11 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "Cadence — AI Productivity & Placement Companion Desktop App",
+  "author": "Aditya Sinha",
   "main": "./dist/main.js",
   "scripts": {
     "dev": "tsc -p tsconfig.json && electron .",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepare:web": "node -e \"const fs=require('fs'),p=require('path');const src=p.resolve('../web/dist'),dst=p.resolve('./web-dist');fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(src,dst,{recursive:true});\"",
+    "pack:linux": "pnpm run build && pnpm run prepare:web && electron-builder --linux --config electron-builder.yml",
+    "pack:win": "pnpm run build && pnpm run prepare:web && electron-builder --win --config electron-builder.yml",
+    "pack:mac": "pnpm run build && pnpm run prepare:web && electron-builder --mac --config electron-builder.yml",
+    "pack:all": "pnpm run build && pnpm run prepare:web && electron-builder -mwl --config electron-builder.yml"
   },
   "dependencies": {
     "@cadence/shared": "workspace:*"
@@ -15,6 +22,7 @@
   "devDependencies": {
     "@types/node": "^22.13.10",
     "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.8.2"
   }
 }
