@@ -294,11 +294,20 @@ export function App() {
         navigator.userAgent.toLowerCase().includes('electron'))
   );
 
+  const isMobileApp = Boolean(
+    typeof window !== 'undefined' &&
+      ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+        ?.isNativePlatform?.() ||
+        window.location.protocol === 'capacitor:' ||
+        import.meta.env.VITE_MOBILE_APP === '1')
+  );
+
   if (!currentUser) {
-    if (isDesktopApp) {
+    if (isDesktopApp || isMobileApp) {
       return (
         <DesktopAuthScreen
           theme={settings.theme}
+          isMobile={isMobileApp}
           onToggleTheme={() =>
             setSettings((prev) => ({
               ...prev,

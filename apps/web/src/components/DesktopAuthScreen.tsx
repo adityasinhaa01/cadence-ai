@@ -20,6 +20,7 @@ import { CadenceLogo } from './CadenceLogo';
 
 interface DesktopAuthScreenProps {
   theme: ThemeMode;
+  isMobile?: boolean;
   onToggleTheme: () => void;
   onAuthenticated: (user: UserDTO, token: string) => void;
 }
@@ -49,6 +50,7 @@ const DESKTOP_HIGHLIGHTS = [
 
 export function DesktopAuthScreen({
   theme,
+  isMobile = false,
   onToggleTheme,
   onAuthenticated,
 }: DesktopAuthScreenProps) {
@@ -150,7 +152,7 @@ export function DesktopAuthScreen({
               GitHub Synced
             </span>
           </div>
-          <span>Desktop App</span>
+          <span>{isMobile ? 'Android App' : 'Desktop App'}</span>
         </div>
       </div>
 
@@ -342,13 +344,17 @@ export function DesktopAuthScreen({
 
             <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Native desktop notifications &amp; tray active</span>
+              <span>
+                {isMobile
+                  ? 'Synced to your Cadence cloud workspace'
+                  : 'Native desktop notifications & tray active'}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="text-center text-[11px] text-zinc-400 dark:text-zinc-600">
-          Cadence Desktop · Private Multi-User Workspace
+          {isMobile ? 'Cadence Android' : 'Cadence Desktop'} · Private Multi-User Workspace
         </div>
       </div>
     </div>

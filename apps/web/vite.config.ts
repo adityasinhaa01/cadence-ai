@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  base: process.env.CADENCE_DESKTOP_BUILD === '1' ? './' : '/',
+  base:
+    process.env.CADENCE_DESKTOP_BUILD === '1' || process.env.CADENCE_MOBILE_BUILD === '1'
+      ? './'
+      : '/',
   plugins: [react(), tailwindcss()],
   resolve: {
     dedupe: ['react', 'react-dom'],
