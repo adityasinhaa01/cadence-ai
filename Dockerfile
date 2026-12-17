@@ -14,6 +14,7 @@ RUN pnpm install --frozen-lockfile --filter @cadence/shared --filter @cadence/ap
 COPY services/jobspy-bridge/requirements.txt services/jobspy-bridge/requirements.txt
 RUN pip3 install --no-cache-dir --break-system-packages -r services/jobspy-bridge/requirements.txt
 
+COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 COPY services/jobspy-bridge services/jobspy-bridge
