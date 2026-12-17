@@ -1,0 +1,135 @@
+name: Build & Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+      api_url:
+        description: 'Backend API URL baked into Desktop & Android builds'
+        required: true
+        default: 'https://cadence-ai-vhyw.onrender.com'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build mobile web bundle & sync Capacitor
+        env:
+          CADENCE_MOBILE_BUILD: '1'
+          VITE_MOBILE_APP: '1'
+          VITE_API_URL: ${{ github.event.inputs.api_url || 'https://cadence-ai-vhyw.onrender.com' }}
+        run: |
+          pnpm --filter @cadence/shared build
+          pnpm --filter @cadence/web build
+          pnpm --filter @cadence/mobile sync
+
+      - name: Build Android APK
+        run: |
+          cd apps/mobile/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          mkdir -p ../../../release-artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../release-artifacts/Cadence-Android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: release-artifacts/Cadence-Android.apk
+
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            script: pack:linux
+          - os: windows-latest
+            platform: windows
+            script: pack:win
+          - os: macos-latest
+            platform: macos
+            script: pack:mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web & package desktop (${{ matrix.platform }})
+        env:
+          CADENCE_DESKTOP_BUILD: '1'
+          VITE_API_URL: ${{ github.event.inputs.api_url || 'https://cadence-ai-vhyw.onrender.com' }}
+        run: |
+          pnpm --filter @cadence/shared build
+          pnpm --filter @cadence/web build
+          pnpm --filter @cadence/desktop ${{ matrix.script }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+
+  publish-release:
+    needs: [build-android, build-desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Cadence ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: release-assets/*

@@ -28,10 +28,6 @@ const RELEASES_URL =
     ?.VITE_RELEASES_URL || '').trim() ||
   'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
 
-const APK_URL =
-  ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    ?.VITE_APK_URL || '').trim() || '/downloads/cadence-android.apk';
-
 interface LandingPageProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -867,29 +863,24 @@ export function LandingPage({
                     ext: 'Android Package (.apk)',
                     arch: 'Android 8.0+ (arm64 / x86_64)',
                     icon: Smartphone,
-                    href: APK_URL,
-                    download: 'cadence-android.apk',
                   },
                   {
                     os: 'Windows',
                     ext: 'Installer (.exe) & Portable',
                     arch: 'Windows 10 / 11 (x64)',
                     icon: Monitor,
-                    href: RELEASES_URL,
                   },
                   {
                     os: 'macOS',
                     ext: 'Disk Image (.dmg) & .zip',
                     arch: 'Apple Silicon & Intel',
                     icon: Laptop,
-                    href: RELEASES_URL,
                   },
                   {
                     os: 'Linux',
                     ext: 'AppImage & Debian (.deb)',
                     arch: 'Ubuntu, Arch, Fedora (x64)',
                     icon: Terminal,
-                    href: RELEASES_URL,
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -914,10 +905,9 @@ export function LandingPage({
                       </div>
 
                       <a
-                        href={item.href}
-                        download={item.download}
-                        target={item.download ? undefined : '_blank'}
-                        rel={item.download ? undefined : 'noreferrer'}
+                        href={RELEASES_URL}
+                        target="_blank"
+                        rel="noreferrer"
                         className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition inline-flex items-center justify-center gap-2"
                       >
                         <Download className="w-3.5 h-3.5" />
