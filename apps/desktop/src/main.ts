@@ -9,8 +9,18 @@ let tray: Tray | null = null;
 let isQuitting = false;
 
 if (process.platform === 'linux') {
-  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
-  app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations');
+  const isWayland =
+    Boolean(process.env.WAYLAND_DISPLAY) ||
+    process.env.XDG_SESSION_TYPE === 'wayland';
+  if (isWayland) {
+    app.commandLine.appendSwitch(
+      'enable-features',
+      'UseOzonePlatform,WaylandWindowDecorations'
+    );
+    app.commandLine.appendSwitch('ozone-platform', 'wayland');
+  } else {
+    app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  }
 }
 app.commandLine.appendSwitch('force-color-profile', 'srgb');
 
