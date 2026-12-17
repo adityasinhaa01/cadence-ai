@@ -16,6 +16,11 @@ linux:
     - AppImage
     - deb
   category: Utility
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  maintainer: Aditya Sinha <adityasinhaa01@users.noreply.github.com>
+
+deb:
+  packageName: cadence
 
 win:
   target:

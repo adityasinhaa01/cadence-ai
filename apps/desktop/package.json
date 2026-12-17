@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Cadence — AI Productivity & Placement Companion Desktop App",
-  "author": "Aditya Sinha",
+  "homepage": "https://github.com/adityasinhaa01/cadence-ai",
+  "author": "Aditya Sinha <adityasinhaa01@users.noreply.github.com>",
   "main": "./dist/main.js",
   "scripts": {
     "dev": "tsc -p tsconfig.json && electron .",
