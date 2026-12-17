@@ -517,42 +517,42 @@ export function LandingPage({
           </ScrollReveal>
 
           <ScrollReveal delay={100}>
-            <div className="w-full lg:w-[90%] rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-6 shadow-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="w-full mx-auto rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-7 shadow-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3.5">
                 {[
                   {
                     day: 'MON',
                     blocks: [
-                      { t: 'OS Scheduling', h: 'h-22', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'LeetCode Trees', h: 'h-14', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'OS Scheduling', h: 'h-24', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'LeetCode Trees', h: 'h-16', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'TUE',
                     blocks: [
-                      { t: 'DBMS Revision', h: 'h-18', c: 'bg-stone-500/10 border-stone-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'Stripe OA', h: 'h-18', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'DBMS Revision', h: 'h-20', c: 'bg-stone-500/10 border-stone-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Stripe OA', h: 'h-20', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'WED',
                     blocks: [
-                      { t: 'CN Lecture #4', h: 'h-24', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'GitHub PR', h: 'h-12', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'CN Lecture #4', h: 'h-26', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'GitHub PR', h: 'h-14', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'THU',
                     blocks: [
-                      { t: 'PYQ Mock Test', h: 'h-22', c: 'bg-amber-600/10 border-amber-600 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'Vercel Apply', h: 'h-14', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'PYQ Mock Test', h: 'h-24', c: 'bg-amber-600/10 border-amber-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Vercel Apply', h: 'h-16', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'FRI',
                     blocks: [
-                      { t: 'Spaced Recall', h: 'h-18', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'System Design', h: 'h-18', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Spaced Recall', h: 'h-20', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'System Design', h: 'h-20', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                 ].map((col, cIdx) => (
@@ -598,12 +598,12 @@ export function LandingPage({
             </div>
           </ScrollReveal>
 
-          <div className="w-full lg:w-[90%] grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Donut + Difficulty Bars */}
             <ScrollReveal className="lg:col-span-5">
-              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 flex flex-col justify-between gap-5">
                 <div className="flex items-center justify-between">
-                  <div className="relative w-28 h-28 shrink-0">
+                  <div className="relative w-32 h-32 shrink-0">
                     <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
                       <circle cx="60" cy="60" r="46" strokeWidth="11" className="stroke-stone-200 dark:stroke-zinc-800" fill="none" />
                       <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="160 289" strokeLinecap="round" className="stroke-emerald-600 dark:stroke-emerald-500" fill="none" />
@@ -611,7 +611,7 @@ export function LandingPage({
                       <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="30 289" strokeDashoffset="-260" strokeLinecap="round" className="stroke-rose-600 dark:stroke-rose-500" fill="none" />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-xl font-bold font-mono-num">342</span>
+                      <span className="text-2xl font-bold font-mono-num">342</span>
                       <span className="text-[10px] text-zinc-500">SOLVED</span>
                     </div>
                   </div>
@@ -712,7 +712,7 @@ export function LandingPage({
           </ScrollReveal>
 
           <ScrollReveal delay={100}>
-            <div className="w-full lg:w-[90%] rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-6 space-y-4">
+            <div className="w-full mx-auto rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {[
                   {
@@ -812,7 +812,7 @@ export function LandingPage({
         {/* Section 5: Final Visual CTA */}
         <section className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80">
           <ScrollReveal>
-            <div className="w-full lg:w-[90%] rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="w-full mx-auto rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-[#FAF9F7] dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
                   <CadenceLogo className="w-8 h-8" />
