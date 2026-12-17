@@ -1,9 +1,15 @@
 import { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { applications, events, scrapedJobs, settings } from '../db/schema.js';
+import { applications, events, scrapedJobs } from '../db/schema.js';
+import {
+  getUserSettingsMap,
+  requireUser,
+  resolveUserCalendarId,
+  upsertUserSettings,
+} from '../services/auth.js';
 import {
   extractSkillsFromResume,
   getScrapeStatus,
@@ -16,41 +22,39 @@ const ResumeTextSchema = z.object({
 });
 
 export async function jobRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/jobs', async () => {
+  app.get('/api/jobs', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const rows = await db
       .select()
       .from(scrapedJobs)
+      .where(eq(scrapedJobs.userId, user.id))
       .orderBy(desc(scrapedJobs.matchScore));
-    return { jobs: rows, status: getScrapeStatus() };
+    return { jobs: rows, status: getScrapeStatus(user.id) };
   });
 
   app.post('/api/jobs/resume', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const parsed = ResumeTextSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
 
     const { skills, extractedBy } = await extractSkillsFromResume(
-      parsed.data.text
+      parsed.data.text,
+      user.id
     );
-    const now = new Date().toISOString();
     const skillsCsv = skills.join(', ');
-
-    await db
-      .insert(settings)
-      .values({ key: 'resumeSkills', value: skillsCsv, updatedAt: now })
-      .onConflictDoUpdate({
-        target: settings.key,
-        set: { value: skillsCsv, updatedAt: now },
-      });
+    await upsertUserSettings(user.id, { resumeSkills: skillsCsv });
 
     return { skills, resumeSkills: skillsCsv, extractedBy };
   });
 
-  app.post('/api/jobs/scrape', async () => {
-    const settingRows = await db.select().from(settings);
-    const map: Record<string, string> = {};
-    for (const r of settingRows) map[r.key] = r.value;
+  app.post('/api/jobs/scrape', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const map = await getUserSettingsMap(user.id);
 
     const userSkills = (map.resumeSkills || '')
       .split(',')
@@ -63,24 +67,28 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
       .map((u) => u.trim())
       .filter((u) => u.startsWith('http'));
 
-    const status = startBackgroundScrape(userSkills, {
+    const status = startBackgroundScrape(user.id, userSkills, {
       firecrawlApiKey,
       firecrawlUrls,
     });
     return { started: true, status };
   });
 
-  app.post('/api/jobs/scrape/stop', async () => {
-    const status = stopBackgroundScrape();
+  app.post('/api/jobs/scrape/stop', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const status = stopBackgroundScrape(user.id);
     return { stopped: true, status };
   });
 
   app.post('/api/jobs/:id/save-to-crm', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const [job] = await db
       .select()
       .from(scrapedJobs)
-      .where(eq(scrapedJobs.id, id));
+      .where(and(eq(scrapedJobs.id, id), eq(scrapedJobs.userId, user.id)));
     if (!job) {
       return reply.status(404).send({ error: 'Job not found' });
     }
@@ -89,6 +97,7 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
     const appId = `app-${crypto.randomUUID().slice(0, 8)}`;
     const appRow = {
       id: appId,
+      userId: user.id,
       company: job.company,
       role: job.role,
       location: job.location,
@@ -106,17 +115,19 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
     await db
       .update(scrapedJobs)
       .set({ savedToCrm: true })
-      .where(eq(scrapedJobs.id, id));
+      .where(and(eq(scrapedJobs.id, id), eq(scrapedJobs.userId, user.id)));
 
     return reply.status(201).send({ application: appRow });
   });
 
   app.post('/api/jobs/:id/schedule-apply', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const [job] = await db
       .select()
       .from(scrapedJobs)
-      .where(eq(scrapedJobs.id, id));
+      .where(and(eq(scrapedJobs.id, id), eq(scrapedJobs.userId, user.id)));
     if (!job) {
       return reply.status(404).send({ error: 'Job not found' });
     }
@@ -126,10 +137,12 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
     start.setHours(Math.min(20, Math.max(10, now.getHours() + 1)), 0, 0, 0);
     const end = new Date(start.getTime() + 45 * 60_000);
     const nowIso = now.toISOString();
+    const calendarId = await resolveUserCalendarId(user.id, 'scraper');
 
     const evtRow = {
       id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-      calendarId: 'cal-scraper',
+      userId: user.id,
+      calendarId,
       title: `Apply: ${job.role} @ ${job.company}`,
       description: `${job.location} · ${job.url}`,
       startTime: start.toISOString(),
@@ -146,7 +159,7 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
     await db
       .update(scrapedJobs)
       .set({ scheduledApply: true })
-      .where(eq(scrapedJobs.id, id));
+      .where(and(eq(scrapedJobs.id, id), eq(scrapedJobs.userId, user.id)));
 
     return reply.status(201).send({ event: evtRow });
   });

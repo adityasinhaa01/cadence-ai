@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
 import type { SourceModule } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { settings } from '../db/schema.js';
@@ -71,12 +72,15 @@ const ExamScheduleAiSchema = z.object({
     .min(1),
 });
 
-async function getGeminiConfig(): Promise<{ apiKey: string; model: string }> {
-  const rows = await db.select().from(settings);
+async function getGeminiConfig(userId?: string): Promise<{ apiKey: string; model: string }> {
+  const rows = userId
+    ? await db.select().from(settings).where(eq(settings.userId, userId))
+    : await db.select().from(settings);
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;
 
   const envKey =
+    !userId &&
     process.env.GEMINI_API_KEY &&
     process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'
       ? process.env.GEMINI_API_KEY
@@ -97,9 +101,10 @@ function extractJsonObject(raw: string): unknown {
 
 export async function parseQuickAddWithGemini(
   text: string,
-  referenceIso?: string
+  referenceIso?: string,
+  userId?: string
 ): Promise<ParsedQuickAdd & { description?: string; generatedBy: 'gemini' | 'local-fallback' }> {
-  const { apiKey, model } = await getGeminiConfig();
+  const { apiKey, model } = await getGeminiConfig(userId);
   const ref = referenceIso || new Date().toISOString();
 
   if (!apiKey) {
@@ -665,8 +670,9 @@ export async function generateExamSchedule(input: {
   studySourceType?: string;
   studySourceText?: string;
   examTimetableText?: string;
+  userId?: string;
 }): Promise<ExamScheduleResult> {
-  const { apiKey, model } = await getGeminiConfig();
+  const { apiKey, model } = await getGeminiConfig(input.userId);
   const syllabusEndDate = input.syllabusEndDate || input.examDate;
   const pyqs = (input.pyqsText || '').trim();
   const sourceType = input.studySourceType || 'text';
@@ -849,8 +855,9 @@ export async function rebalanceExamSchedule(input: {
   dailyHours: number;
   remainingTopics: GeneratedTopic[];
   missedCount: number;
+  userId?: string;
 }): Promise<{ blocks: GeneratedBlock[]; generatedBy: 'gemini' | 'local-fallback' }> {
-  const { apiKey, model } = await getGeminiConfig();
+  const { apiKey, model } = await getGeminiConfig(input.userId);
   if (!apiKey) {
     const fallback = buildLocalFallbackSchedule({
       subject: input.subject,

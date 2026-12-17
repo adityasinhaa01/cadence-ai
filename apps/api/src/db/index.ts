@@ -24,8 +24,27 @@ export const db = drizzle(sqlite, { schema });
 
 export function initDatabase(): void {
   sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      initials TEXT NOT NULL DEFAULT 'U',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
     CREATE TABLE IF NOT EXISTS calendars (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
       name TEXT NOT NULL,
       color TEXT NOT NULL,
       type TEXT NOT NULL DEFAULT 'personal',
@@ -35,6 +54,7 @@ export function initDatabase(): void {
 
     CREATE TABLE IF NOT EXISTS events (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
       calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
       title TEXT NOT NULL,
       description TEXT,
@@ -52,7 +72,9 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_events_calendar_id ON events(calendar_id);
 
     CREATE TABLE IF NOT EXISTS settings (
-      key TEXT PRIMARY KEY,
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      key TEXT NOT NULL,
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -207,6 +229,46 @@ export function initDatabase(): void {
     sqlite.exec(
       `ALTER TABLE scraped_jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''`
     );
+  }
+
+  // Migrate settings table to multi-user (id, user_id, key, value, updated_at) if needed
+  const settingsCols = sqlite
+    .prepare(`PRAGMA table_info(settings)`)
+    .all() as { name: string }[];
+  const settingsColNames = new Set(settingsCols.map((c) => c.name));
+  if (!settingsColNames.has('user_id')) {
+    sqlite.exec(`
+      CREATE TABLE settings_v2 (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT 'legacy-local',
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      INSERT INTO settings_v2 (id, user_id, key, value, updated_at)
+      SELECT 'legacy-local:' || key, 'legacy-local', key, value, updated_at FROM settings;
+      DROP TABLE settings;
+      ALTER TABLE settings_v2 RENAME TO settings;
+    `);
+  }
+  sqlite.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_user_key ON settings(user_id, key)`
+  );
+
+  // Add user_id column to all multi-tenant tables if missing
+  for (const tbl of [
+    'calendars',
+    'events',
+    'exam_plans',
+    'habits',
+    'applications',
+    'scraped_jobs',
+  ]) {
+    const tCols = sqlite.prepare(`PRAGMA table_info(${tbl})`).all() as { name: string }[];
+    if (!tCols.some((c) => c.name === 'user_id')) {
+      sqlite.exec(`ALTER TABLE ${tbl} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'legacy-local'`);
+    }
+    sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_${tbl}_user_id ON ${tbl}(user_id)`);
   }
 
   seedDefaultsIfEmpty();
@@ -380,10 +442,10 @@ function seedDefaultsIfEmpty(): void {
       habitWarningTime: process.env.HABIT_WARNING_TIME || '22:00',
     };
     const insertSetting = sqlite.prepare(
-      'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)'
+      'INSERT INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, ?, ?, ?)'
     );
     for (const [k, v] of Object.entries(defaults)) {
-      insertSetting.run(k, v, now);
+      insertSetting.run(`legacy-local:${k}`, 'legacy-local', k, v, now);
     }
   }
 
@@ -503,5 +565,105 @@ function seedDefaultsIfEmpty(): void {
       'TypeScript, New Grad',
       now
     );
+  }
+}
+
+export function seedUserWorkspace(
+  userId: string,
+  name: string,
+  initials: string,
+  claimLegacy: boolean
+): void {
+  const now = new Date().toISOString();
+
+  if (claimLegacy) {
+    for (const tbl of [
+      'calendars',
+      'events',
+      'exam_plans',
+      'habits',
+      'applications',
+      'scraped_jobs',
+    ]) {
+      sqlite.prepare(`UPDATE ${tbl} SET user_id = ? WHERE user_id = 'legacy-local'`).run(userId);
+    }
+    sqlite
+      .prepare(
+        `UPDATE settings SET user_id = ?, id = ? || ':' || key WHERE user_id = 'legacy-local'`
+      )
+      .run(userId, userId);
+
+    // Ensure userName & userInitials reflect the registered user if still default
+    sqlite
+      .prepare(
+        `INSERT INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, 'userName', ?, ?)
+         ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+      .run(`${userId}:userName`, userId, name, now);
+    sqlite
+      .prepare(
+        `INSERT INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, 'userInitials', ?, ?)
+         ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+      .run(`${userId}:userInitials`, userId, initials, now);
+    return;
+  }
+
+  const defaultCalendars = [
+    { id: `cal-${userId}-exam`, name: 'Exam Study & Revision', color: '#3b82f6', type: 'exam' },
+    { id: `cal-${userId}-habit`, name: 'LeetCode & GitHub Habits', color: '#10b981', type: 'habit' },
+    { id: `cal-${userId}-internship`, name: 'Internship Deadlines & OAs', color: '#6366f1', type: 'internship' },
+    { id: `cal-${userId}-scraper`, name: 'Job Scraper Recommendations', color: '#f59e0b', type: 'scraper' },
+    { id: `cal-${userId}-personal`, name: 'Personal & Tasks', color: '#64748b', type: 'personal' },
+  ];
+  const insertCal = sqlite.prepare(
+    'INSERT OR IGNORE INTO calendars (id, user_id, name, color, type, is_visible, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)'
+  );
+  for (const c of defaultCalendars) {
+    insertCal.run(c.id, userId, c.name, c.color, c.type, now);
+  }
+
+  const insertHabit = sqlite.prepare(
+    `INSERT OR IGNORE INTO habits (id, user_id, name, type, target_count, current_count, streak, last_verified_date, last_status, last_details, warning_time, alarm_enabled, updated_at)
+     VALUES (?, ?, ?, ?, ?, 0, 0, '', 'pending', ?, '22:00', 1, ?)`
+  );
+  insertHabit.run(
+    `habit-${userId}-leetcode`,
+    userId,
+    'LeetCode Daily Accepted',
+    'leetcode',
+    1,
+    'Set your LeetCode username in Settings to verify daily submissions',
+    now
+  );
+  insertHabit.run(
+    `habit-${userId}-github`,
+    userId,
+    'GitHub Daily Commits',
+    'github',
+    1,
+    'Set your GitHub username in Settings to verify daily commits',
+    now
+  );
+
+  const defaultSettings: Record<string, string> = {
+    theme: 'light',
+    accentColor: 'indigo',
+    userName: name,
+    userInitials: initials,
+    geminiApiKey: '',
+    geminiModel: 'gemini-3.5-flash-lite',
+    leetcodeUsername: '',
+    githubUsername: '',
+    habitWarningTime: '22:00',
+    resumeSkills: '',
+    firecrawlApiKey: '',
+    firecrawlUrls: '',
+  };
+  const insertSetting = sqlite.prepare(
+    `INSERT OR IGNORE INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, ?, ?, ?)`
+  );
+  for (const [k, v] of Object.entries(defaultSettings)) {
+    insertSetting.run(`${userId}:${k}`, userId, k, v, now);
   }
 }

@@ -10,9 +10,16 @@ import {
   type HabitDTO,
   type ApplicationDTO,
   type ScrapedJobDTO,
+  type UserDTO,
 } from '@cadence/shared';
-import { api } from './lib/api';
+import {
+  api,
+  getAuthToken,
+  setAuthToken,
+  setUnauthorizedHandler,
+} from './lib/api';
 import { TopBar } from './components/TopBar';
+import { LandingPage } from './components/LandingPage';
 import { LeftSidebar, type ActiveModule } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
@@ -54,6 +61,8 @@ const DEFAULT_SETTINGS: AppSettingsDTO = {
 };
 
 export function App() {
+  const [currentUser, setCurrentUser] = useState<UserDTO | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(getAuthToken()));
   const [calendars, setCalendars] = useState<CalendarDTO[]>([]);
   const [events, setEvents] = useState<CalendarEventDTO[]>([]);
   const [examPlans, setExamPlans] = useState<ExamPlanDTO[]>([]);
@@ -123,6 +132,30 @@ export function App() {
   }, [fireNotification]);
 
   useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setCurrentUser(null);
+    });
+    const token = getAuthToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+    api
+      .getMe()
+      .then((res) => {
+        setCurrentUser(res.user);
+      })
+      .catch(() => {
+        setAuthToken(null);
+        setCurrentUser(null);
+      })
+      .finally(() => {
+        setAuthChecking(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
     loadAll();
     const timer = setInterval(() => {
       api
@@ -137,7 +170,7 @@ export function App() {
         .catch(() => {});
     }, 60_000);
     return () => clearInterval(timer);
-  }, [loadAll, fireNotification]);
+  }, [currentUser, loadAll, fireNotification]);
 
   // Apply theme & accent CSS variable
   useEffect(() => {
@@ -223,6 +256,49 @@ export function App() {
   const lcStreak = habits.find((h) => h.type === 'leetcode')?.streak ?? 0;
   const ghStreak = habits.find((h) => h.type === 'github')?.streak ?? 0;
 
+  const handleSignOut = async () => {
+    try {
+      await api.signOut();
+    } catch {
+      // ignore signout network error
+    } finally {
+      setAuthToken(null);
+      setCurrentUser(null);
+      setCalendars([]);
+      setEvents([]);
+      setExamPlans([]);
+      setHabits([]);
+      setApplications([]);
+      setJobs([]);
+    }
+  };
+
+  if (authChecking) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-500">
+        Loading Cadence...
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <LandingPage
+        theme={settings.theme}
+        onToggleTheme={() =>
+          setSettings((prev) => ({
+            ...prev,
+            theme: prev.theme === 'dark' ? 'light' : 'dark',
+          }))
+        }
+        onAuthenticated={(user) => {
+          setCurrentUser(user);
+          setActiveModule('calendar');
+        }}
+      />
+    );
+  }
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#FAF9F7] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100">
       <TopBar
@@ -237,6 +313,7 @@ export function App() {
         apiConnected={apiConnected}
         leetcodeStreak={lcStreak}
         githubStreak={ghStreak}
+        onSignOut={handleSignOut}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">

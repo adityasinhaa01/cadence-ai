@@ -1,14 +1,16 @@
 import { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import {
   CreateApplicationSchema,
   UpdateApplicationSchema,
 } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { applications, events } from '../db/schema.js';
+import { requireUser, resolveUserCalendarId } from '../services/auth.js';
 
 async function syncApplicationCalendarEvent(params: {
+  userId: string;
   appId: string;
   company: string;
   role: string;
@@ -24,7 +26,9 @@ async function syncApplicationCalendarEvent(params: {
 
   if (!targetTime) {
     if (params.existingEventId) {
-      await db.delete(events).where(eq(events.id, params.existingEventId));
+      await db
+        .delete(events)
+        .where(and(eq(events.id, params.existingEventId), eq(events.userId, params.userId)));
     }
     return null;
   }
@@ -43,7 +47,7 @@ async function syncApplicationCalendarEvent(params: {
     const existing = await db
       .select()
       .from(events)
-      .where(eq(events.id, params.existingEventId));
+      .where(and(eq(events.id, params.existingEventId), eq(events.userId, params.userId)));
     if (existing.length > 0) {
       await db
         .update(events)
@@ -53,15 +57,17 @@ async function syncApplicationCalendarEvent(params: {
           endTime: end.toISOString(),
           updatedAt: now,
         })
-        .where(eq(events.id, params.existingEventId));
+        .where(and(eq(events.id, params.existingEventId), eq(events.userId, params.userId)));
       return params.existingEventId;
     }
   }
 
+  const calendarId = await resolveUserCalendarId(params.userId, 'internship');
   const evtId = `evt-${crypto.randomUUID().slice(0, 8)}`;
   await db.insert(events).values({
     id: evtId,
-    calendarId: 'cal-internship',
+    userId: params.userId,
+    calendarId,
     title: label,
     description: `Synced from Internship CRM (${params.stage})`,
     startTime: start.toISOString(),
@@ -77,15 +83,20 @@ async function syncApplicationCalendarEvent(params: {
 }
 
 export async function applicationRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/applications', async () => {
+  app.get('/api/applications', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const rows = await db
       .select()
       .from(applications)
+      .where(eq(applications.userId, user.id))
       .orderBy(desc(applications.updatedAt));
     return { applications: rows };
   });
 
   app.post('/api/applications', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const parsed = CreateApplicationSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
@@ -97,6 +108,7 @@ export async function applicationRoutes(app: FastifyInstance): Promise<void> {
     const interviewTime = parsed.data.interviewTime || null;
 
     const calendarEventId = await syncApplicationCalendarEvent({
+      userId: user.id,
       appId: id,
       company: parsed.data.company,
       role: parsed.data.role,
@@ -108,6 +120,7 @@ export async function applicationRoutes(app: FastifyInstance): Promise<void> {
 
     const row = {
       id,
+      userId: user.id,
       company: parsed.data.company,
       role: parsed.data.role,
       location: parsed.data.location,
@@ -126,6 +139,8 @@ export async function applicationRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.patch('/api/applications/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const parsed = UpdateApplicationSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -135,7 +150,7 @@ export async function applicationRoutes(app: FastifyInstance): Promise<void> {
     const [existing] = await db
       .select()
       .from(applications)
-      .where(eq(applications.id, id));
+      .where(and(eq(applications.id, id), eq(applications.userId, user.id)));
     if (!existing) {
       return reply.status(404).send({ error: 'Application not found' });
     }
@@ -153,6 +168,7 @@ export async function applicationRoutes(app: FastifyInstance): Promise<void> {
         : existing.interviewTime;
 
     const calendarEventId = await syncApplicationCalendarEvent({
+      userId: user.id,
       appId: id,
       company: nextCompany,
       role: nextRole,
@@ -169,29 +185,35 @@ export async function applicationRoutes(app: FastifyInstance): Promise<void> {
         calendarEventId,
         updatedAt: new Date().toISOString(),
       })
-      .where(eq(applications.id, id));
+      .where(and(eq(applications.id, id), eq(applications.userId, user.id)));
 
     const [updated] = await db
       .select()
       .from(applications)
-      .where(eq(applications.id, id));
+      .where(and(eq(applications.id, id), eq(applications.userId, user.id)));
     return { application: updated };
   });
 
   app.delete('/api/applications/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const [existing] = await db
       .select()
       .from(applications)
-      .where(eq(applications.id, id));
+      .where(and(eq(applications.id, id), eq(applications.userId, user.id)));
     if (!existing) {
       return reply.status(404).send({ error: 'Application not found' });
     }
 
     if (existing.calendarEventId) {
-      await db.delete(events).where(eq(events.id, existing.calendarEventId));
+      await db
+        .delete(events)
+        .where(and(eq(events.id, existing.calendarEventId), eq(events.userId, user.id)));
     }
-    await db.delete(applications).where(eq(applications.id, id));
+    await db
+      .delete(applications)
+      .where(and(eq(applications.id, id), eq(applications.userId, user.id)));
     return { ok: true };
   });
 }

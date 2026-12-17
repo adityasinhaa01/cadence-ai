@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import * as cheerio from 'cheerio';
 import { GoogleGenAI } from '@google/genai';
+import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { scrapedJobs, settings } from '../db/schema.js';
 
@@ -38,7 +39,7 @@ const KNOWN_SKILLS = [
   'GenAI', 'Gemini', 'OpenAI', 'Electron', 'Flutter', 'Dart', 'React Native',
 ];
 
-let scrapeStatus: ScrapeStatus = {
+const DEFAULT_SCRAPE_STATUS: ScrapeStatus = {
   isRunning: false,
   currentSource: '',
   sourcesDone: 0,
@@ -46,17 +47,20 @@ let scrapeStatus: ScrapeStatus = {
   newJobsFound: 0,
   startedAt: null,
 };
-let stopRequested = false;
+const scrapeStatusByUser = new Map<string, ScrapeStatus>();
+const stopRequestedByUser = new Set<string>();
 
-export function getScrapeStatus(): ScrapeStatus {
-  return { ...scrapeStatus };
+export function getScrapeStatus(userId = 'legacy-local'): ScrapeStatus {
+  return { ...(scrapeStatusByUser.get(userId) || DEFAULT_SCRAPE_STATUS) };
 }
 
-export function stopBackgroundScrape(): ScrapeStatus {
-  stopRequested = true;
-  scrapeStatus.isRunning = false;
-  scrapeStatus.currentSource = 'Stopped';
-  return { ...scrapeStatus };
+export function stopBackgroundScrape(userId = 'legacy-local'): ScrapeStatus {
+  stopRequestedByUser.add(userId);
+  const current = scrapeStatusByUser.get(userId) || { ...DEFAULT_SCRAPE_STATUS };
+  current.isRunning = false;
+  current.currentSource = 'Stopped';
+  scrapeStatusByUser.set(userId, current);
+  return { ...current };
 }
 
 function safeIsoDate(input: string | number | undefined | null): string {
@@ -70,11 +74,16 @@ function safeIsoDate(input: string | number | undefined | null): string {
   return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
-async function getGeminiKeyAndModel(): Promise<{ apiKey: string; model: string }> {
-  const rows = await db.select().from(settings);
+async function getGeminiKeyAndModel(
+  userId?: string
+): Promise<{ apiKey: string; model: string }> {
+  const rows = userId
+    ? await db.select().from(settings).where(eq(settings.userId, userId))
+    : await db.select().from(settings);
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;
   const envKey =
+    !userId &&
     process.env.GEMINI_API_KEY &&
     process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'
       ? process.env.GEMINI_API_KEY
@@ -86,12 +95,13 @@ async function getGeminiKeyAndModel(): Promise<{ apiKey: string; model: string }
 }
 
 export async function extractSkillsFromResume(
-  resumeText: string
+  resumeText: string,
+  userId?: string
 ): Promise<{ skills: string[]; extractedBy: 'gemini' | 'local-fallback' }> {
   const clean = resumeText.trim().slice(0, 15000);
   if (!clean) return { skills: [], extractedBy: 'local-fallback' };
 
-  const { apiKey, model } = await getGeminiKeyAndModel();
+  const { apiKey, model } = await getGeminiKeyAndModel(userId);
   if (apiKey) {
     try {
       const client = new GoogleGenAI({ apiKey });
@@ -817,12 +827,16 @@ function filterAndScoreBatch(
 }
 
 async function persistNewJobs(
+  userId: string,
   jobsBatch: Array<
     RawJobCandidate & { matchScore: number; isFresherFriendly: boolean }
   >
 ): Promise<number> {
   if (jobsBatch.length === 0) return 0;
-  const existing = await db.select().from(scrapedJobs);
+  const existing = await db
+    .select()
+    .from(scrapedJobs)
+    .where(eq(scrapedJobs.userId, userId));
   const existingUrls = new Set(existing.map((e) => e.url));
   const now = new Date().toISOString();
 
@@ -832,6 +846,7 @@ async function persistNewJobs(
     existingUrls.add(job.url);
     await db.insert(scrapedJobs).values({
       id: `job-${crypto.randomUUID().slice(0, 8)}`,
+      userId,
       company: job.company,
       role: job.role,
       location: job.location,
@@ -851,11 +866,13 @@ async function persistNewJobs(
 }
 
 export function startBackgroundScrape(
+  userId: string,
   userSkills: string[],
   options?: { firecrawlApiKey?: string; firecrawlUrls?: string[] }
 ): ScrapeStatus {
-  if (scrapeStatus.isRunning) {
-    return getScrapeStatus();
+  const existingStatus = scrapeStatusByUser.get(userId);
+  if (existingStatus?.isRunning) {
+    return getScrapeStatus(userId);
   }
 
   const tasks: Array<{ name: string; run: () => Promise<RawJobCandidate[]> }> = [
@@ -919,8 +936,8 @@ export function startBackgroundScrape(
       : []),
   ];
 
-  stopRequested = false;
-  scrapeStatus = {
+  stopRequestedByUser.delete(userId);
+  const status: ScrapeStatus = {
     isRunning: true,
     currentSource: tasks[0].name,
     sourcesDone: 0,
@@ -928,28 +945,29 @@ export function startBackgroundScrape(
     newJobsFound: 0,
     startedAt: new Date().toISOString(),
   };
+  scrapeStatusByUser.set(userId, status);
 
   const deadline = Date.now() + 15 * 60 * 1000;
 
   (async () => {
     try {
       for (let i = 0; i < tasks.length; i++) {
-        if (stopRequested || Date.now() > deadline) break;
+        if (stopRequestedByUser.has(userId) || Date.now() > deadline) break;
         const task = tasks[i];
-        scrapeStatus.currentSource = task.name;
+        status.currentSource = task.name;
         const raw = await task.run();
         const filtered = filterAndScoreBatch(raw, userSkills);
-        const added = await persistNewJobs(filtered);
-        scrapeStatus.newJobsFound += added;
-        scrapeStatus.sourcesDone = i + 1;
+        const added = await persistNewJobs(userId, filtered);
+        status.newJobsFound += added;
+        status.sourcesDone = i + 1;
       }
     } catch (err) {
       console.error('Background scrape error:', err);
     } finally {
-      scrapeStatus.isRunning = false;
-      scrapeStatus.currentSource = stopRequested ? 'Stopped' : 'Completed';
+      status.isRunning = false;
+      status.currentSource = stopRequestedByUser.has(userId) ? 'Stopped' : 'Completed';
     }
   })();
 
-  return getScrapeStatus();
+  return getScrapeStatus(userId);
 }

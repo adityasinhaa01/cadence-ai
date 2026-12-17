@@ -7,6 +7,7 @@ import {
   Moon,
   Settings,
   Plus,
+  LogOut,
 } from 'lucide-react';
 import { CadenceLogo } from './CadenceLogo';
 import type { ThemeMode } from '@cadence/shared';
@@ -21,6 +22,7 @@ interface TopBarProps {
   apiConnected: boolean;
   leetcodeStreak: number;
   githubStreak: number;
+  onSignOut?: () => void;
 }
 
 export function TopBar({
@@ -33,6 +35,7 @@ export function TopBar({
   apiConnected,
   leetcodeStreak,
   githubStreak,
+  onSignOut,
 }: TopBarProps) {
   const [quickText, setQuickText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -144,6 +147,16 @@ export function TopBar({
             }`}
           />
         </button>
+
+        {onSignOut && (
+          <button
+            onClick={onSignOut}
+            className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+            title="Sign out"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </header>
   );

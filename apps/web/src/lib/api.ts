@@ -2,6 +2,7 @@ import type {
   ApplicationDTO,
   ApplicationStage,
   AppSettingsDTO,
+  AuthResponseDTO,
   CalendarDTO,
   CalendarEventDTO,
   CalendarType,
@@ -14,14 +15,45 @@ import type {
   HabitDTO,
   ScrapedJobDTO,
   StudySourceType,
+  UserDTO,
 } from '@cadence/shared';
 
 const BASE = '/api';
+const TOKEN_KEY = 'cadence_auth_token';
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let unauthorizedHandler: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (init?.body !== undefined) {
     headers['Content-Type'] = 'application/json';
+  }
+  const token = getAuthToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -30,15 +62,49 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers as Record<string, string> | undefined),
     },
   });
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    setAuthToken(null);
+    unauthorizedHandler?.();
+  }
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(body || `Request failed: ${res.status}`);
+    let msg = body || `Request failed: ${res.status}`;
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && typeof parsed.error === 'string') {
+        msg = parsed.error;
+      }
+    } catch {
+      // keep raw text
+    }
+    throw new Error(msg);
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
   health: () => request<{ status: string; service: string }>('/health'),
+
+  signUp: (data: {
+    name: string;
+    email: string;
+    password: string;
+    geminiApiKey?: string;
+    firecrawlApiKey?: string;
+    leetcodeUsername?: string;
+    githubUsername?: string;
+  }) =>
+    request<AuthResponseDTO>('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  signIn: (data: { email: string; password: string }) =>
+    request<AuthResponseDTO>('/auth/signin', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getMe: () => request<{ user: UserDTO }>('/auth/me'),
+  signOut: () => request<{ ok: boolean }>('/auth/signout', { method: 'POST' }),
 
   getCalendars: () => request<{ calendars: CalendarDTO[] }>('/calendars'),
   createCalendar: (data: { name: string; color: string; type: CalendarType }) =>

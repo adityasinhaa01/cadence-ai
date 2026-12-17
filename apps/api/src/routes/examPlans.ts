@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { extractText } from 'unpdf';
 import {
   CreateExamPlanSchema,
@@ -10,6 +10,7 @@ import {
 } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { events, examPlans, examTopics } from '../db/schema.js';
+import { requireUser, resolveUserCalendarId } from '../services/auth.js';
 import {
   generateExamSchedule,
   rebalanceExamSchedule,
@@ -25,8 +26,13 @@ function parsePlannedBlocks(raw: string): ExamPlannedBlockDTO[] {
 }
 
 export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/exam-plans', async () => {
-    const plans = await db.select().from(examPlans);
+  app.get('/api/exam-plans', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const plans = await db
+      .select()
+      .from(examPlans)
+      .where(eq(examPlans.userId, user.id));
     const topics = await db
       .select()
       .from(examTopics)
@@ -41,6 +47,8 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/exam-plans/extract-pdf', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const parsed = ExtractPdfSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
@@ -64,17 +72,20 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/exam-plans', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const parsed = CreateExamPlanSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
 
-    const schedule = await generateExamSchedule(parsed.data);
+    const schedule = await generateExamSchedule({ ...parsed.data, userId: user.id });
     const now = new Date().toISOString();
     const planId = `plan-${crypto.randomUUID().slice(0, 8)}`;
 
     const planRow = {
       id: planId,
+      userId: user.id,
       subject: parsed.data.subject,
       examDate: parsed.data.examDate,
       prepStartDate: parsed.data.prepStartDate,
@@ -122,11 +133,13 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/exam-plans/:id/register', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const [plan] = await db
       .select()
       .from(examPlans)
-      .where(eq(examPlans.id, id));
+      .where(and(eq(examPlans.id, id), eq(examPlans.userId, user.id)));
     if (!plan) {
       return reply.status(404).send({ error: 'Exam plan not found' });
     }
@@ -150,9 +163,11 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
     for (const t of topics) topicIdByTitle.set(t.title.toLowerCase(), t.id);
 
     const now = new Date().toISOString();
+    const calendarId = await resolveUserCalendarId(user.id, 'exam');
     const eventRows = blocks.map((b) => ({
       id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-      calendarId: 'cal-exam',
+      userId: user.id,
+      calendarId,
       title: b.title,
       description: b.description || `${plan.subject} (${b.blockType})`,
       startTime: b.startTime,
@@ -190,11 +205,13 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/exam-plans/:id/rebalance', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const [plan] = await db
       .select()
       .from(examPlans)
-      .where(eq(examPlans.id, id));
+      .where(and(eq(examPlans.id, id), eq(examPlans.userId, user.id)));
     if (!plan) {
       return reply.status(404).send({ error: 'Exam plan not found' });
     }
@@ -270,6 +287,7 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
       dailyHours: plan.dailyHours,
       remainingTopics,
       missedCount,
+      userId: user.id,
     });
 
     const topicIdByTitle = new Map<string, string>();
@@ -277,9 +295,11 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
 
     let eventsCreated = 0;
     if (plan.isRegisteredToCalendar) {
+      const calendarId = await resolveUserCalendarId(user.id, 'exam');
       const newEvents = rebalanced.blocks.map((b) => ({
         id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-        calendarId: 'cal-exam',
+        userId: user.id,
+        calendarId,
         title: b.title,
         description: `${b.description || plan.subject} (Rebalanced)`,
         startTime: b.startTime,
@@ -325,6 +345,8 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.patch('/api/exam-plans/topics/:topicId', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { topicId } = req.params as { topicId: string };
     const parsed = UpdateExamTopicSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -336,6 +358,13 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
       .from(examTopics)
       .where(eq(examTopics.id, topicId));
     if (existing.length === 0) {
+      return reply.status(404).send({ error: 'Topic not found' });
+    }
+    const [parentPlan] = await db
+      .select()
+      .from(examPlans)
+      .where(and(eq(examPlans.id, existing[0].planId), eq(examPlans.userId, user.id)));
+    if (!parentPlan) {
       return reply.status(404).send({ error: 'Topic not found' });
     }
 
@@ -352,11 +381,13 @@ export async function examPlanRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.delete('/api/exam-plans/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const existing = await db
       .select()
       .from(examPlans)
-      .where(eq(examPlans.id, id));
+      .where(and(eq(examPlans.id, id), eq(examPlans.userId, user.id)));
     if (existing.length === 0) {
       return reply.status(404).send({ error: 'Exam plan not found' });
     }

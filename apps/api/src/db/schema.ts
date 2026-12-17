@@ -1,7 +1,26 @@
 import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
 
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  initials: text('initials').notNull().default('U'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const sessions = sqliteTable('sessions', {
+  token: text('token').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 export const calendars = sqliteTable('calendars', {
   id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
   name: text('name').notNull(),
   color: text('color').notNull(),
   type: text('type').notNull().default('personal'),
@@ -11,6 +30,7 @@ export const calendars = sqliteTable('calendars', {
 
 export const events = sqliteTable('events', {
   id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
   calendarId: text('calendar_id')
     .notNull()
     .references(() => calendars.id, { onDelete: 'cascade' }),
@@ -27,13 +47,16 @@ export const events = sqliteTable('events', {
 });
 
 export const settings = sqliteTable('settings', {
-  key: text('key').primaryKey(),
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  key: text('key').notNull(),
   value: text('value').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
 
 export const examPlans = sqliteTable('exam_plans', {
   id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
   subject: text('subject').notNull(),
   examDate: text('exam_date').notNull(),
   prepStartDate: text('prep_start_date').notNull(),
@@ -69,6 +92,7 @@ export const examTopics = sqliteTable('exam_topics', {
 
 export const habits = sqliteTable('habits', {
   id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
   name: text('name').notNull(),
   type: text('type').notNull().default('custom'),
   targetCount: integer('target_count').notNull().default(1),
@@ -89,6 +113,7 @@ export const habits = sqliteTable('habits', {
 
 export const applications = sqliteTable('applications', {
   id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
   company: text('company').notNull(),
   role: text('role').notNull(),
   location: text('location').notNull().default('Remote'),
@@ -104,6 +129,7 @@ export const applications = sqliteTable('applications', {
 
 export const scrapedJobs = sqliteTable('scraped_jobs', {
   id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
   company: text('company').notNull(),
   role: text('role').notNull(),
   location: text('location').notNull().default('Remote'),

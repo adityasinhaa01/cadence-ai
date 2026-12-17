@@ -360,3 +360,34 @@ export interface ScrapedJobDTO {
   scrapedAt: string;
 }
 
+// --- Multi-User Auth ---
+
+export interface UserDTO {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+  createdAt: string;
+}
+
+export interface AuthResponseDTO {
+  user: UserDTO;
+  token: string;
+}
+
+export const SignUpSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(6).max(128),
+  geminiApiKey: z.string().max(300).optional(),
+  firecrawlApiKey: z.string().max(300).optional(),
+  leetcodeUsername: z.string().max(80).optional(),
+  githubUsername: z.string().max(80).optional(),
+});
+
+export const SignInSchema = z.object({
+  email: z.string().trim().email().max(160),
+  password: z.string().min(1).max(128),
+});
+
+

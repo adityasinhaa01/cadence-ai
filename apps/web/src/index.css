@@ -36,3 +36,27 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(113, 113, 122, 0.48);
 }
+
+@keyframes cadenceFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes cadenceFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-cadence-float {
+  animation: cadenceFloat 6s ease-in-out infinite;
+}
+
+.animate-cadence-fade-up {
+  animation: cadenceFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

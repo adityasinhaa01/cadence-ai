@@ -212,19 +212,33 @@ function isWithinWarningWindow(warningTime: string): boolean {
   return nowMins >= warnMins - 60;
 }
 
-export async function runHabitVerificationAndAlarmCheck(): Promise<void> {
-  const settingRows = await db.select().from(settings);
+export async function runHabitVerificationAndAlarmCheck(
+  targetUserId?: string
+): Promise<void> {
+  if (!targetUserId) {
+    const allUserRows = await db.select({ userId: habits.userId }).from(habits);
+    const distinctUsers = [...new Set(allUserRows.map((r) => r.userId))];
+    for (const uid of distinctUsers) {
+      await runHabitVerificationAndAlarmCheck(uid);
+    }
+    return;
+  }
+
+  const settingRows = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.userId, targetUserId));
   const settingMap: Record<string, string> = {};
   for (const s of settingRows) settingMap[s.key] = s.value;
 
-  const lcUser =
-    settingMap.leetcodeUsername || process.env.LEETCODE_USERNAME || '';
-  const ghUser =
-    settingMap.githubUsername || process.env.GITHUB_USERNAME || '';
-  const globalWarn =
-    settingMap.habitWarningTime || process.env.HABIT_WARNING_TIME || '22:00';
+  const lcUser = settingMap.leetcodeUsername || '';
+  const ghUser = settingMap.githubUsername || '';
+  const globalWarn = settingMap.habitWarningTime || '22:00';
 
-  const allHabits = await db.select().from(habits);
+  const allHabits = await db
+    .select()
+    .from(habits)
+    .where(eq(habits.userId, targetUserId));
   const today = todayDateKey();
   const yesterday = yesterdayDateKey();
   const nowIso = new Date().toISOString();
@@ -290,7 +304,7 @@ export async function runHabitVerificationAndAlarmCheck(): Promise<void> {
   }
 }
 
-export function getActiveAlarms(): HabitAlarmDTO[] {
+export function getActiveAlarms(_userId?: string): HabitAlarmDTO[] {
   return [...activeAlarms];
 }
 
@@ -487,13 +501,17 @@ export async function fetchGitHubAnalytics(
   }
 }
 
-export async function getCodingAnalytics(): Promise<CodingAnalyticsDTO> {
-  const settingRows = await db.select().from(settings);
+export async function getCodingAnalytics(
+  userId?: string
+): Promise<CodingAnalyticsDTO> {
+  const settingRows = userId
+    ? await db.select().from(settings).where(eq(settings.userId, userId))
+    : await db.select().from(settings);
   const map: Record<string, string> = {};
   for (const s of settingRows) map[s.key] = s.value;
 
-  const lcUser = map.leetcodeUsername || process.env.LEETCODE_USERNAME || '';
-  const ghUser = map.githubUsername || process.env.GITHUB_USERNAME || '';
+  const lcUser = map.leetcodeUsername || '';
+  const ghUser = map.githubUsername || '';
 
   const [leetcode, github] = await Promise.all([
     fetchLeetCodeAnalytics(lcUser),

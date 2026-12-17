@@ -5,29 +5,40 @@ import { CreateEventSchema, QuickAddSchema, UpdateEventSchema } from '@cadence/s
 import { db } from '../db/index.js';
 import { calendars, events, examPlans } from '../db/schema.js';
 import { parseQuickAddWithGemini } from '../services/gemini.js';
+import { requireUser, resolveUserCalendarId } from '../services/auth.js';
+
+const CAL_TYPE_MAP: Record<string, string> = {
+  'cal-exam': 'exam',
+  'cal-habit': 'habit',
+  'cal-internship': 'internship',
+  'cal-scraper': 'scraper',
+  'cal-personal': 'personal',
+};
 
 export async function eventRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/events', async (req) => {
+  app.get('/api/events', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+
     const { start, end, calendarId } = req.query as {
       start?: string;
       end?: string;
       calendarId?: string;
     };
 
-    const conditions = [];
+    const conditions = [eq(events.userId, user.id)];
     if (start) conditions.push(gte(events.endTime, start));
     if (end) conditions.push(lte(events.startTime, end));
     if (calendarId) conditions.push(eq(events.calendarId, calendarId));
 
-    const rows =
-      conditions.length > 0
-        ? await db.select().from(events).where(and(...conditions))
-        : await db.select().from(events);
-
+    const rows = await db.select().from(events).where(and(...conditions));
     return { events: rows };
   });
 
   app.post('/api/events', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+
     const parsed = CreateEventSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
@@ -36,7 +47,7 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
     const cal = await db
       .select()
       .from(calendars)
-      .where(eq(calendars.id, parsed.data.calendarId));
+      .where(and(eq(calendars.id, parsed.data.calendarId), eq(calendars.userId, user.id)));
     if (cal.length === 0) {
       return reply.status(400).send({ error: 'Invalid calendarId' });
     }
@@ -44,6 +55,7 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
     const now = new Date().toISOString();
     const row = {
       id: `evt-${crypto.randomUUID().slice(0, 8)}`,
+      userId: user.id,
       calendarId: parsed.data.calendarId,
       title: parsed.data.title,
       description: parsed.data.description ?? null,
@@ -62,6 +74,9 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/events/quick-add', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+
     const parsed = QuickAddSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
@@ -69,12 +84,17 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
 
     const parsedEvent = await parseQuickAddWithGemini(
       parsed.data.text,
-      parsed.data.referenceDate
+      parsed.data.referenceDate,
+      user.id
     );
+    const preferredType = CAL_TYPE_MAP[parsedEvent.calendarId] || 'personal';
+    const userCalendarId = await resolveUserCalendarId(user.id, preferredType);
+
     const now = new Date().toISOString();
     const row = {
       id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-      calendarId: parsedEvent.calendarId,
+      userId: user.id,
+      calendarId: userCalendarId,
       title: parsedEvent.title,
       description:
         parsedEvent.description ||
@@ -98,13 +118,19 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.patch('/api/events/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+
     const { id } = req.params as { id: string };
     const parsed = UpdateEventSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
 
-    const existing = await db.select().from(events).where(eq(events.id, id));
+    const existing = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.id, id), eq(events.userId, user.id)));
     if (existing.length === 0) {
       return reply.status(404).send({ error: 'Event not found' });
     }
@@ -112,27 +138,42 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
     await db
       .update(events)
       .set({ ...parsed.data, updatedAt: new Date().toISOString() })
-      .where(eq(events.id, id));
+      .where(and(eq(events.id, id), eq(events.userId, user.id)));
 
-    const [updated] = await db.select().from(events).where(eq(events.id, id));
+    const [updated] = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.id, id), eq(events.userId, user.id)));
     return { event: updated };
   });
 
   app.delete('/api/events/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+
     const { id } = req.params as { id: string };
-    const existing = await db.select().from(events).where(eq(events.id, id));
+    const existing = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.id, id), eq(events.userId, user.id)));
     if (existing.length === 0) {
       return reply.status(404).send({ error: 'Event not found' });
     }
-    await db.delete(events).where(eq(events.id, id));
+    await db
+      .delete(events)
+      .where(and(eq(events.id, id), eq(events.userId, user.id)));
     return { ok: true };
   });
 
-  app.delete('/api/events', async () => {
-    await db.delete(events);
+  app.delete('/api/events', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+
+    await db.delete(events).where(eq(events.userId, user.id));
     await db
       .update(examPlans)
-      .set({ isRegisteredToCalendar: false, updatedAt: new Date().toISOString() });
+      .set({ isRegisteredToCalendar: false, updatedAt: new Date().toISOString() })
+      .where(eq(examPlans.userId, user.id));
     return { ok: true };
   });
 }

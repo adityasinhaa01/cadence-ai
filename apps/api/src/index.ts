@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { initDatabase } from './db/index.js';
+import { authRoutes } from './routes/auth.js';
 import { calendarRoutes } from './routes/calendars.js';
 import { eventRoutes } from './routes/events.js';
 import { settingsRoutes } from './routes/settings.js';
@@ -37,6 +38,7 @@ async function main() {
     timestamp: new Date().toISOString(),
   }));
 
+  await app.register(authRoutes);
   await app.register(calendarRoutes);
   await app.register(eventRoutes);
   await app.register(settingsRoutes);

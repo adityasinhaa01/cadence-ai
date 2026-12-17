@@ -1,9 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { CreateHabitSchema, UpdateHabitSchema } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { habits } from '../db/schema.js';
+import { requireUser } from '../services/auth.js';
 import {
   acknowledgeAlarms,
   getActiveAlarms,
@@ -13,19 +14,25 @@ import {
 } from '../services/verifiers.js';
 
 export async function habitRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/habits', async () => {
-    const rows = await db.select().from(habits);
+  app.get('/api/habits', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const rows = await db.select().from(habits).where(eq(habits.userId, user.id));
     return {
       habits: rows,
-      alarms: getActiveAlarms(),
+      alarms: getActiveAlarms(user.id),
     };
   });
 
-  app.get('/api/habits/analytics', async () => {
-    return getCodingAnalytics();
+  app.get('/api/habits/analytics', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    return getCodingAnalytics(user.id);
   });
 
   app.post('/api/habits', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const parsed = CreateHabitSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
@@ -34,6 +41,7 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
     const now = new Date().toISOString();
     const row = {
       id: `habit-${crypto.randomUUID().slice(0, 8)}`,
+      userId: user.id,
       name: parsed.data.name,
       type: 'custom',
       targetCount: parsed.data.targetCount,
@@ -51,34 +59,45 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
     return reply.status(201).send({ habit: row });
   });
 
-  app.post('/api/habits/verify', async () => {
-    await runHabitVerificationAndAlarmCheck();
-    const rows = await db.select().from(habits);
+  app.post('/api/habits/verify', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    await runHabitVerificationAndAlarmCheck(user.id);
+    const rows = await db.select().from(habits).where(eq(habits.userId, user.id));
     return {
       habits: rows,
-      alarms: getActiveAlarms(),
+      alarms: getActiveAlarms(user.id),
     };
   });
 
-  app.post('/api/habits/test-alarm', async () => {
+  app.post('/api/habits/test-alarm', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const alarm = triggerTestAlarm();
     return { alarm };
   });
 
-  app.post('/api/habits/alarms/ack', async (req) => {
+  app.post('/api/habits/alarms/ack', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const body = (req.body as { ids?: string[] } | undefined) || {};
     acknowledgeAlarms(body.ids);
     return { ok: true };
   });
 
   app.patch('/api/habits/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
     const parsed = UpdateHabitSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
 
-    const [existing] = await db.select().from(habits).where(eq(habits.id, id));
+    const [existing] = await db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.id, id), eq(habits.userId, user.id)));
     if (!existing) {
       return reply.status(404).send({ error: 'Habit not found' });
     }
@@ -113,19 +132,29 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
         lastVerifiedDate: nextVerifiedDate,
         updatedAt: new Date().toISOString(),
       })
-      .where(eq(habits.id, id));
+      .where(and(eq(habits.id, id), eq(habits.userId, user.id)));
 
-    const [updated] = await db.select().from(habits).where(eq(habits.id, id));
+    const [updated] = await db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.id, id), eq(habits.userId, user.id)));
     return { habit: updated };
   });
 
   app.delete('/api/habits/:id', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
     const { id } = req.params as { id: string };
-    const [existing] = await db.select().from(habits).where(eq(habits.id, id));
+    const [existing] = await db
+      .select()
+      .from(habits)
+      .where(and(eq(habits.id, id), eq(habits.userId, user.id)));
     if (!existing) {
       return reply.status(404).send({ error: 'Habit not found' });
     }
-    await db.delete(habits).where(eq(habits.id, id));
+    await db
+      .delete(habits)
+      .where(and(eq(habits.id, id), eq(habits.userId, user.id)));
     return { ok: true };
   });
 }
