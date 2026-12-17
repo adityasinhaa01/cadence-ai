@@ -498,14 +498,14 @@ export function LandingPage({
         </section>
 
         {/* Section 2: Visual Calendar & AI Exam Schedule Art */}
-        <section id="planner-art" className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-8">
+        <section id="planner-art" className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-6">
           <ScrollReveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="space-y-2 max-w-2xl">
+              <div className="space-y-1.5 max-w-2xl">
                 <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
                   01 · AI STUDY PLANNER
                 </span>
-                <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   AI Calendar &amp; Study Blocks
                 </h2>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -517,61 +517,61 @@ export function LandingPage({
           </ScrollReveal>
 
           <ScrollReveal delay={100}>
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 shadow-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="max-w-5xl rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-4 sm:p-5 shadow-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
                 {[
                   {
                     day: 'MON',
                     blocks: [
-                      { t: 'OS Scheduling', h: 'h-24', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'LeetCode Trees', h: 'h-16', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'OS Scheduling', h: 'h-16', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'LeetCode Trees', h: 'h-12', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'TUE',
                     blocks: [
-                      { t: 'DBMS Revision', h: 'h-20', c: 'bg-stone-500/10 border-stone-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'Stripe OA', h: 'h-20', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'DBMS Revision', h: 'h-14', c: 'bg-stone-500/10 border-stone-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Stripe OA', h: 'h-14', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'WED',
                     blocks: [
-                      { t: 'CN Lecture #4', h: 'h-28', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'GitHub PR', h: 'h-14', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'CN Lecture #4', h: 'h-18', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'GitHub PR', h: 'h-11', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'THU',
                     blocks: [
-                      { t: 'PYQ Mock Test', h: 'h-24', c: 'bg-amber-600/10 border-amber-600 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'Vercel Apply', h: 'h-16', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'PYQ Mock Test', h: 'h-16', c: 'bg-amber-600/10 border-amber-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Vercel Apply', h: 'h-12', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                   {
                     day: 'FRI',
                     blocks: [
-                      { t: 'Spaced Recall', h: 'h-20', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
-                      { t: 'System Design', h: 'h-20', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Spaced Recall', h: 'h-14', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'System Design', h: 'h-14', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
                     ],
                   },
                 ].map((col, cIdx) => (
                   <div
                     key={col.day}
-                    className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-3 space-y-2.5"
+                    className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 space-y-2"
                   >
-                    <div className="flex items-center justify-between text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                    <div className="flex items-center justify-between text-[10px] font-mono-num text-zinc-500 dark:text-zinc-400">
                       <span>{col.day}</span>
                       <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600" />
                     </div>
                     {col.blocks.map((b, bIdx) => (
                       <div
                         key={b.t}
-                        className={`${b.h} rounded-lg border-l-4 p-2.5 flex flex-col justify-between transition-transform duration-300 hover:scale-[1.02] ${b.c}`}
+                        className={`${b.h} rounded-lg border-l-3 p-2 flex flex-col justify-between transition-transform duration-300 hover:scale-[1.02] ${b.c}`}
                         style={{ animationDelay: `${(cIdx + bIdx) * 120}ms` }}
                       >
-                        <span className="text-xs font-semibold">{b.t}</span>
-                        <span className="text-[10px] font-mono-num opacity-70">Scheduled</span>
+                        <span className="text-[11px] font-semibold leading-tight">{b.t}</span>
+                        <span className="text-[9px] font-mono-num opacity-70">Scheduled</span>
                       </div>
                     ))}
                   </div>
@@ -582,13 +582,13 @@ export function LandingPage({
         </section>
 
         {/* Section 3: Live Coding Charts & Heatmaps Art */}
-        <section id="charts-art" className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-8">
+        <section id="charts-art" className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-6">
           <ScrollReveal>
-            <div className="space-y-2 max-w-2xl">
+            <div className="space-y-1.5 max-w-2xl">
               <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
                 02 · CODING TELEMETRY
               </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 Live Coding Charts &amp; Heatmaps
               </h2>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -598,12 +598,12 @@ export function LandingPage({
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Donut + Difficulty Bars */}
             <ScrollReveal className="lg:col-span-5">
-              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 flex flex-col justify-between gap-6">
+              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 flex flex-col justify-between gap-4">
                 <div className="flex items-center justify-between">
-                  <div className="relative w-32 h-32">
+                  <div className="relative w-24 h-24 shrink-0">
                     <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
                       <circle cx="60" cy="60" r="46" strokeWidth="11" className="stroke-stone-200 dark:stroke-zinc-800" fill="none" />
                       <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="160 289" strokeLinecap="round" className="stroke-emerald-600 dark:stroke-emerald-500" fill="none" />
@@ -611,23 +611,23 @@ export function LandingPage({
                       <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="30 289" strokeDashoffset="-260" strokeLinecap="round" className="stroke-rose-600 dark:stroke-rose-500" fill="none" />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-2xl font-bold font-mono-num">342</span>
-                      <span className="text-[10px] text-zinc-500">SOLVED</span>
+                      <span className="text-lg font-bold font-mono-num">342</span>
+                      <span className="text-[9px] text-zinc-500">SOLVED</span>
                     </div>
                   </div>
 
-                  <div className="flex-1 pl-6 space-y-3">
+                  <div className="flex-1 pl-5 space-y-2.5">
                     {[
                       { label: 'Easy', val: '158', w: 'w-4/5', c: 'bg-emerald-600 dark:bg-emerald-500' },
                       { label: 'Medium', val: '142', w: 'w-3/5', c: 'bg-amber-600 dark:bg-amber-500' },
                       { label: 'Hard', val: '42', w: 'w-1/3', c: 'bg-rose-600 dark:bg-rose-500' },
                     ].map((row) => (
                       <div key={row.label} className="space-y-1">
-                        <div className="flex justify-between text-xs font-mono-num">
+                        <div className="flex justify-between text-[11px] font-mono-num">
                           <span className="text-zinc-500 dark:text-zinc-400">{row.label}</span>
                           <span className="font-semibold">{row.val}</span>
                         </div>
-                        <div className="h-2 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
                           <div className={`h-full rounded-full ${row.w} ${row.c}`} />
                         </div>
                       </div>
@@ -636,40 +636,40 @@ export function LandingPage({
                 </div>
 
                 {/* Trend Sparkline SVG */}
-                <svg viewBox="0 0 360 70" className="w-full h-16" fill="none">
+                <svg viewBox="0 0 360 56" className="w-full h-12" fill="none">
                   <path
-                    d="M0 58 C 45 48, 70 25, 115 34 C 160 44, 195 14, 240 20 C 285 26, 320 8, 360 12"
+                    d="M0 46 C 45 38, 70 20, 115 28 C 160 36, 195 12, 240 16 C 285 20, 320 6, 360 10"
                     className="stroke-zinc-700 dark:stroke-zinc-300"
-                    strokeWidth="2.5"
+                    strokeWidth="2"
                     strokeLinecap="round"
                   />
                   <path
-                    d="M0 58 C 45 48, 70 25, 115 34 C 160 44, 195 14, 240 20 C 285 26, 320 8, 360 12 L 360 70 L 0 70 Z"
+                    d="M0 46 C 45 38, 70 20, 115 28 C 160 36, 195 12, 240 16 C 285 20, 320 6, 360 10 L 360 56 L 0 56 Z"
                     className="fill-zinc-500/10"
                   />
                 </svg>
               </div>
             </ScrollReveal>
 
-            {/* Full 18-Week Contribution Heatmap */}
+            {/* Compact 18-Week Contribution Heatmap */}
             <ScrollReveal delay={120} className="lg:col-span-7">
-              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 flex flex-col justify-between gap-6">
+              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 flex flex-col justify-between gap-4">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <GitBranch className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <GitBranch className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Contribution Graph</span>
                   </div>
-                  <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                  <span className="text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
                     18-Week Activity
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <div className="grid grid-cols-18 gap-1.5 min-w-[460px]">
+                <div className="overflow-x-auto py-1">
+                  <div className="grid grid-cols-18 gap-1.5 w-fit">
                     {HEATMAP_GRID.map((lvl, idx) => (
                       <div
                         key={idx}
-                        className={`aspect-square rounded-[3px] transition-transform duration-200 hover:scale-125 ${
+                        className={`w-3.5 h-3.5 rounded-[3px] transition-transform duration-200 hover:scale-125 ${
                           lvl === 0
                             ? 'bg-stone-200 dark:bg-zinc-800'
                             : lvl === 1
@@ -685,7 +685,7 @@ export function LandingPage({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                <div className="flex items-center justify-between text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
                   <span>LeetCode + GitHub</span>
                   <span>Pre-10 PM Alarms Armed</span>
                 </div>
@@ -695,13 +695,13 @@ export function LandingPage({
         </section>
 
         {/* Section 4: Placement Pipeline & Scraper Flow Art */}
-        <section id="pipeline-art" className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-8">
+        <section id="pipeline-art" className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-6">
           <ScrollReveal>
-            <div className="space-y-2 max-w-2xl">
+            <div className="space-y-1.5 max-w-2xl">
               <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
                 03 · PLACEMENT PIPELINE
               </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 Job Radar &amp; CRM Pipeline
               </h2>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -712,50 +712,107 @@ export function LandingPage({
           </ScrollReveal>
 
           <ScrollReveal delay={100}>
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 space-y-6">
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="max-w-5xl rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-4 sm:p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {[
-                  { stage: 'Saved', count: 14, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-zinc-400' },
-                  { stage: 'Applied', count: 9, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-slate-500' },
-                  { stage: 'OA / Test', count: 4, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-amber-600 dark:bg-amber-500' },
-                  { stage: 'Interview', count: 3, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-zinc-700 dark:bg-zinc-300' },
-                  { stage: 'Offer', count: 1, color: 'border-emerald-600/40 dark:border-emerald-700/60', dot: 'bg-emerald-600 dark:bg-emerald-500' },
+                  {
+                    stage: 'Saved',
+                    count: 14,
+                    color: 'border-stone-300 dark:border-zinc-700',
+                    dot: 'bg-zinc-400',
+                    items: [
+                      { co: 'Retool', role: 'SDE Intern', meta: '94% Match · Remote' },
+                      { co: 'Linear', role: 'Product Eng', meta: '89% Match · New Grad' },
+                    ],
+                  },
+                  {
+                    stage: 'Applied',
+                    count: 9,
+                    color: 'border-stone-300 dark:border-zinc-700',
+                    dot: 'bg-slate-500',
+                    items: [
+                      { co: 'Vercel', role: 'Fullstack Intern', meta: 'Applied 2d ago' },
+                      { co: 'Cloudflare', role: 'Systems Intern', meta: 'Applied 4d ago' },
+                    ],
+                  },
+                  {
+                    stage: 'OA / Test',
+                    count: 4,
+                    color: 'border-stone-300 dark:border-zinc-700',
+                    dot: 'bg-amber-600 dark:bg-amber-500',
+                    items: [
+                      { co: 'Databricks', role: 'SWE Intern', meta: '90m HackerRank · Fri' },
+                      { co: 'Plaid', role: 'Backend Intern', meta: 'CodeSignal · Sun' },
+                    ],
+                  },
+                  {
+                    stage: 'Interview',
+                    count: 3,
+                    color: 'border-stone-300 dark:border-zinc-700',
+                    dot: 'bg-zinc-700 dark:bg-zinc-300',
+                    items: [
+                      { co: 'Stripe', role: 'Backend Intern', meta: 'Round 1 · Wed 1 PM' },
+                      { co: 'Ramp', role: 'Fullstack', meta: 'Tech Screen · Thu' },
+                    ],
+                  },
+                  {
+                    stage: 'Offer',
+                    count: 1,
+                    color: 'border-emerald-600/40 dark:border-emerald-700/60',
+                    dot: 'bg-emerald-600 dark:bg-emerald-500',
+                    items: [
+                      { co: 'Figma', role: 'SWE Intern', meta: 'Offer Received' },
+                    ],
+                  },
                 ].map((col) => (
                   <div
                     key={col.stage}
-                    className={`rounded-xl border ${col.color} bg-[#FAF9F7] dark:bg-[#1A1A1E] p-4 space-y-3 hover:-translate-y-1 transition-transform duration-300`}
+                    className={`rounded-xl border ${col.color} bg-[#FAF9F7] dark:bg-[#1A1A1E] p-3 space-y-2.5`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
-                      <span className="text-xl font-bold font-mono-num">{col.count}</span>
+                    <div className="flex items-center justify-between pb-1 border-b border-stone-200/80 dark:border-zinc-800">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <span className={`w-2 h-2 rounded-full ${col.dot}`} />
+                        {col.stage}
+                      </span>
+                      <span className="text-xs font-bold font-mono-num text-zinc-500 dark:text-zinc-400">
+                        {col.count}
+                      </span>
                     </div>
-                    <div className="text-xs font-semibold">{col.stage}</div>
+
+                    <div className="space-y-2">
+                      {col.items.map((item) => (
+                        <div
+                          key={item.co}
+                          className="rounded-lg border border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-[#141417] p-2 space-y-0.5"
+                        >
+                          <div className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
+                            {item.co} · {item.role}
+                          </div>
+                          <div className="text-[10px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                            {item.meta}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
 
-              {/* Animated SVG Flow Connector */}
-              <svg viewBox="0 0 800 36" className="w-full h-7 hidden sm:block" fill="none">
-                <line
-                  x1="60"
-                  y1="18"
-                  x2="740"
-                  y2="18"
-                  className="stroke-zinc-400 dark:stroke-zinc-600 animate-cadence-dash"
-                  strokeWidth="2"
-                />
-                {[60, 230, 400, 570, 740].map((cx) => (
-                  <circle key={cx} cx={cx} cy="18" r="4.5" className="fill-zinc-700 dark:fill-zinc-300" />
-                ))}
-              </svg>
+              {/* Compact Scraper Source Bar */}
+              <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                <span>Scrapes LinkedIn · Indeed · WeWorkRemotely · RemoteOK · Ashby · Greenhouse · Firecrawl</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                  1-Click Save to CRM
+                </span>
+              </div>
             </div>
           </ScrollReveal>
         </section>
 
         {/* Section 5: Final Visual CTA */}
-        <section className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80">
+        <section className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80">
           <ScrollReveal>
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="max-w-5xl rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-[#FAF9F7] dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
                   <CadenceLogo className="w-8 h-8" />
