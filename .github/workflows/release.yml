@@ -38,10 +38,14 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      - name: Install dependencies (mobile)
+        run: pnpm install --frozen-lockfile --filter @cadence/shared --filter @cadence/web --filter @cadence/mobile
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Ensure Android SDK 35 components
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build mobile web bundle & sync Capacitor
         env:
@@ -93,8 +97,8 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies (desktop)
+        run: pnpm install --frozen-lockfile --filter @cadence/shared --filter @cadence/web --filter @cadence/desktop
 
       - name: Build web & package desktop (${{ matrix.platform }})
         env:
