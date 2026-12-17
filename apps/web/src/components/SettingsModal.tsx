@@ -18,6 +18,8 @@ declare global {
     cadenceDesktop?: {
       isElectron: boolean;
       notify: (title: string, body: string) => void;
+      getToken?: () => string | null;
+      setToken?: (token: string | null) => void;
     };
   }
 }

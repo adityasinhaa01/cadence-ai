@@ -8,8 +8,22 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 
+app.setName('Cadence');
 app.commandLine.appendSwitch('high-dpi-support', '1');
 app.commandLine.appendSwitch('force-color-profile', 'srgb');
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
 
 function resolveAppIconPath(): string | undefined {
   const packaged = path.join(__dirname, '../build/icon.png');
@@ -113,7 +127,41 @@ ipcMain.on('cadence:notify', (_event, payload: { title: string; body: string }) 
   }
 });
 
+function getTokenFilePath(): string {
+  return path.join(app.getPath('userData'), 'auth-token.txt');
+}
+
+ipcMain.on('cadence:get-token', (event) => {
+  try {
+    const file = getTokenFilePath();
+    if (fs.existsSync(file)) {
+      const val = fs.readFileSync(file, 'utf8').trim();
+      event.returnValue = val || null;
+      return;
+    }
+  } catch {
+    // ignore read error
+  }
+  event.returnValue = null;
+});
+
+ipcMain.on('cadence:set-token', (event, token: string | null) => {
+  try {
+    const file = getTokenFilePath();
+    if (token) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, token, 'utf8');
+    } else if (fs.existsSync(file)) {
+      fs.unlinkSync(file);
+    }
+  } catch {
+    // ignore write error
+  }
+  event.returnValue = true;
+});
+
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   createWindow();
   createTray();
 

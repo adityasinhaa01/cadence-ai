@@ -39,6 +39,8 @@ const TOKEN_KEY = 'cadence_auth_token';
 
 export function getAuthToken(): string | null {
   try {
+    const desktopToken = window.cadenceDesktop?.getToken?.();
+    if (desktopToken) return desktopToken;
     return localStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
@@ -46,6 +48,11 @@ export function getAuthToken(): string | null {
 }
 
 export function setAuthToken(token: string | null): void {
+  try {
+    window.cadenceDesktop?.setToken?.(token);
+  } catch {
+    // ignore desktop token store error
+  }
   try {
     if (token) {
       localStorage.setItem(TOKEN_KEY, token);
