@@ -20,6 +20,7 @@ import {
 } from './lib/api';
 import { TopBar } from './components/TopBar';
 import { LandingPage } from './components/LandingPage';
+import { DesktopAuthScreen } from './components/DesktopAuthScreen';
 import { LeftSidebar, MODULES, type ActiveModule } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
@@ -287,7 +288,31 @@ export function App() {
     );
   }
 
+  const isDesktopApp = Boolean(
+    typeof window !== 'undefined' &&
+      (window.cadenceDesktop?.isElectron ||
+        navigator.userAgent.toLowerCase().includes('electron'))
+  );
+
   if (!currentUser) {
+    if (isDesktopApp) {
+      return (
+        <DesktopAuthScreen
+          theme={settings.theme}
+          onToggleTheme={() =>
+            setSettings((prev) => ({
+              ...prev,
+              theme: prev.theme === 'dark' ? 'light' : 'dark',
+            }))
+          }
+          onAuthenticated={(user) => {
+            setCurrentUser(user);
+            setActiveModule('calendar');
+          }}
+        />
+      );
+    }
+
     return (
       <LandingPage
         theme={settings.theme}

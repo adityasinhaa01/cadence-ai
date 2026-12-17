@@ -26,11 +26,12 @@ function createWindow(): void {
     backgroundColor: '#0D0D0F',
     ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
+  Menu.setApplicationMenu(null);
 
   const devUrl = process.env.CADENCE_WEB_URL || 'http://localhost:5173';
   if (!app.isPackaged) {
