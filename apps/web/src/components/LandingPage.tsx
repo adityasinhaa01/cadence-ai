@@ -17,6 +17,7 @@ import {
   Monitor,
   Terminal,
   Laptop,
+  Smartphone,
 } from 'lucide-react';
 import type { UserDTO, ThemeMode } from '@cadence/shared';
 import { api, setAuthToken } from '../lib/api';
@@ -26,6 +27,10 @@ const RELEASES_URL =
   ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
     ?.VITE_RELEASES_URL || '').trim() ||
   'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
+
+const APK_URL =
+  ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_APK_URL || '').trim() || '/downloads/cadence-android.apk';
 
 interface LandingPageProps {
   theme: ThemeMode;
@@ -836,45 +841,55 @@ export function LandingPage({
           </ScrollReveal>
         </section>
 
-        {/* Section 4.5: Desktop App Downloads (Web only — hidden inside installed Electron app) */}
+        {/* Section 4.5: Desktop & Mobile App Downloads (Web only — hidden inside installed apps) */}
         {!isDesktopApp && (
           <section id="download" className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-6">
             <ScrollReveal>
               <div className="space-y-1.5 max-w-2xl">
                 <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
-                  04 · DESKTOP APPLICATION
+                  04 · DESKTOP &amp; MOBILE APPS
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  Download Cadence for Desktop
+                  Download Cadence for Desktop &amp; Android
                 </h2>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  Prefer a standalone app with system tray and native OS habit alarms?
-                  Install Cadence for your operating system — synced to the exact same
-                  cloud account and backend.
+                  Prefer a standalone desktop or Android app? Install Cadence for your
+                  device — synced to the exact same cloud account and backend.
                 </p>
               </div>
             </ScrollReveal>
 
             <ScrollReveal delay={100}>
-              <div className="w-full mx-auto grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
+                  {
+                    os: 'Android',
+                    ext: 'Android Package (.apk)',
+                    arch: 'Android 8.0+ (arm64 / x86_64)',
+                    icon: Smartphone,
+                    href: APK_URL,
+                    download: 'cadence-android.apk',
+                  },
                   {
                     os: 'Windows',
                     ext: 'Installer (.exe) & Portable',
                     arch: 'Windows 10 / 11 (x64)',
                     icon: Monitor,
+                    href: RELEASES_URL,
                   },
                   {
                     os: 'macOS',
                     ext: 'Disk Image (.dmg) & .zip',
                     arch: 'Apple Silicon & Intel',
                     icon: Laptop,
+                    href: RELEASES_URL,
                   },
                   {
                     os: 'Linux',
                     ext: 'AppImage & Debian (.deb)',
                     arch: 'Ubuntu, Arch, Fedora (x64)',
                     icon: Terminal,
+                    href: RELEASES_URL,
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -899,9 +914,10 @@ export function LandingPage({
                       </div>
 
                       <a
-                        href={RELEASES_URL}
-                        target="_blank"
-                        rel="noreferrer"
+                        href={item.href}
+                        download={item.download}
+                        target={item.download ? undefined : '_blank'}
+                        rel={item.download ? undefined : 'noreferrer'}
                         className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition inline-flex items-center justify-center gap-2"
                       >
                         <Download className="w-3.5 h-3.5" />
