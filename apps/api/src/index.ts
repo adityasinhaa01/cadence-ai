@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import cron from 'node-cron';
 import { initDatabase } from './db/index.js';
 import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin.js';
@@ -60,6 +61,27 @@ async function main() {
 
   await app.listen({ port: PORT, host: HOST });
   app.log.info(`Cadence API listening on http://${HOST}:${PORT}`);
+
+  const pingBaseUrl = (
+    process.env.SELF_PING_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  if (pingBaseUrl) {
+    const healthUrl = `${pingBaseUrl}/api/health`;
+    cron.schedule('*/10 * * * *', async () => {
+      try {
+        const res = await fetch(healthUrl, { signal: AbortSignal.timeout(10_000) });
+        app.log.info({ healthUrl, status: res.status }, 'Keep-alive self-ping');
+      } catch (err) {
+        app.log.warn({ err, healthUrl }, 'Keep-alive self-ping failed');
+      }
+    });
+    app.log.info({ healthUrl }, 'Keep-alive ping scheduled every 10 minutes');
+  }
 }
 
 main().catch((err) => {
