@@ -13,10 +13,20 @@ import {
   GitBranch,
   CheckCircle2,
   Sparkles,
+  Download,
+  Monitor,
+  Terminal,
+  Laptop,
+  Server,
 } from 'lucide-react';
 import type { UserDTO, ThemeMode } from '@cadence/shared';
 import { api, setAuthToken } from '../lib/api';
 import { CadenceLogo } from './CadenceLogo';
+
+const RELEASES_URL =
+  ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_RELEASES_URL || '').trim() ||
+  'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
 
 interface LandingPageProps {
   theme: ThemeMode;
@@ -97,6 +107,16 @@ export function LandingPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const isDesktopApp = Boolean(
+    typeof window !== 'undefined' && window.cadenceDesktop?.isElectron
+  );
+  const [serverUrl, setServerUrl] = useState(() => {
+    try {
+      return localStorage.getItem('cadence_api_url') || '';
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
     const onScroll = () => {
@@ -181,6 +201,15 @@ export function LandingPage({
             >
               Placements
             </a>
+            {!isDesktopApp && (
+              <a
+                href="#download"
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -472,6 +501,34 @@ export function LandingPage({
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {isDesktopApp && (
+                    <div>
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        <Server className="w-3.5 h-3.5 text-zinc-500" />
+                        Hostinger Backend URL (Optional)
+                      </label>
+                      <input
+                        type="url"
+                        value={serverUrl}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setServerUrl(val);
+                          try {
+                            if (val.trim()) {
+                              localStorage.setItem('cadence_api_url', val.trim());
+                            } else {
+                              localStorage.removeItem('cadence_api_url');
+                            }
+                          } catch {
+                            // ignore storage errors
+                          }
+                        }}
+                        placeholder="https://api.yourdomain.com"
+                        className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-xs font-mono-num outline-none focus:ring-2 focus:ring-zinc-400/40"
+                      />
                     </div>
                   )}
 
@@ -814,6 +871,85 @@ export function LandingPage({
             </div>
           </ScrollReveal>
         </section>
+
+        {/* Section 4.5: Desktop App Downloads (Web only — hidden inside installed Electron app) */}
+        {!isDesktopApp && (
+          <section id="download" className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-6">
+            <ScrollReveal>
+              <div className="space-y-1.5 max-w-2xl">
+                <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                  04 · DESKTOP APPLICATION
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                  Download Cadence for Desktop
+                </h2>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  Prefer a standalone app with system tray and native OS habit alarms?
+                  Install Cadence for your operating system — synced to the exact same
+                  cloud account and backend.
+                </p>
+              </div>
+            </ScrollReveal>
+
+            <ScrollReveal delay={100}>
+              <div className="w-full mx-auto grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  {
+                    os: 'Windows',
+                    ext: 'Installer (.exe) & Portable',
+                    arch: 'Windows 10 / 11 (x64)',
+                    icon: Monitor,
+                  },
+                  {
+                    os: 'macOS',
+                    ext: 'Disk Image (.dmg) & .zip',
+                    arch: 'Apple Silicon & Intel',
+                    icon: Laptop,
+                  },
+                  {
+                    os: 'Linux',
+                    ext: 'AppImage & Debian (.deb)',
+                    arch: 'Ubuntu, Arch, Fedora (x64)',
+                    icon: Terminal,
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.os}
+                      className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 flex flex-col justify-between gap-5 hover:border-stone-300 dark:hover:border-zinc-700 transition"
+                    >
+                      <div className="space-y-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#FAF9F7] dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
+                          <Icon className="w-5 h-5 text-zinc-800 dark:text-zinc-200" />
+                        </div>
+                        <div>
+                          <h3 className="text-base font-semibold">{item.os}</h3>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {item.ext}
+                          </p>
+                          <p className="text-[11px] font-mono-num text-zinc-400 dark:text-zinc-500 mt-1">
+                            {item.arch}
+                          </p>
+                        </div>
+                      </div>
+
+                      <a
+                        href={RELEASES_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition inline-flex items-center justify-center gap-2"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download for {item.os}</span>
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            </ScrollReveal>
+          </section>
+        )}
 
         {/* Section 5: Final Visual CTA */}
         <section className="py-12 lg:py-14 border-t border-stone-200/80 dark:border-zinc-800/80">
