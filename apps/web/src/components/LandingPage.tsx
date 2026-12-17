@@ -204,76 +204,79 @@ export function LandingPage({
         {/* Section 1: Hero + Auth Split */}
         <section className="min-h-[calc(100vh-72px)] flex flex-col justify-center py-8 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left: Headline + Context + Visual Collage */}
+            {/* Left: Headline + Context + Visual Preview */}
             <div className="lg:col-span-7 space-y-6 animate-cadence-fade-up">
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight leading-[1.08] text-zinc-900 dark:text-zinc-50">
                   Plan exams. Ship code. Land offers.
                 </h1>
-                <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
-                  Cadence brings your semester study schedules, LeetCode &amp; GitHub
-                  habit verification, internship CRM, and fresher job discovery into
-                  one disciplined workspace powered by your own Gemini and Firecrawl
-                  API keys.
+                <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">
+                  Cadence is an all-in-one productivity and placement workspace built
+                  for computer science students and freshers. Replace scattered
+                  spreadsheets, calendar tabs, and sticky notes with one calm system
+                  that connects your academics directly to your career goals.
                 </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>Upload syllabus PDFs, PYQs &amp; playlists for AI study blocks</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>Verify daily LeetCode &amp; GitHub goals with pre-10 PM alarms</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>Scrape fresher roles by resume skills &amp; sync OAs to calendar</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Interactive Visual Collage: Orbital Art + Live Mini Charts */}
+              {/* Clean Product Preview Card: Agenda + Weekly Momentum */}
               <div className="relative rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-6 shadow-sm overflow-hidden">
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-                  {/* Animated Orbital Vector Graphic */}
-                  <div className="sm:col-span-5 flex items-center justify-center relative py-2">
-                    <svg
-                      viewBox="0 0 220 220"
-                      className="w-44 h-44 sm:w-48 sm:h-48"
-                      fill="none"
-                    >
-                      <circle
-                        cx="110"
-                        cy="110"
-                        r="92"
-                        className="stroke-zinc-300 dark:stroke-zinc-700 animate-cadence-ring"
-                        strokeWidth="1.25"
-                      />
-                      <circle
-                        cx="110"
-                        cy="110"
-                        r="68"
-                        className="stroke-zinc-400/70 dark:stroke-zinc-600 animate-cadence-dash"
-                        strokeWidth="1.25"
-                      />
-                      <circle
-                        cx="110"
-                        cy="110"
-                        r="44"
-                        className="stroke-zinc-300 dark:stroke-zinc-700"
-                        strokeWidth="1.25"
-                      />
-                      <circle cx="110" cy="18" r="4.5" className="fill-zinc-700 dark:fill-zinc-300" />
-                      <circle cx="178" cy="110" r="4.5" className="fill-emerald-600 dark:fill-emerald-400" />
-                      <circle cx="62" cy="160" r="4.5" className="fill-slate-500 dark:fill-slate-400" />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-14 h-14 rounded-2xl bg-[#FAF9F7] dark:bg-[#1B1B1F] border border-stone-200 dark:border-zinc-700 shadow-xs flex items-center justify-center animate-cadence-float">
-                        <CadenceLogo className="w-8 h-8" />
-                      </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-stretch">
+                  {/* Clean Today's Schedule Preview */}
+                  <div className="sm:col-span-5 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-4 flex flex-col justify-between gap-3">
+                    <div className="flex items-center justify-between text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                      <span>TODAY&apos;S CADENCE</span>
+                      <span>3 BLOCKS</span>
+                    </div>
+                    <div className="space-y-2">
+                      {[
+                        { time: '09:00', title: 'OS Process Scheduling', tag: 'Study', bar: 'border-slate-500' },
+                        { time: '14:00', title: 'LeetCode: 2 Medium Trees', tag: 'Habit', bar: 'border-emerald-600' },
+                        { time: '16:30', title: 'Databricks SDE Intern OA', tag: 'CRM', bar: 'border-amber-600' },
+                      ].map((item) => (
+                        <div
+                          key={item.time}
+                          className={`rounded-lg border border-stone-200/80 dark:border-zinc-800 border-l-[3px] ${item.bar} bg-white dark:bg-[#141417] px-3 py-2 transition-colors hover:bg-stone-50 dark:hover:bg-zinc-900`}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                            <span>{item.time}</span>
+                            <span>{item.tag}</span>
+                          </div>
+                          <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 mt-0.5 truncate">
+                            {item.title}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Visual Chart + Activity Bars */}
-                  <div className="sm:col-span-7 space-y-4">
-                    <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-4 space-y-3">
+                  {/* Visual Chart + Activity Stats */}
+                  <div className="sm:col-span-7 space-y-3.5 flex flex-col justify-between">
+                    <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-4 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs font-mono-num">
                         <span className="text-zinc-600 dark:text-zinc-400">Weekly Momentum</span>
                         <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                           +94% Focus
                         </span>
                       </div>
-                      <div className="flex items-end gap-1.5 h-20 pt-2">
+                      <div className="flex items-end gap-1.5 h-24 pt-2">
                         {BAR_HEIGHTS.map((h, i) => (
                           <div
                             key={i}
-                            className="flex-1 rounded-t-sm bg-zinc-800/80 dark:bg-zinc-300/80 transition-all duration-500 hover:bg-zinc-900 dark:hover:bg-white"
+                            className="flex-1 rounded-t-sm bg-zinc-800/80 dark:bg-zinc-300/80 transition-all duration-300 hover:bg-zinc-900 dark:hover:bg-white"
                             style={{ height: `${h}%` }}
                           />
                         ))}
@@ -284,14 +287,17 @@ export function LandingPage({
                       <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
                         <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400 mx-auto mb-1" />
                         <div className="text-sm font-bold font-mono-num">72d</div>
+                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400">LC Streak</div>
                       </div>
                       <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
                         <GitBranch className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto mb-1" />
                         <div className="text-sm font-bold font-mono-num">265</div>
+                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400">Commits</div>
                       </div>
                       <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
                         <Sparkles className="w-4 h-4 text-zinc-700 dark:text-zinc-300 mx-auto mb-1" />
                         <div className="text-sm font-bold font-mono-num">BYOK</div>
+                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400">Your Keys</div>
                       </div>
                     </div>
                   </div>
