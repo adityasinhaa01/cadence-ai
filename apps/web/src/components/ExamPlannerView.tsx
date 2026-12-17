@@ -212,8 +212,8 @@ export function ExamPlannerView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-6 sm:p-8">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-4 sm:p-6 lg:p-8">
+      <div className="w-full space-y-6">
         {/* Clean Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-zinc-800">
           <div>

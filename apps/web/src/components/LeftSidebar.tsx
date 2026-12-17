@@ -41,9 +41,11 @@ interface LeftSidebarProps {
   jobs: ScrapedJobDTO[];
   onToggleCalendar: (cal: CalendarDTO) => void;
   onOpenNewCalendar: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
-const MODULES: {
+export const MODULES: {
   id: ActiveModule;
   label: string;
   icon: typeof Calendar;
@@ -69,40 +71,9 @@ export function LeftSidebar({
   jobs,
   onToggleCalendar,
   onOpenNewCalendar,
+  mobileOpen = false,
+  onCloseMobile,
 }: LeftSidebarProps) {
-  if (collapsed) {
-    return (
-      <aside className="w-12 shrink-0 border-r border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col items-center py-3 gap-2">
-        <button
-          onClick={onToggleCollapse}
-          className="p-1.5 rounded-md text-zinc-500 hover:bg-stone-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-          title="Expand sidebar"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-        <div className="w-5 h-px bg-stone-200 dark:bg-zinc-800 my-1" />
-        {MODULES.map((m) => {
-          const Icon = m.icon;
-          const active = activeModule === m.id;
-          return (
-            <button
-              key={m.id}
-              onClick={() => onSelectModule(m.id)}
-              title={m.label}
-              className={`p-2 rounded-lg transition cursor-pointer ${
-                active
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs border border-stone-200 dark:border-zinc-700'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:bg-stone-200/60 dark:hover:bg-zinc-800/60'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-            </button>
-          );
-        })}
-      </aside>
-    );
-  }
-
   const pendingHabits = habits.filter(
     (h) => h.currentCount < h.targetCount
   ).length;
@@ -117,16 +88,22 @@ export function LeftSidebar({
     return null;
   };
 
-  return (
-    <aside className="w-56 shrink-0 border-r border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col overflow-y-auto">
+  const renderFullContent = (isMobileDrawer: boolean) => (
+    <aside
+      className={`${
+        isMobileDrawer
+          ? 'w-64 h-full shadow-xl'
+          : 'hidden md:flex w-56 shrink-0'
+      } border-r border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col overflow-y-auto`}
+    >
       <div className="px-4 py-3 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
           Workspace
         </span>
         <button
-          onClick={onToggleCollapse}
+          onClick={isMobileDrawer ? onCloseMobile : onToggleCollapse}
           className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-stone-200/60 dark:hover:bg-zinc-800 cursor-pointer"
-          title="Collapse sidebar"
+          title={isMobileDrawer ? 'Close menu' : 'Collapse sidebar'}
         >
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
@@ -140,7 +117,10 @@ export function LeftSidebar({
           return (
             <button
               key={m.id}
-              onClick={() => onSelectModule(m.id)}
+              onClick={() => {
+                onSelectModule(m.id);
+                if (isMobileDrawer) onCloseMobile?.();
+              }}
               className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer ${
                 active
                   ? 'bg-white dark:bg-zinc-800/90 text-zinc-900 dark:text-zinc-100 font-medium shadow-2xs border border-stone-200/90 dark:border-zinc-700/80'
@@ -165,7 +145,10 @@ export function LeftSidebar({
 
         {isAdmin && (
           <button
-            onClick={() => onSelectModule('admin')}
+            onClick={() => {
+              onSelectModule('admin');
+              if (isMobileDrawer) onCloseMobile?.();
+            }}
             className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer mt-1 ${
               activeModule === 'admin'
                 ? 'bg-white dark:bg-zinc-800/90 text-zinc-900 dark:text-zinc-100 font-medium shadow-2xs border border-stone-200/90 dark:border-zinc-700/80'
@@ -215,12 +198,76 @@ export function LeftSidebar({
             >
               {cal.isVisible && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
             </span>
-            <span className="text-[13px] text-zinc-700 dark:text-zinc-300 truncate">
+            <span
+              className={`text-[13px] text-zinc-700 dark:text-zinc-300 truncate ${
+                cal.isVisible ? '' : 'opacity-50 line-through'
+              }`}
+            >
               {cal.name}
             </span>
           </button>
         ))}
       </div>
     </aside>
+  );
+
+  return (
+    <>
+      {collapsed ? (
+        <aside className="hidden md:flex w-12 shrink-0 border-r border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex-col items-center py-3 gap-2">
+          <button
+            onClick={onToggleCollapse}
+            className="p-1.5 rounded-md text-zinc-500 hover:bg-stone-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+            title="Expand sidebar"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <div className="w-5 h-px bg-stone-200 dark:bg-zinc-800 my-1" />
+          {MODULES.map((m) => {
+            const Icon = m.icon;
+            const active = activeModule === m.id;
+            return (
+              <button
+                key={m.id}
+                onClick={() => onSelectModule(m.id)}
+                title={m.label}
+                className={`p-2 rounded-lg transition cursor-pointer ${
+                  active
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs border border-stone-200 dark:border-zinc-700'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-stone-200/60 dark:hover:bg-zinc-800/60'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            );
+          })}
+          {isAdmin && (
+            <button
+              onClick={() => onSelectModule('admin')}
+              title="Admin Console"
+              className={`p-2 rounded-lg transition cursor-pointer ${
+                activeModule === 'admin'
+                  ? 'bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-2xs border border-stone-200 dark:border-zinc-700'
+                  : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" />
+            </button>
+          )}
+        </aside>
+      ) : (
+        renderFullContent(false)
+      )}
+
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
+            onClick={onCloseMobile}
+          />
+          <div className="relative z-10 h-full">{renderFullContent(true)}</div>
+        </div>
+      )}
+    </>
   );
 }

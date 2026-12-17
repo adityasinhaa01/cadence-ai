@@ -8,6 +8,7 @@ import {
   Settings,
   Plus,
   LogOut,
+  Menu,
 } from 'lucide-react';
 import { CadenceLogo } from './CadenceLogo';
 import type { ThemeMode } from '@cadence/shared';
@@ -23,6 +24,7 @@ interface TopBarProps {
   leetcodeStreak: number;
   githubStreak: number;
   onSignOut?: () => void;
+  onToggleMobileNav?: () => void;
 }
 
 export function TopBar({
@@ -36,6 +38,7 @@ export function TopBar({
   leetcodeStreak,
   githubStreak,
   onSignOut,
+  onToggleMobileNav,
 }: TopBarProps) {
   const [quickText, setQuickText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -54,11 +57,21 @@ export function TopBar({
   }
 
   return (
-    <header className="h-14 shrink-0 border-b border-stone-200 dark:border-zinc-800 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-md px-5 flex items-center justify-between gap-6">
-      {/* Brand */}
-      <div className="flex items-center gap-2.5 min-w-[130px]">
-        <CadenceLogo className="w-6 h-6" />
-        <span className="font-semibold text-[15px] tracking-tight text-zinc-900 dark:text-zinc-100">
+    <header className="h-14 shrink-0 border-b border-stone-200 dark:border-zinc-800 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-6">
+      {/* Brand + Mobile Menu */}
+      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        {onToggleMobileNav && (
+          <button
+            type="button"
+            onClick={onToggleMobileNav}
+            className="md:hidden p-1.5 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+            aria-label="Open navigation"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        )}
+        <CadenceLogo className="w-6 h-6 shrink-0" />
+        <span className="font-semibold text-[15px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
           Cadence
         </span>
       </div>
@@ -66,7 +79,7 @@ export function TopBar({
       {/* Quiet Quick-Add Command Bar */}
       <form
         onSubmit={handleSubmit}
-        className="flex-1 max-w-xl flex items-center gap-2.5 bg-[#FAF9F7] dark:bg-zinc-900/90 border border-stone-200/90 dark:border-zinc-800 rounded-lg px-3 py-1.5 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition"
+        className="hidden md:flex flex-1 max-w-xl items-center gap-2.5 bg-[#FAF9F7] dark:bg-zinc-900/90 border border-stone-200/90 dark:border-zinc-800 rounded-lg px-3 py-1.5 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition"
       >
         <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
         <input

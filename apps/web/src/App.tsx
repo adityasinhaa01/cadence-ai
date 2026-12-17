@@ -20,7 +20,7 @@ import {
 } from './lib/api';
 import { TopBar } from './components/TopBar';
 import { LandingPage } from './components/LandingPage';
-import { LeftSidebar, type ActiveModule } from './components/LeftSidebar';
+import { LeftSidebar, MODULES, type ActiveModule } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
 import { EventModal } from './components/EventModal';
@@ -83,6 +83,7 @@ export function App() {
 
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [eventModalState, setEventModalState] = useState<{
     open: boolean;
@@ -319,6 +320,7 @@ export function App() {
         leetcodeStreak={lcStreak}
         githubStreak={ghStreak}
         onSignOut={handleSignOut}
+        onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -335,6 +337,8 @@ export function App() {
           jobs={jobs}
           onToggleCalendar={handleToggleCalendar}
           onOpenNewCalendar={() => setCalendarModalOpen(true)}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
         />
 
         <ErrorBoundary key={activeModule} onReset={() => setActiveModule('calendar')}>
@@ -440,6 +444,34 @@ export function App() {
           onNavigateModule={setActiveModule}
         />
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="md:hidden shrink-0 border-t border-stone-200 dark:border-zinc-800 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-md px-1 py-1.5 flex items-center justify-around gap-1 overflow-x-auto">
+        {MODULES.map((m) => {
+          const Icon = m.icon;
+          const active = activeModule === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setActiveModule(m.id)}
+              className={`flex flex-col items-center justify-center px-2.5 py-1 rounded-lg min-w-[54px] transition cursor-pointer ${
+                active
+                  ? 'text-zinc-900 dark:text-zinc-100 bg-stone-100 dark:bg-zinc-800'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              <Icon
+                className="w-4 h-4"
+                style={active ? { color: 'var(--accent-color)' } : undefined}
+              />
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[60px]">
+                {m.label.split(' ')[0]}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {eventModalState.open && (
         <EventModal

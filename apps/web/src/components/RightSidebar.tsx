@@ -38,7 +38,7 @@ export function RightSidebar({
 }: RightSidebarProps) {
   if (collapsed) {
     return (
-      <aside className="w-10 shrink-0 border-l border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col items-center py-3">
+      <aside className="hidden lg:flex w-10 shrink-0 border-l border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex-col items-center py-3">
         <button
           onClick={onToggleCollapse}
           className="p-1.5 rounded-md text-zinc-500 hover:bg-stone-200/70 dark:hover:bg-zinc-800 cursor-pointer"
@@ -62,7 +62,7 @@ export function RightSidebar({
     habits.length > 0 && habits.every((h) => h.currentCount >= h.targetCount);
 
   return (
-    <aside className="w-72 shrink-0 border-l border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col overflow-y-auto">
+    <aside className="hidden lg:flex w-72 shrink-0 border-l border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex-col overflow-y-auto">
       <div className="px-4 py-3 flex items-center justify-between border-b border-stone-200/80 dark:border-zinc-800">
         <div>
           <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">

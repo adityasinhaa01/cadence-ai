@@ -131,7 +131,7 @@ export function LandingPage({
       </div>
 
       {/* Top Navigation */}
-      <header className="relative z-10 max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+      <header className="relative z-10 w-full px-4 sm:px-8 lg:px-12 py-5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <CadenceLogo className="w-7 h-7" />
           <span className="text-base font-semibold tracking-tight">Cadence</span>
@@ -166,7 +166,7 @@ export function LandingPage({
       </header>
 
       {/* Hero + Auth Split */}
-      <main className="relative z-10 max-w-6xl mx-auto px-6 pt-6 pb-20">
+      <main className="relative z-10 w-full px-4 sm:px-8 lg:px-12 pt-6 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Hero Column */}
           <div className="lg:col-span-7 space-y-7 pt-2 animate-cadence-fade-up">

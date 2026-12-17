@@ -198,7 +198,7 @@ export function CalendarGrid({
   return (
     <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#111113]">
       {/* Toolbar */}
-      <div className="h-12 shrink-0 px-5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+      <div className="min-h-12 py-1.5 shrink-0 px-3 sm:px-5 border-b border-stone-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => onChangeAnchorDate(new Date())}
