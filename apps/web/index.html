@@ -13,6 +13,41 @@
   </head>
   <body class="antialiased bg-[#FAF9F7] text-[#18181B] dark:bg-[#111113] dark:text-[#F4F4F5] selection:bg-blue-500/15">
     <div id="root"></div>
+    <script>
+      (function () {
+        window.__CADENCE_MOUNTED__ = false;
+        function renderBootFallback(title, detail) {
+          var root = document.getElementById('root');
+          if (!root || window.__CADENCE_MOUNTED__) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;background:#FAF9F7;color:#18181B">' +
+            '<div style="max-width:520px;width:100%;background:#fff;border:1px solid #fecdd3;border-radius:16px;padding:24px;box-shadow:0 4px 20px rgba(0,0,0,0.06)">' +
+            '<h2 style="margin:0 0 8px;font-size:16px;font-weight:600;color:#9f1239">' + title + '</h2>' +
+            '<pre style="margin:0 0 16px;white-space:pre-wrap;word-break:break-word;font-size:12px;color:#881337;background:#fff1f2;padding:12px;border-radius:8px">' +
+            String(detail || 'Unknown module or runtime error').replace(/[<>&]/g, function (c) {
+              return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
+            }) +
+            '</pre>' +
+            '<button onclick="window.location.reload()" style="padding:8px 14px;border-radius:8px;border:none;background:#18181B;color:#fff;font-size:12px;font-weight:500;cursor:pointer">Reload Cadence</button>' +
+            '</div></div>';
+        }
+        window.addEventListener('error', function (e) {
+          var msg = (e && e.error && (e.error.stack || e.error.message)) || (e && e.message) || 'Script load error';
+          renderBootFallback('Cadence failed to start', msg);
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          var reason = e && e.reason;
+          var msg = (reason && (reason.stack || reason.message)) || String(reason || 'Unhandled promise rejection');
+          renderBootFallback('Cadence failed to start', msg);
+        });
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!window.__CADENCE_MOUNTED__ && root && root.childElementCount === 0) {
+            renderBootFallback('Cadence took too long to load', 'The app bundle did not mount within 4 seconds. Check that the Vite dev server and API are running, then reload.');
+          }
+        }, 4000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

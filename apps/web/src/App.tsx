@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import {
   ACCENT_COLORS,
   type AppSettingsDTO,
@@ -20,12 +20,23 @@ import { EventModal } from './components/EventModal';
 import { CalendarModal } from './components/CalendarModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ModulePlaceholder } from './components/ModulePlaceholder';
-import { ExamPlannerView } from './components/ExamPlannerView';
-import { CodingHabitsView } from './components/CodingHabitsView';
-import { InternshipCrmView } from './components/InternshipCrmView';
-import { JobScraperView } from './components/JobScraperView';
-import { TodoListView } from './components/TodoListView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+const ExamPlannerView = lazy(() =>
+  import('./components/ExamPlannerView').then((m) => ({ default: m.ExamPlannerView }))
+);
+const CodingHabitsView = lazy(() =>
+  import('./components/CodingHabitsView').then((m) => ({ default: m.CodingHabitsView }))
+);
+const InternshipCrmView = lazy(() =>
+  import('./components/InternshipCrmView').then((m) => ({ default: m.InternshipCrmView }))
+);
+const JobScraperView = lazy(() =>
+  import('./components/JobScraperView').then((m) => ({ default: m.JobScraperView }))
+);
+const TodoListView = lazy(() =>
+  import('./components/TodoListView').then((m) => ({ default: m.TodoListView }))
+);
 
 const DEFAULT_SETTINGS: AppSettingsDTO = {
   theme: 'light',
@@ -243,7 +254,14 @@ export function App() {
           onOpenNewCalendar={() => setCalendarModalOpen(true)}
         />
 
-        <ErrorBoundary onReset={() => setActiveModule('calendar')}>
+        <ErrorBoundary key={activeModule} onReset={() => setActiveModule('calendar')}>
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center bg-white dark:bg-[#111113] text-xs text-zinc-400">
+              Loading module...
+            </div>
+          }
+        >
         {activeModule === 'calendar' ? (
           <CalendarGrid
             view={viewMode}
@@ -311,6 +329,7 @@ export function App() {
             onBackToCalendar={() => setActiveModule('calendar')}
           />
         )}
+        </Suspense>
         </ErrorBoundary>
 
         <RightSidebar

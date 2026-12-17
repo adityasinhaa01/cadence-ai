@@ -32,6 +32,7 @@ if (rootEl) {
         </ErrorBoundary>
       </StrictMode>
     );
+    (window as unknown as { __CADENCE_MOUNTED__?: boolean }).__CADENCE_MOUNTED__ = true;
   } catch (err) {
     showBootError(err instanceof Error ? err.stack || err.message : String(err));
   }

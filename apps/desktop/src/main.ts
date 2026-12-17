@@ -24,6 +24,17 @@ function createWindow(): void {
 
   const devUrl = process.env.CADENCE_WEB_URL || 'http://localhost:5173';
   if (!app.isPackaged) {
+    let retries = 0;
+    mainWindow.webContents.on('did-fail-load', () => {
+      if (retries < 15 && mainWindow && !mainWindow.isDestroyed()) {
+        retries += 1;
+        setTimeout(() => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.loadURL(devUrl);
+          }
+        }, 1000);
+      }
+    });
     mainWindow.loadURL(devUrl);
   } else {
     mainWindow.loadFile(path.join(__dirname, '../../web/dist/index.html'));
