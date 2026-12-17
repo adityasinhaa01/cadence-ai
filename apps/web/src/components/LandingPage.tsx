@@ -226,7 +226,7 @@ export function LandingPage({
 
       <main className="relative z-10 w-full px-4 sm:px-8 lg:px-12">
         {/* Section 1: Hero + Auth Split */}
-        <section className="min-h-[calc(100vh-72px)] flex flex-col justify-center py-8 lg:py-14">
+        <section className="pt-8 pb-14 lg:pt-10 lg:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left: Headline + Context + Visual Preview */}
             <div className="lg:col-span-7 space-y-6 animate-cadence-fade-up">

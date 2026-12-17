@@ -110,7 +110,7 @@ export async function requireAdmin(
 }
 
 export const DEFAULT_USER_SETTINGS: AppSettingsDTO = {
-  theme: 'light',
+  theme: 'dark',
   accentColor: 'indigo',
   userName: 'Cadence User',
   userInitials: 'CU',

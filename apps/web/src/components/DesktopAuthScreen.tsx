@@ -7,6 +7,12 @@ import {
   Moon,
   ChevronDown,
   ChevronUp,
+  Calendar,
+  Terminal,
+  Briefcase,
+  BellRing,
+  Flame,
+  GitBranch,
 } from 'lucide-react';
 import type { ThemeMode, UserDTO } from '@cadence/shared';
 import { api, setAuthToken } from '../lib/api';
@@ -17,6 +23,29 @@ interface DesktopAuthScreenProps {
   onToggleTheme: () => void;
   onAuthenticated: (user: UserDTO, token: string) => void;
 }
+
+const DESKTOP_HIGHLIGHTS = [
+  {
+    icon: Calendar,
+    title: 'AI Study & Exam Planner',
+    desc: 'Weighted blocks from syllabus PDFs, PYQs, and YouTube playlists.',
+  },
+  {
+    icon: Terminal,
+    title: 'LeetCode & GitHub Telemetry',
+    desc: 'Live difficulty breakdown, streaks, and 182-day heatmaps.',
+  },
+  {
+    icon: BellRing,
+    title: 'Native OS Habit Alarms',
+    desc: 'Pre-10 PM desktop reminders when daily targets are incomplete.',
+  },
+  {
+    icon: Briefcase,
+    title: 'Placement CRM & Job Radar',
+    desc: 'Sync OAs and interviews straight to your calendar.',
+  },
+];
 
 export function DesktopAuthScreen({
   theme,
@@ -70,198 +99,256 @@ export function DesktopAuthScreen({
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 select-none overflow-y-auto">
-      {/* Minimal Desktop Top Bar */}
-      <div className="px-6 py-4 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5">
-          <CadenceLogo className="w-6 h-6" />
-          <span className="text-sm font-semibold tracking-tight">Cadence</span>
+    <div className="h-screen w-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 select-none overflow-y-auto">
+      {/* Left Brand & Workspace Overview Panel */}
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-10 xl:p-14 border-r border-stone-200 dark:border-zinc-800/80 bg-white/60 dark:bg-[#111114]">
+        <div className="flex items-center gap-3">
+          <CadenceLogo className="w-8 h-8" />
+          <span className="text-lg font-semibold tracking-tight">Cadence</span>
         </div>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="p-2 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-          title="Toggle theme"
-        >
-          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </button>
+
+        <div className="space-y-8 max-w-xl">
+          <div className="space-y-3">
+            <h1 className="text-3xl xl:text-4xl font-bold tracking-tight leading-[1.12]">
+              Your calm desktop workspace for exams, coding streaks, and placements.
+            </h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Sign in to sync your schedules, LeetCode &amp; GitHub progress, and
+              placement applications with native desktop notifications and tray support.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {DESKTOP_HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#16161A] p-4 space-y-2"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#FAF9F7] dark:bg-[#1E1E24] border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
+                    <Icon className="w-4 h-4 text-zinc-700 dark:text-zinc-200" />
+                  </div>
+                  <div className="text-xs font-semibold">{item.title}</div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                    {item.desc}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-amber-500" />
+              LeetCode Verified
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <GitBranch className="w-3.5 h-3.5 text-emerald-500" />
+              GitHub Synced
+            </span>
+          </div>
+          <span>Desktop App</span>
+        </div>
       </div>
 
-      {/* Centered Auth Card */}
-      <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-7 shadow-sm space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FAF9F7] dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
-              <CadenceLogo className="w-6 h-6" />
-            </div>
+      {/* Right Sign-In / Sign-Up Column */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-10">
+        <div className="flex items-center justify-between">
+          <div className="flex lg:hidden items-center gap-2.5">
+            <CadenceLogo className="w-6 h-6" />
+            <span className="text-sm font-semibold tracking-tight">Cadence</span>
+          </div>
+          <div className="ml-auto">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="p-2 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              title="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="my-auto py-6 flex items-center justify-center">
+          <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-7 shadow-sm space-y-5">
             <div>
-              <h1 className="text-base font-semibold">
-                {mode === 'signin' ? 'Sign in to Cadence' : 'Create your account'}
-              </h1>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Desktop Workspace · Synced to your account
+              <h2 className="text-lg font-semibold">
+                {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {mode === 'signin'
+                  ? 'Sign in to open your Cadence workspace.'
+                  : 'Set up your private workspace and optional API keys.'}
               </p>
             </div>
-          </div>
 
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signin');
-                setError(null);
-              }}
-              className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                mode === 'signin'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signup');
-                setError(null);
-              }}
-              className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                mode === 'signup'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
-
-          {error && (
-            <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-              {error}
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setError(null);
+                }}
+                className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  mode === 'signin'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup');
+                  setError(null);
+                }}
+                className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  mode === 'signup'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+                }`}
+              >
+                Create Account
+              </button>
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === 'signup' && (
+            {error && (
+              <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              {mode === 'signup' && (
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Aditya Sinha"
+                    className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                  Full Name
+                  Email
                 </label>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Aditya Sinha"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@university.edu"
                   className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
                 />
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                Email
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@university.edu"
-                className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={mode === 'signup' ? 6 : 1}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
-                className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
-              />
-            </div>
-
-            {mode === 'signup' && (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowKeys((v) => !v)}
-                  className="w-full flex items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white py-1.5 cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
-                    API Keys &amp; Handles (Optional)
-                  </span>
-                  {showKeys ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  )}
-                </button>
-
-                {showKeys && (
-                  <div className="mt-2 space-y-2.5 p-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E]">
-                    <input
-                      type="password"
-                      value={geminiApiKey}
-                      onChange={(e) => setGeminiApiKey(e.target.value)}
-                      placeholder="Gemini API Key"
-                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                    />
-                    <input
-                      type="password"
-                      value={firecrawlApiKey}
-                      onChange={(e) => setFirecrawlApiKey(e.target.value)}
-                      placeholder="Firecrawl API Key"
-                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={leetcodeUsername}
-                        onChange={(e) => setLeetcodeUsername(e.target.value)}
-                        placeholder="LeetCode handle"
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={githubUsername}
-                        onChange={(e) => setGithubUsername(e.target.value)}
-                        placeholder="GitHub handle"
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                      />
-                    </div>
-                  </div>
-                )}
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={mode === 'signup' ? 6 : 1}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
+                  className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              <span>
-                {submitting
-                  ? 'Connecting...'
-                  : mode === 'signup'
-                  ? 'Create & Open Workspace'
-                  : 'Sign In'}
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
+              {mode === 'signup' && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowKeys((v) => !v)}
+                    className="w-full flex items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white py-1.5 cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
+                      API Keys &amp; Handles (Optional)
+                    </span>
+                    {showKeys ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
 
-          <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Native desktop notifications &amp; tray active</span>
+                  {showKeys && (
+                    <div className="mt-2 space-y-2.5 p-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E]">
+                      <input
+                        type="password"
+                        value={geminiApiKey}
+                        onChange={(e) => setGeminiApiKey(e.target.value)}
+                        placeholder="Gemini API Key"
+                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                      />
+                      <input
+                        type="password"
+                        value={firecrawlApiKey}
+                        onChange={(e) => setFirecrawlApiKey(e.target.value)}
+                        placeholder="Firecrawl API Key"
+                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={leetcodeUsername}
+                          onChange={(e) => setLeetcodeUsername(e.target.value)}
+                          placeholder="LeetCode handle"
+                          className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={githubUsername}
+                          onChange={(e) => setGithubUsername(e.target.value)}
+                          placeholder="GitHub handle"
+                          className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <span>
+                  {submitting
+                    ? 'Connecting...'
+                    : mode === 'signup'
+                    ? 'Create & Open Workspace'
+                    : 'Sign In'}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+
+            <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Native desktop notifications &amp; tray active</span>
+            </div>
           </div>
+        </div>
+
+        <div className="text-center text-[11px] text-zinc-400 dark:text-zinc-600">
+          Cadence Desktop · Private Multi-User Workspace
         </div>
       </div>
     </div>

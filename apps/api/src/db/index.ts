@@ -448,7 +448,7 @@ function seedDefaultsIfEmpty(): void {
   };
   if (existingSettings.count === 0) {
     const defaults: Record<string, string> = {
-      theme: 'light',
+      theme: 'dark',
       accentColor: 'indigo',
       userName: 'Aditya',
       userInitials: 'AR',
@@ -664,7 +664,7 @@ export function seedUserWorkspace(
   );
 
   const defaultSettings: Record<string, string> = {
-    theme: 'light',
+    theme: 'dark',
     accentColor: 'indigo',
     userName: name,
     userInitials: initials,

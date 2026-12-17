@@ -52,7 +52,7 @@ const AdminDashboardView = lazy(() =>
 );
 
 const DEFAULT_SETTINGS: AppSettingsDTO = {
-  theme: 'light',
+  theme: 'dark',
   accentColor: 'indigo',
   userName: 'Aditya',
   userInitials: 'AR',
