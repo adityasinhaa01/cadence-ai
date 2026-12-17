@@ -101,7 +101,7 @@ export function DesktopAuthScreen({
   }
 
   return (
-    <div className="h-screen w-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 select-none overflow-y-auto">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 select-none overflow-y-auto">
       {/* Left Brand & Workspace Overview Panel */}
       <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-10 xl:p-14 border-r border-stone-200 dark:border-zinc-800/80 bg-white/60 dark:bg-[#111114]">
         <div className="flex items-center gap-3">
@@ -121,12 +121,13 @@ export function DesktopAuthScreen({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {DESKTOP_HIGHLIGHTS.map((item) => {
+            {DESKTOP_HIGHLIGHTS.map((item, idx) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.title}
-                  className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#16161A] p-4 space-y-2"
+                  style={{ animationDelay: `${idx * 80}ms` }}
+                  className="animate-cadence-fade-up rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#16161A] p-4 space-y-2 transition-transform duration-200 hover:-translate-y-0.5"
                 >
                   <div className="w-8 h-8 rounded-lg bg-[#FAF9F7] dark:bg-[#1E1E24] border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
                     <Icon className="w-4 h-4 text-zinc-700 dark:text-zinc-200" />
@@ -157,11 +158,18 @@ export function DesktopAuthScreen({
       </div>
 
       {/* Right Sign-In / Sign-Up Column */}
-      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-10">
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-5 sm:p-10 gap-5">
         <div className="flex items-center justify-between">
           <div className="flex lg:hidden items-center gap-2.5">
-            <CadenceLogo className="w-6 h-6" />
-            <span className="text-sm font-semibold tracking-tight">Cadence</span>
+            <CadenceLogo className="w-7 h-7 animate-cadence-float" />
+            <div>
+              <span className="text-sm font-semibold tracking-tight block leading-none">
+                Cadence
+              </span>
+              <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono-num">
+                {isMobile ? 'Android Workspace' : 'Desktop Workspace'}
+              </span>
+            </div>
           </div>
           <div className="ml-auto">
             <button
@@ -175,8 +183,49 @@ export function DesktopAuthScreen({
           </div>
         </div>
 
-        <div className="my-auto py-6 flex items-center justify-center">
-          <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-7 shadow-sm space-y-5">
+        {/* Mobile Hero Showcase (visible below lg breakpoint) */}
+        <div className="lg:hidden space-y-4 animate-cadence-fade-up">
+          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800/90 bg-white/80 dark:bg-[#141417] p-4 space-y-3 overflow-hidden relative">
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Cloud Sync
+                </div>
+                <h1 className="text-lg font-bold tracking-tight leading-snug">
+                  Plan exams. Ship code. Land offers.
+                </h1>
+              </div>
+              <div className="relative shrink-0 w-12 h-12 rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A20] flex items-center justify-center animate-cadence-ring">
+                <CadenceLogo className="w-7 h-7 animate-cadence-float" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {DESKTOP_HIGHLIGHTS.map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    style={{ animationDelay: `${(idx + 1) * 70}ms` }}
+                    className="animate-cadence-fade-up rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#18181D] p-2.5 flex items-start gap-2 transition-transform active:scale-[0.98]"
+                  >
+                    <Icon className="w-3.5 h-3.5 mt-0.5 shrink-0 text-zinc-700 dark:text-zinc-300" />
+                    <span className="text-[11px] font-medium leading-tight text-zinc-800 dark:text-zinc-200">
+                      {item.title}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="my-auto py-1 sm:py-6 flex items-center justify-center">
+          <div
+            style={{ animationDelay: '120ms' }}
+            className="animate-cadence-fade-up w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-7 shadow-sm space-y-5"
+          >
             <div>
               <h2 className="text-lg font-semibold">
                 {mode === 'signin' ? 'Welcome back' : 'Create your account'}
