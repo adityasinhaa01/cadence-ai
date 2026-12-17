@@ -42,3 +42,4 @@ Thumbs.db
 
 apps/desktop/web-dist/
 apps/desktop/release/
+!apps/desktop/build/icon.png

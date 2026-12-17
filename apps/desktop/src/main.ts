@@ -8,7 +8,15 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 
+function resolveAppIconPath(): string | undefined {
+  const packaged = path.join(__dirname, '../build/icon.png');
+  if (fs.existsSync(packaged)) return packaged;
+  const local = path.join(__dirname, '../../build/icon.png');
+  return fs.existsSync(local) ? local : undefined;
+}
+
 function createWindow(): void {
+  const iconPath = resolveAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -16,6 +24,7 @@ function createWindow(): void {
     minHeight: 680,
     title: 'Cadence',
     backgroundColor: '#0D0D0F',
+    ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -59,8 +68,11 @@ function createWindow(): void {
 }
 
 function createTray(): void {
-  const emptyIcon = nativeImage.createEmpty();
-  tray = new Tray(emptyIcon);
+  const iconPath = resolveAppIconPath();
+  const trayIcon = iconPath
+    ? nativeImage.createFromPath(iconPath).resize({ width: 20, height: 20 })
+    : nativeImage.createEmpty();
+  tray = new Tray(trayIcon);
   tray.setToolTip('Cadence — Productivity & Placement Companion');
 
   const menu = Menu.buildFromTemplate([

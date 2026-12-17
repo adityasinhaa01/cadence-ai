@@ -9,9 +9,11 @@ directories:
 files:
   - dist/**/*
   - web-dist/**/*
+  - build/icon.png
   - package.json
 
 linux:
+  icon: build/icon.png
   target:
     - AppImage
     - deb
@@ -23,6 +25,7 @@ deb:
   packageName: cadence
 
 win:
+  icon: build/icon.png
   target:
     - nsis
     - portable
@@ -32,6 +35,7 @@ nsis:
   allowToChangeInstallationDirectory: true
 
 mac:
+  icon: build/icon.png
   target:
     - dmg
     - zip
