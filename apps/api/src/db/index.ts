@@ -2,27 +2,211 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { drizzle as drizzleSqlite, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { asc, count, eq } from 'drizzle-orm';
 import * as schema from './schema.js';
+import {
+  applications,
+  calendars,
+  events,
+  habits,
+  isPostgres,
+  examPlans,
+  scrapedJobs,
+  settings,
+  users,
+} from './schema.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../../../..');
 
-function resolveDbPath(): string {
+function resolveSqlitePath(): string {
   const raw = process.env.DATABASE_URL || './data/cadence.db';
   return path.isAbsolute(raw) ? raw : path.resolve(repoRoot, raw);
 }
 
-const dbPath = resolveDbPath();
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+let sqlite: Database.Database | null = null;
+let pgPool: pg.Pool | null = null;
 
-const sqlite = new Database(dbPath);
-sqlite.pragma('journal_mode = WAL');
-sqlite.pragma('foreign_keys = ON');
+function createDb(): BetterSQLite3Database<typeof schema> {
+  if (isPostgres) {
+    const connStr = process.env.DATABASE_URL!;
+    const isLocalPg =
+      connStr.includes('localhost') ||
+      connStr.includes('127.0.0.1') ||
+      connStr.includes('sslmode=disable');
+    pgPool = new pg.Pool({
+      connectionString: connStr,
+      ssl: isLocalPg ? undefined : { rejectUnauthorized: false },
+    });
+    return drizzlePg(pgPool, { schema }) as unknown as BetterSQLite3Database<typeof schema>;
+  }
 
-export const db = drizzle(sqlite, { schema });
+  const dbPath = resolveSqlitePath();
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  sqlite = new Database(dbPath);
+  sqlite.pragma('journal_mode = WAL');
+  sqlite.pragma('foreign_keys = ON');
+  return drizzleSqlite(sqlite, { schema });
+}
 
-export function initDatabase(): void {
+export const db = createDb();
+
+async function initPostgresDatabase(): Promise<void> {
+  if (!pgPool) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      initials TEXT NOT NULL DEFAULT 'U',
+      role TEXT NOT NULL DEFAULT 'user',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
+    CREATE TABLE IF NOT EXISTS calendars (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      name TEXT NOT NULL,
+      color TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'personal',
+      is_visible BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS events (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT,
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      all_day BOOLEAN NOT NULL DEFAULT FALSE,
+      status TEXT NOT NULL DEFAULT 'scheduled',
+      source_module TEXT NOT NULL DEFAULT 'calendar',
+      metadata_json TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      key TEXT NOT NULL,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_user_key ON settings(user_id, key);
+
+    CREATE TABLE IF NOT EXISTS exam_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      subject TEXT NOT NULL,
+      exam_date TEXT NOT NULL,
+      prep_start_date TEXT NOT NULL,
+      syllabus_end_date TEXT NOT NULL DEFAULT '',
+      daily_hours DOUBLE PRECISION NOT NULL,
+      syllabus_text TEXT NOT NULL,
+      pyqs_text TEXT NOT NULL DEFAULT '',
+      study_source_type TEXT NOT NULL DEFAULT 'text',
+      study_source_text TEXT NOT NULL DEFAULT '',
+      exam_timetable_text TEXT NOT NULL DEFAULT '',
+      generated_by TEXT NOT NULL DEFAULT 'local-fallback',
+      is_registered_to_calendar BOOLEAN NOT NULL DEFAULT FALSE,
+      planned_blocks_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS exam_topics (
+      id TEXT PRIMARY KEY,
+      plan_id TEXT NOT NULL REFERENCES exam_plans(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      weight INTEGER NOT NULL DEFAULT 3,
+      estimated_hours DOUBLE PRECISION NOT NULL DEFAULT 2,
+      status TEXT NOT NULL DEFAULT 'pending',
+      order_index INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS habits (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      name TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'custom',
+      target_count INTEGER NOT NULL DEFAULT 1,
+      current_count INTEGER NOT NULL DEFAULT 0,
+      streak INTEGER NOT NULL DEFAULT 0,
+      goal_total_questions INTEGER NOT NULL DEFAULT 0,
+      goal_days INTEGER NOT NULL DEFAULT 0,
+      goal_solved_total INTEGER NOT NULL DEFAULT 0,
+      last_verified_date TEXT NOT NULL DEFAULT '',
+      last_status TEXT NOT NULL DEFAULT 'pending',
+      last_details TEXT NOT NULL DEFAULT '',
+      warning_time TEXT NOT NULL DEFAULT '22:00',
+      alarm_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS applications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      company TEXT NOT NULL,
+      role TEXT NOT NULL,
+      location TEXT NOT NULL DEFAULT 'Remote',
+      stage TEXT NOT NULL DEFAULT 'saved',
+      oa_deadline TEXT,
+      interview_time TEXT,
+      job_url TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      calendar_event_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS scraped_jobs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      company TEXT NOT NULL,
+      role TEXT NOT NULL,
+      location TEXT NOT NULL DEFAULT 'Remote',
+      source TEXT NOT NULL DEFAULT 'public-feed',
+      url TEXT NOT NULL,
+      match_score INTEGER NOT NULL DEFAULT 85,
+      is_fresher_friendly BOOLEAN NOT NULL DEFAULT TRUE,
+      tags TEXT NOT NULL DEFAULT '',
+      saved_to_crm BOOLEAN NOT NULL DEFAULT FALSE,
+      scheduled_apply BOOLEAN NOT NULL DEFAULT FALSE,
+      posted_at TEXT NOT NULL DEFAULT '',
+      scraped_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_calendars_user_id ON calendars(user_id);
+    CREATE INDEX IF NOT EXISTS idx_events_user_id ON events(user_id);
+    CREATE INDEX IF NOT EXISTS idx_exam_plans_user_id ON exam_plans(user_id);
+    CREATE INDEX IF NOT EXISTS idx_habits_user_id ON habits(user_id);
+    CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
+    CREATE INDEX IF NOT EXISTS idx_scraped_jobs_user_id ON scraped_jobs(user_id);
+  `);
+}
+
+function initSqliteDatabase(): void {
+  if (!sqlite) return;
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -69,9 +253,6 @@ export function initDatabase(): void {
       updated_at TEXT NOT NULL
     );
 
-    CREATE INDEX IF NOT EXISTS idx_events_start_time ON events(start_time);
-    CREATE INDEX IF NOT EXISTS idx_events_calendar_id ON events(calendar_id);
-
     CREATE TABLE IF NOT EXISTS settings (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL DEFAULT 'legacy-local',
@@ -82,6 +263,7 @@ export function initDatabase(): void {
 
     CREATE TABLE IF NOT EXISTS exam_plans (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
       subject TEXT NOT NULL,
       exam_date TEXT NOT NULL,
       prep_start_date TEXT NOT NULL,
@@ -111,10 +293,9 @@ export function initDatabase(): void {
       created_at TEXT NOT NULL
     );
 
-    CREATE INDEX IF NOT EXISTS idx_exam_topics_plan_id ON exam_topics(plan_id);
-
     CREATE TABLE IF NOT EXISTS habits (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
       name TEXT NOT NULL,
       type TEXT NOT NULL DEFAULT 'custom',
       target_count INTEGER NOT NULL DEFAULT 1,
@@ -133,6 +314,7 @@ export function initDatabase(): void {
 
     CREATE TABLE IF NOT EXISTS applications (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
       company TEXT NOT NULL,
       role TEXT NOT NULL,
       location TEXT NOT NULL DEFAULT 'Remote',
@@ -148,6 +330,7 @@ export function initDatabase(): void {
 
     CREATE TABLE IF NOT EXISTS scraped_jobs (
       id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
       company TEXT NOT NULL,
       role TEXT NOT NULL,
       location TEXT NOT NULL DEFAULT 'Remote',
@@ -163,81 +346,62 @@ export function initDatabase(): void {
     );
   `);
 
-  // Ensure new Milestone 2 columns exist on pre-existing local SQLite DBs
   const cols = sqlite
     .prepare(`PRAGMA table_info(exam_plans)`)
     .all() as { name: string }[];
-  const colNames = new Set(cols.map((c) => c.name));
-  if (!colNames.has('pyqs_text')) {
+  if (!cols.some((c) => c.name === 'pyqs_text')) {
     sqlite.exec(`ALTER TABLE exam_plans ADD COLUMN pyqs_text TEXT NOT NULL DEFAULT ''`);
   }
-  if (!colNames.has('study_source_type')) {
-    sqlite.exec(
-      `ALTER TABLE exam_plans ADD COLUMN study_source_type TEXT NOT NULL DEFAULT 'text'`
-    );
-  }
-  if (!colNames.has('study_source_text')) {
-    sqlite.exec(
-      `ALTER TABLE exam_plans ADD COLUMN study_source_text TEXT NOT NULL DEFAULT ''`
-    );
-  }
-  if (!colNames.has('is_registered_to_calendar')) {
-    sqlite.exec(
-      `ALTER TABLE exam_plans ADD COLUMN is_registered_to_calendar INTEGER NOT NULL DEFAULT 0`
-    );
-  }
-  if (!colNames.has('planned_blocks_json')) {
-    sqlite.exec(
-      `ALTER TABLE exam_plans ADD COLUMN planned_blocks_json TEXT NOT NULL DEFAULT '[]'`
-    );
-  }
-  if (!colNames.has('syllabus_end_date')) {
+  if (!cols.some((c) => c.name === 'syllabus_end_date')) {
     sqlite.exec(
       `ALTER TABLE exam_plans ADD COLUMN syllabus_end_date TEXT NOT NULL DEFAULT ''`
     );
   }
-  if (!colNames.has('exam_timetable_text')) {
+  if (!cols.some((c) => c.name === 'study_source_type')) {
+    sqlite.exec(
+      `ALTER TABLE exam_plans ADD COLUMN study_source_type TEXT NOT NULL DEFAULT 'text'`
+    );
+  }
+  if (!cols.some((c) => c.name === 'study_source_text')) {
+    sqlite.exec(
+      `ALTER TABLE exam_plans ADD COLUMN study_source_text TEXT NOT NULL DEFAULT ''`
+    );
+  }
+  if (!cols.some((c) => c.name === 'exam_timetable_text')) {
     sqlite.exec(
       `ALTER TABLE exam_plans ADD COLUMN exam_timetable_text TEXT NOT NULL DEFAULT ''`
+    );
+  }
+  if (!cols.some((c) => c.name === 'is_registered_to_calendar')) {
+    sqlite.exec(
+      `ALTER TABLE exam_plans ADD COLUMN is_registered_to_calendar INTEGER NOT NULL DEFAULT 0`
     );
   }
 
   const habitCols = sqlite
     .prepare(`PRAGMA table_info(habits)`)
     .all() as { name: string }[];
-  const habitColNames = new Set(habitCols.map((c) => c.name));
-  if (!habitColNames.has('goal_total_questions')) {
-    sqlite.exec(
-      `ALTER TABLE habits ADD COLUMN goal_total_questions INTEGER NOT NULL DEFAULT 0`
-    );
+  if (!habitCols.some((c) => c.name === 'goal_total_questions')) {
+    sqlite.exec(`ALTER TABLE habits ADD COLUMN goal_total_questions INTEGER NOT NULL DEFAULT 0`);
   }
-  if (!habitColNames.has('goal_days')) {
-    sqlite.exec(
-      `ALTER TABLE habits ADD COLUMN goal_days INTEGER NOT NULL DEFAULT 0`
-    );
+  if (!habitCols.some((c) => c.name === 'goal_days')) {
+    sqlite.exec(`ALTER TABLE habits ADD COLUMN goal_days INTEGER NOT NULL DEFAULT 0`);
   }
-  if (!habitColNames.has('goal_solved_total')) {
-    sqlite.exec(
-      `ALTER TABLE habits ADD COLUMN goal_solved_total INTEGER NOT NULL DEFAULT 0`
-    );
+  if (!habitCols.some((c) => c.name === 'goal_solved_total')) {
+    sqlite.exec(`ALTER TABLE habits ADD COLUMN goal_solved_total INTEGER NOT NULL DEFAULT 0`);
   }
 
   const jobCols = sqlite
     .prepare(`PRAGMA table_info(scraped_jobs)`)
     .all() as { name: string }[];
-  const jobColNames = new Set(jobCols.map((c) => c.name));
-  if (!jobColNames.has('posted_at')) {
-    sqlite.exec(
-      `ALTER TABLE scraped_jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''`
-    );
+  if (!jobCols.some((c) => c.name === 'posted_at')) {
+    sqlite.exec(`ALTER TABLE scraped_jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''`);
   }
 
-  // Migrate settings table to multi-user (id, user_id, key, value, updated_at) if needed
   const settingsCols = sqlite
     .prepare(`PRAGMA table_info(settings)`)
     .all() as { name: string }[];
-  const settingsColNames = new Set(settingsCols.map((c) => c.name));
-  if (!settingsColNames.has('user_id')) {
+  if (!settingsCols.some((c) => c.name === 'user_id')) {
     sqlite.exec(`
       CREATE TABLE settings_v2 (
         id TEXT PRIMARY KEY,
@@ -256,7 +420,6 @@ export function initDatabase(): void {
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_user_key ON settings(user_id, key)`
   );
 
-  // Add user_id column to all multi-tenant tables if missing
   for (const tbl of [
     'calendars',
     'events',
@@ -276,19 +439,32 @@ export function initDatabase(): void {
   if (!userCols.some((c) => c.name === 'role')) {
     sqlite.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`);
   }
-  const adminCount = sqlite
-    .prepare(`SELECT COUNT(*) as count FROM users WHERE role = 'admin'`)
-    .get() as { count: number };
-  if (adminCount.count === 0) {
-    const firstUser = sqlite
-      .prepare(`SELECT id FROM users ORDER BY created_at ASC LIMIT 1`)
-      .get() as { id: string } | undefined;
+}
+
+export async function initDatabase(): Promise<void> {
+  if (isPostgres) {
+    await initPostgresDatabase();
+  } else {
+    initSqliteDatabase();
+  }
+
+  const [adminCountRow] = await db
+    .select({ value: count() })
+    .from(users)
+    .where(eq(users.role, 'admin'));
+
+  if ((adminCountRow?.value ?? 0) === 0) {
+    const [firstUser] = await db
+      .select({ id: users.id })
+      .from(users)
+      .orderBy(asc(users.createdAt))
+      .limit(1);
     if (firstUser) {
-      sqlite.prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(firstUser.id);
+      await db.update(users).set({ role: 'admin' }).where(eq(users.id, firstUser.id));
     }
   }
 
-  seedDefaultsIfEmpty();
+  await seedDefaultsIfEmpty();
 }
 
 function getMondayOfWeek(base: Date): Date {
@@ -307,13 +483,11 @@ function atDayHour(monday: Date, dayOffset: number, hour: number, minute = 0): s
   return d.toISOString();
 }
 
-function seedDefaultsIfEmpty(): void {
+async function seedDefaultsIfEmpty(): Promise<void> {
   const now = new Date().toISOString();
-  const existingCals = sqlite.prepare('SELECT COUNT(*) as count FROM calendars').get() as {
-    count: number;
-  };
+  const [existingCals] = await db.select({ value: count() }).from(calendars);
 
-  if (existingCals.count === 0) {
+  if ((existingCals?.value ?? 0) === 0) {
     const defaultCalendars = [
       { id: 'cal-exam', name: 'Exam Study & Revision', color: '#3b82f6', type: 'exam' },
       { id: 'cal-habit', name: 'LeetCode & GitHub Habits', color: '#10b981', type: 'habit' },
@@ -322,14 +496,21 @@ function seedDefaultsIfEmpty(): void {
       { id: 'cal-personal', name: 'Personal & Tasks', color: '#64748b', type: 'personal' },
     ];
 
-    const insertCal = sqlite.prepare(
-      'INSERT INTO calendars (id, name, color, type, is_visible, created_at) VALUES (?, ?, ?, ?, 1, ?)'
-    );
     for (const c of defaultCalendars) {
-      insertCal.run(c.id, c.name, c.color, c.type, now);
+      await db
+        .insert(calendars)
+        .values({
+          id: c.id,
+          userId: 'legacy-local',
+          name: c.name,
+          color: c.color,
+          type: c.type,
+          isVisible: true,
+          createdAt: now,
+        })
+        .onConflictDoNothing();
     }
 
-    // Seed sample events for the current week so the workspace feels alive on first launch
     const monday = getMondayOfWeek(new Date());
     const sampleEvents = [
       {
@@ -424,205 +605,264 @@ function seedDefaultsIfEmpty(): void {
       },
     ];
 
-    const insertEvent = sqlite.prepare(
-      `INSERT INTO events (id, calendar_id, title, description, start_time, end_time, all_day, status, source_module, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 'scheduled', ?, ?, ?)`
-    );
     for (const e of sampleEvents) {
-      insertEvent.run(
-        e.id,
-        e.calendarId,
-        e.title,
-        e.description,
-        e.startTime,
-        e.endTime,
-        e.sourceModule,
-        now,
-        now
-      );
+      await db
+        .insert(events)
+        .values({
+          id: e.id,
+          userId: 'legacy-local',
+          calendarId: e.calendarId,
+          title: e.title,
+          description: e.description,
+          startTime: e.startTime,
+          endTime: e.endTime,
+          allDay: false,
+          status: 'scheduled',
+          sourceModule: e.sourceModule,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing();
     }
   }
 
-  const existingSettings = sqlite.prepare('SELECT COUNT(*) as count FROM settings').get() as {
-    count: number;
-  };
-  if (existingSettings.count === 0) {
+  const [existingSettings] = await db.select({ value: count() }).from(settings);
+  if ((existingSettings?.value ?? 0) === 0) {
     const defaults: Record<string, string> = {
       theme: 'dark',
       accentColor: 'indigo',
       userName: 'Aditya',
       userInitials: 'AR',
-      geminiApiKey: process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here' ? process.env.GEMINI_API_KEY : '',
+      geminiApiKey:
+        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'
+          ? process.env.GEMINI_API_KEY
+          : '',
       geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
       leetcodeUsername: process.env.LEETCODE_USERNAME || '',
       githubUsername: process.env.GITHUB_USERNAME || '',
       habitWarningTime: process.env.HABIT_WARNING_TIME || '22:00',
     };
-    const insertSetting = sqlite.prepare(
-      'INSERT INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, ?, ?, ?)'
-    );
     for (const [k, v] of Object.entries(defaults)) {
-      insertSetting.run(`legacy-local:${k}`, 'legacy-local', k, v, now);
+      await db
+        .insert(settings)
+        .values({
+          id: `legacy-local:${k}`,
+          userId: 'legacy-local',
+          key: k,
+          value: v,
+          updatedAt: now,
+        })
+        .onConflictDoNothing();
     }
   }
 
-  const existingHabits = sqlite
-    .prepare('SELECT COUNT(*) as count FROM habits')
-    .get() as { count: number };
-  if (existingHabits.count === 0) {
-    const insertHabit = sqlite.prepare(
-      `INSERT INTO habits (id, name, type, target_count, current_count, streak, last_verified_date, last_status, last_details, warning_time, alarm_enabled, updated_at)
-       VALUES (?, ?, ?, ?, 0, 0, '', 'pending', ?, '22:00', 1, ?)`
-    );
-    insertHabit.run(
-      'habit-leetcode',
-      'LeetCode Daily Accepted',
-      'leetcode',
-      1,
-      'Set your LeetCode username in Settings to verify daily submissions',
-      now
-    );
-    insertHabit.run(
-      'habit-github',
-      'GitHub Daily Commits',
-      'github',
-      1,
-      'Set your GitHub username in Settings to verify daily commits',
-      now
-    );
+  const [existingHabits] = await db.select({ value: count() }).from(habits);
+  if ((existingHabits?.value ?? 0) === 0) {
+    await db
+      .insert(habits)
+      .values([
+        {
+          id: 'habit-leetcode',
+          userId: 'legacy-local',
+          name: 'LeetCode Daily Accepted',
+          type: 'leetcode',
+          targetCount: 1,
+          currentCount: 0,
+          streak: 0,
+          lastVerifiedDate: '',
+          lastStatus: 'pending',
+          lastDetails: 'Set your LeetCode username in Settings to verify daily submissions',
+          warningTime: '22:00',
+          alarmEnabled: true,
+          updatedAt: now,
+        },
+        {
+          id: 'habit-github',
+          userId: 'legacy-local',
+          name: 'GitHub Daily Commits',
+          type: 'github',
+          targetCount: 1,
+          currentCount: 0,
+          streak: 0,
+          lastVerifiedDate: '',
+          lastStatus: 'pending',
+          lastDetails: 'Set your GitHub username in Settings to verify daily commits',
+          warningTime: '22:00',
+          alarmEnabled: true,
+          updatedAt: now,
+        },
+      ])
+      .onConflictDoNothing();
   }
 
-  const existingApps = sqlite
-    .prepare('SELECT COUNT(*) as count FROM applications')
-    .get() as { count: number };
-  if (existingApps.count === 0) {
-    const insertApp = sqlite.prepare(
-      `INSERT INTO applications (id, company, role, location, stage, oa_deadline, interview_time, job_url, notes, calendar_event_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`
-    );
-    insertApp.run(
-      'app-stripe',
-      'Stripe',
-      'SDE Intern (Backend)',
-      'Remote / SF',
-      'interview',
-      null,
-      null,
-      'https://stripe.com/jobs',
-      'Round 1 technical pair programming',
-      now,
-      now
-    );
-    insertApp.run(
-      'app-databricks',
-      'Databricks',
-      'Software Engineer Intern',
-      'Mountain View / Remote',
-      'oa_test',
-      null,
-      null,
-      'https://databricks.com/company/careers',
-      '90-min HackerRank OA',
-      now,
-      now
-    );
-    insertApp.run(
-      'app-vercel',
-      'Vercel',
-      'Frontend / Fullstack Intern',
-      'Remote',
-      'applied',
-      null,
-      null,
-      'https://vercel.com/careers',
-      'Applied via careers portal',
-      now,
-      now
-    );
+  const [existingApps] = await db.select({ value: count() }).from(applications);
+  if ((existingApps?.value ?? 0) === 0) {
+    await db
+      .insert(applications)
+      .values([
+        {
+          id: 'app-stripe',
+          userId: 'legacy-local',
+          company: 'Stripe',
+          role: 'SDE Intern (Backend)',
+          location: 'Remote / SF',
+          stage: 'interview',
+          oaDeadline: null,
+          interviewTime: null,
+          jobUrl: 'https://stripe.com/jobs',
+          notes: 'Round 1 technical pair programming',
+          calendarEventId: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'app-databricks',
+          userId: 'legacy-local',
+          company: 'Databricks',
+          role: 'Software Engineer Intern',
+          location: 'Mountain View / Remote',
+          stage: 'oa_test',
+          oaDeadline: null,
+          interviewTime: null,
+          jobUrl: 'https://databricks.com/company/careers',
+          notes: '90-min HackerRank OA',
+          calendarEventId: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: 'app-vercel',
+          userId: 'legacy-local',
+          company: 'Vercel',
+          role: 'Frontend / Fullstack Intern',
+          location: 'Remote',
+          stage: 'applied',
+          oaDeadline: null,
+          interviewTime: null,
+          jobUrl: 'https://vercel.com/careers',
+          notes: 'Applied via careers portal',
+          calendarEventId: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+      .onConflictDoNothing();
   }
 
-  const existingJobs = sqlite
-    .prepare('SELECT COUNT(*) as count FROM scraped_jobs')
-    .get() as { count: number };
-  if (existingJobs.count === 0) {
-    const insertJob = sqlite.prepare(
-      `INSERT INTO scraped_jobs (id, company, role, location, source, url, match_score, is_fresher_friendly, tags, saved_to_crm, scheduled_apply, scraped_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, 0, 0, ?)`
-    );
-    insertJob.run(
-      'job-retool',
-      'Retool',
-      'SDE Intern',
-      'Remote / SF',
-      'curated-feed',
-      'https://retool.com/careers',
-      94,
-      'TypeScript, React, Intern',
-      now
-    );
-    insertJob.run(
-      'job-vercel',
-      'Vercel',
-      'Backend Intern',
-      'NYC / Remote',
-      'curated-feed',
-      'https://vercel.com/careers',
-      91,
-      'Node.js, Next.js, Intern',
-      now
-    );
-    insertJob.run(
-      'job-linear',
-      'Linear',
-      'Product Engineering Intern / New Grad',
-      'Remote',
-      'curated-feed',
-      'https://linear.app/careers',
-      89,
-      'TypeScript, New Grad',
-      now
-    );
+  const [existingJobs] = await db.select({ value: count() }).from(scrapedJobs);
+  if ((existingJobs?.value ?? 0) === 0) {
+    await db
+      .insert(scrapedJobs)
+      .values([
+        {
+          id: 'job-retool',
+          userId: 'legacy-local',
+          company: 'Retool',
+          role: 'SDE Intern',
+          location: 'Remote / SF',
+          source: 'curated-feed',
+          url: 'https://retool.com/careers',
+          matchScore: 94,
+          isFresherFriendly: true,
+          tags: 'TypeScript, React, Intern',
+          savedToCrm: false,
+          scheduledApply: false,
+          scrapedAt: now,
+        },
+        {
+          id: 'job-vercel',
+          userId: 'legacy-local',
+          company: 'Vercel',
+          role: 'Backend Intern',
+          location: 'NYC / Remote',
+          source: 'curated-feed',
+          url: 'https://vercel.com/careers',
+          matchScore: 91,
+          isFresherFriendly: true,
+          tags: 'Node.js, Next.js, Intern',
+          savedToCrm: false,
+          scheduledApply: false,
+          scrapedAt: now,
+        },
+        {
+          id: 'job-linear',
+          userId: 'legacy-local',
+          company: 'Linear',
+          role: 'Product Engineering Intern / New Grad',
+          location: 'Remote',
+          source: 'curated-feed',
+          url: 'https://linear.app/careers',
+          matchScore: 89,
+          isFresherFriendly: true,
+          tags: 'TypeScript, New Grad',
+          savedToCrm: false,
+          scheduledApply: false,
+          scrapedAt: now,
+        },
+      ])
+      .onConflictDoNothing();
   }
 }
 
-export function seedUserWorkspace(
+export async function seedUserWorkspace(
   userId: string,
   name: string,
   initials: string,
   claimLegacy: boolean
-): void {
+): Promise<void> {
   const now = new Date().toISOString();
 
   if (claimLegacy) {
-    for (const tbl of [
-      'calendars',
-      'events',
-      'exam_plans',
-      'habits',
-      'applications',
-      'scraped_jobs',
-    ]) {
-      sqlite.prepare(`UPDATE ${tbl} SET user_id = ? WHERE user_id = 'legacy-local'`).run(userId);
-    }
-    sqlite
-      .prepare(
-        `UPDATE settings SET user_id = ?, id = ? || ':' || key WHERE user_id = 'legacy-local'`
-      )
-      .run(userId, userId);
+    await Promise.all([
+      db.update(calendars).set({ userId }).where(eq(calendars.userId, 'legacy-local')),
+      db.update(events).set({ userId }).where(eq(events.userId, 'legacy-local')),
+      db.update(examPlans).set({ userId }).where(eq(examPlans.userId, 'legacy-local')),
+      db.update(habits).set({ userId }).where(eq(habits.userId, 'legacy-local')),
+      db.update(applications).set({ userId }).where(eq(applications.userId, 'legacy-local')),
+      db.update(scrapedJobs).set({ userId }).where(eq(scrapedJobs.userId, 'legacy-local')),
+    ]);
 
-    // Ensure userName & userInitials reflect the registered user if still default
-    sqlite
-      .prepare(
-        `INSERT INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, 'userName', ?, ?)
-         ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-      )
-      .run(`${userId}:userName`, userId, name, now);
-    sqlite
-      .prepare(
-        `INSERT INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, 'userInitials', ?, ?)
-         ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-      )
-      .run(`${userId}:userInitials`, userId, initials, now);
+    const legacySettings = await db
+      .select()
+      .from(settings)
+      .where(eq(settings.userId, 'legacy-local'));
+    for (const s of legacySettings) {
+      await db.delete(settings).where(eq(settings.id, s.id));
+      await db
+        .insert(settings)
+        .values({
+          id: `${userId}:${s.key}`,
+          userId,
+          key: s.key,
+          value: s.value,
+          updatedAt: s.updatedAt,
+        })
+        .onConflictDoUpdate({
+          target: settings.id,
+          set: { value: s.value, updatedAt: s.updatedAt },
+        });
+    }
+
+    await db
+      .insert(settings)
+      .values({ id: `${userId}:userName`, userId, key: 'userName', value: name, updatedAt: now })
+      .onConflictDoUpdate({
+        target: settings.id,
+        set: { value: name, updatedAt: now },
+      });
+    await db
+      .insert(settings)
+      .values({
+        id: `${userId}:userInitials`,
+        userId,
+        key: 'userInitials',
+        value: initials,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: settings.id,
+        set: { value: initials, updatedAt: now },
+      });
     return;
   }
 
@@ -633,35 +873,56 @@ export function seedUserWorkspace(
     { id: `cal-${userId}-scraper`, name: 'Job Scraper Recommendations', color: '#f59e0b', type: 'scraper' },
     { id: `cal-${userId}-personal`, name: 'Personal & Tasks', color: '#64748b', type: 'personal' },
   ];
-  const insertCal = sqlite.prepare(
-    'INSERT OR IGNORE INTO calendars (id, user_id, name, color, type, is_visible, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)'
-  );
   for (const c of defaultCalendars) {
-    insertCal.run(c.id, userId, c.name, c.color, c.type, now);
+    await db
+      .insert(calendars)
+      .values({
+        id: c.id,
+        userId,
+        name: c.name,
+        color: c.color,
+        type: c.type,
+        isVisible: true,
+        createdAt: now,
+      })
+      .onConflictDoNothing();
   }
 
-  const insertHabit = sqlite.prepare(
-    `INSERT OR IGNORE INTO habits (id, user_id, name, type, target_count, current_count, streak, last_verified_date, last_status, last_details, warning_time, alarm_enabled, updated_at)
-     VALUES (?, ?, ?, ?, ?, 0, 0, '', 'pending', ?, '22:00', 1, ?)`
-  );
-  insertHabit.run(
-    `habit-${userId}-leetcode`,
-    userId,
-    'LeetCode Daily Accepted',
-    'leetcode',
-    1,
-    'Set your LeetCode username in Settings to verify daily submissions',
-    now
-  );
-  insertHabit.run(
-    `habit-${userId}-github`,
-    userId,
-    'GitHub Daily Commits',
-    'github',
-    1,
-    'Set your GitHub username in Settings to verify daily commits',
-    now
-  );
+  await db
+    .insert(habits)
+    .values([
+      {
+        id: `habit-${userId}-leetcode`,
+        userId,
+        name: 'LeetCode Daily Accepted',
+        type: 'leetcode',
+        targetCount: 1,
+        currentCount: 0,
+        streak: 0,
+        lastVerifiedDate: '',
+        lastStatus: 'pending',
+        lastDetails: 'Set your LeetCode username in Settings to verify daily submissions',
+        warningTime: '22:00',
+        alarmEnabled: true,
+        updatedAt: now,
+      },
+      {
+        id: `habit-${userId}-github`,
+        userId,
+        name: 'GitHub Daily Commits',
+        type: 'github',
+        targetCount: 1,
+        currentCount: 0,
+        streak: 0,
+        lastVerifiedDate: '',
+        lastStatus: 'pending',
+        lastDetails: 'Set your GitHub username in Settings to verify daily commits',
+        warningTime: '22:00',
+        alarmEnabled: true,
+        updatedAt: now,
+      },
+    ])
+    .onConflictDoNothing();
 
   const defaultSettings: Record<string, string> = {
     theme: 'dark',
@@ -677,10 +938,16 @@ export function seedUserWorkspace(
     firecrawlApiKey: '',
     firecrawlUrls: '',
   };
-  const insertSetting = sqlite.prepare(
-    `INSERT OR IGNORE INTO settings (id, user_id, key, value, updated_at) VALUES (?, ?, ?, ?, ?)`
-  );
   for (const [k, v] of Object.entries(defaultSettings)) {
-    insertSetting.run(`${userId}:${k}`, userId, k, v, now);
+    await db
+      .insert(settings)
+      .values({
+        id: `${userId}:${k}`,
+        userId,
+        key: k,
+        value: v,
+        updatedAt: now,
+      })
+      .onConflictDoNothing();
   }
 }

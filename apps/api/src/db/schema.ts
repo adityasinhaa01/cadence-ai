@@ -1,6 +1,23 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+import {
+  pgTable,
+  text as pgText,
+  integer as pgInteger,
+  doublePrecision as pgReal,
+  boolean as pgBoolean,
+} from 'drizzle-orm/pg-core';
 
-export const users = sqliteTable('users', {
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+
+export const isPostgres = /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
+
+// ── SQLite Table Definitions (local development fallback) ───────────────────
+
+const sqliteUsers = sqliteTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull(),
@@ -10,16 +27,16 @@ export const users = sqliteTable('users', {
   createdAt: text('created_at').notNull(),
 });
 
-export const sessions = sqliteTable('sessions', {
+const sqliteSessions = sqliteTable('sessions', {
   token: text('token').primaryKey(),
   userId: text('user_id')
     .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+    .references(() => sqliteUsers.id, { onDelete: 'cascade' }),
   expiresAt: text('expires_at').notNull(),
   createdAt: text('created_at').notNull(),
 });
 
-export const calendars = sqliteTable('calendars', {
+const sqliteCalendars = sqliteTable('calendars', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   name: text('name').notNull(),
@@ -29,12 +46,12 @@ export const calendars = sqliteTable('calendars', {
   createdAt: text('created_at').notNull(),
 });
 
-export const events = sqliteTable('events', {
+const sqliteEvents = sqliteTable('events', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   calendarId: text('calendar_id')
     .notNull()
-    .references(() => calendars.id, { onDelete: 'cascade' }),
+    .references(() => sqliteCalendars.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
   description: text('description'),
   startTime: text('start_time').notNull(),
@@ -47,7 +64,7 @@ export const events = sqliteTable('events', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const settings = sqliteTable('settings', {
+const sqliteSettings = sqliteTable('settings', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   key: text('key').notNull(),
@@ -55,7 +72,7 @@ export const settings = sqliteTable('settings', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const examPlans = sqliteTable('exam_plans', {
+const sqliteExamPlans = sqliteTable('exam_plans', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   subject: text('subject').notNull(),
@@ -78,11 +95,11 @@ export const examPlans = sqliteTable('exam_plans', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const examTopics = sqliteTable('exam_topics', {
+const sqliteExamTopics = sqliteTable('exam_topics', {
   id: text('id').primaryKey(),
   planId: text('plan_id')
     .notNull()
-    .references(() => examPlans.id, { onDelete: 'cascade' }),
+    .references(() => sqliteExamPlans.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
   weight: integer('weight').notNull().default(3),
   estimatedHours: real('estimated_hours').notNull().default(2),
@@ -91,7 +108,7 @@ export const examTopics = sqliteTable('exam_topics', {
   createdAt: text('created_at').notNull(),
 });
 
-export const habits = sqliteTable('habits', {
+const sqliteHabits = sqliteTable('habits', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   name: text('name').notNull(),
@@ -112,7 +129,7 @@ export const habits = sqliteTable('habits', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const applications = sqliteTable('applications', {
+const sqliteApplications = sqliteTable('applications', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   company: text('company').notNull(),
@@ -128,7 +145,7 @@ export const applications = sqliteTable('applications', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const scrapedJobs = sqliteTable('scraped_jobs', {
+const sqliteScrapedJobs = sqliteTable('scraped_jobs', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
   company: text('company').notNull(),
@@ -150,3 +167,160 @@ export const scrapedJobs = sqliteTable('scraped_jobs', {
   postedAt: text('posted_at').notNull().default(''),
   scrapedAt: text('scraped_at').notNull(),
 });
+
+// ── PostgreSQL Table Definitions (Neon / Render production) ─────────────────
+
+const pgUsers = pgTable('users', {
+  id: pgText('id').primaryKey(),
+  name: pgText('name').notNull(),
+  email: pgText('email').notNull(),
+  passwordHash: pgText('password_hash').notNull(),
+  initials: pgText('initials').notNull().default('U'),
+  role: pgText('role').notNull().default('user'),
+  createdAt: pgText('created_at').notNull(),
+});
+
+const pgSessions = pgTable('sessions', {
+  token: pgText('token').primaryKey(),
+  userId: pgText('user_id')
+    .notNull()
+    .references(() => pgUsers.id, { onDelete: 'cascade' }),
+  expiresAt: pgText('expires_at').notNull(),
+  createdAt: pgText('created_at').notNull(),
+});
+
+const pgCalendars = pgTable('calendars', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  name: pgText('name').notNull(),
+  color: pgText('color').notNull(),
+  type: pgText('type').notNull().default('personal'),
+  isVisible: pgBoolean('is_visible').notNull().default(true),
+  createdAt: pgText('created_at').notNull(),
+});
+
+const pgEvents = pgTable('events', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  calendarId: pgText('calendar_id')
+    .notNull()
+    .references(() => pgCalendars.id, { onDelete: 'cascade' }),
+  title: pgText('title').notNull(),
+  description: pgText('description'),
+  startTime: pgText('start_time').notNull(),
+  endTime: pgText('end_time').notNull(),
+  allDay: pgBoolean('all_day').notNull().default(false),
+  status: pgText('status').notNull().default('scheduled'),
+  sourceModule: pgText('source_module').notNull().default('calendar'),
+  metadataJson: pgText('metadata_json'),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgSettings = pgTable('settings', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  key: pgText('key').notNull(),
+  value: pgText('value').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgExamPlans = pgTable('exam_plans', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  subject: pgText('subject').notNull(),
+  examDate: pgText('exam_date').notNull(),
+  prepStartDate: pgText('prep_start_date').notNull(),
+  syllabusEndDate: pgText('syllabus_end_date').notNull().default(''),
+  dailyHours: pgReal('daily_hours').notNull(),
+  syllabusText: pgText('syllabus_text').notNull(),
+  pyqsText: pgText('pyqs_text').notNull().default(''),
+  studySourceType: pgText('study_source_type').notNull().default('text'),
+  studySourceText: pgText('study_source_text').notNull().default(''),
+  examTimetableText: pgText('exam_timetable_text').notNull().default(''),
+  generatedBy: pgText('generated_by').notNull().default('local-fallback'),
+  isRegisteredToCalendar: pgBoolean('is_registered_to_calendar')
+    .notNull()
+    .default(false),
+  plannedBlocksJson: pgText('planned_blocks_json').notNull().default('[]'),
+  status: pgText('status').notNull().default('active'),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgExamTopics = pgTable('exam_topics', {
+  id: pgText('id').primaryKey(),
+  planId: pgText('plan_id')
+    .notNull()
+    .references(() => pgExamPlans.id, { onDelete: 'cascade' }),
+  title: pgText('title').notNull(),
+  weight: pgInteger('weight').notNull().default(3),
+  estimatedHours: pgReal('estimated_hours').notNull().default(2),
+  status: pgText('status').notNull().default('pending'),
+  orderIndex: pgInteger('order_index').notNull().default(0),
+  createdAt: pgText('created_at').notNull(),
+});
+
+const pgHabits = pgTable('habits', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  name: pgText('name').notNull(),
+  type: pgText('type').notNull().default('custom'),
+  targetCount: pgInteger('target_count').notNull().default(1),
+  currentCount: pgInteger('current_count').notNull().default(0),
+  streak: pgInteger('streak').notNull().default(0),
+  goalTotalQuestions: pgInteger('goal_total_questions').notNull().default(0),
+  goalDays: pgInteger('goal_days').notNull().default(0),
+  goalSolvedTotal: pgInteger('goal_solved_total').notNull().default(0),
+  lastVerifiedDate: pgText('last_verified_date').notNull().default(''),
+  lastStatus: pgText('last_status').notNull().default('pending'),
+  lastDetails: pgText('last_details').notNull().default(''),
+  warningTime: pgText('warning_time').notNull().default('22:00'),
+  alarmEnabled: pgBoolean('alarm_enabled').notNull().default(true),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgApplications = pgTable('applications', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  company: pgText('company').notNull(),
+  role: pgText('role').notNull(),
+  location: pgText('location').notNull().default('Remote'),
+  stage: pgText('stage').notNull().default('saved'),
+  oaDeadline: pgText('oa_deadline'),
+  interviewTime: pgText('interview_time'),
+  jobUrl: pgText('job_url').notNull().default(''),
+  notes: pgText('notes').notNull().default(''),
+  calendarEventId: pgText('calendar_event_id'),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgScrapedJobs = pgTable('scraped_jobs', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  company: pgText('company').notNull(),
+  role: pgText('role').notNull(),
+  location: pgText('location').notNull().default('Remote'),
+  source: pgText('source').notNull().default('public-feed'),
+  url: pgText('url').notNull(),
+  matchScore: pgInteger('match_score').notNull().default(85),
+  isFresherFriendly: pgBoolean('is_fresher_friendly').notNull().default(true),
+  tags: pgText('tags').notNull().default(''),
+  savedToCrm: pgBoolean('saved_to_crm').notNull().default(false),
+  scheduledApply: pgBoolean('scheduled_apply').notNull().default(false),
+  postedAt: pgText('posted_at').notNull().default(''),
+  scrapedAt: pgText('scraped_at').notNull(),
+});
+
+// Unified runtime exports (typed against SQLite schema shape for Drizzle compatibility)
+export const users = (isPostgres ? pgUsers : sqliteUsers) as unknown as typeof sqliteUsers;
+export const sessions = (isPostgres ? pgSessions : sqliteSessions) as unknown as typeof sqliteSessions;
+export const calendars = (isPostgres ? pgCalendars : sqliteCalendars) as unknown as typeof sqliteCalendars;
+export const events = (isPostgres ? pgEvents : sqliteEvents) as unknown as typeof sqliteEvents;
+export const settings = (isPostgres ? pgSettings : sqliteSettings) as unknown as typeof sqliteSettings;
+export const examPlans = (isPostgres ? pgExamPlans : sqliteExamPlans) as unknown as typeof sqliteExamPlans;
+export const examTopics = (isPostgres ? pgExamTopics : sqliteExamTopics) as unknown as typeof sqliteExamTopics;
+export const habits = (isPostgres ? pgHabits : sqliteHabits) as unknown as typeof sqliteHabits;
+export const applications = (isPostgres ? pgApplications : sqliteApplications) as unknown as typeof sqliteApplications;
+export const scrapedJobs = (isPostgres ? pgScrapedJobs : sqliteScrapedJobs) as unknown as typeof sqliteScrapedJobs;

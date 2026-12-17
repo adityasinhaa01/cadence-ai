@@ -46,7 +46,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       createdAt,
     });
 
-    seedUserWorkspace(id, parsed.data.name, initials, isFirstUser);
+    await seedUserWorkspace(id, parsed.data.name, initials, isFirstUser);
 
     await upsertUserSettings(id, {
       userName: parsed.data.name,
