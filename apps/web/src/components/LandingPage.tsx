@@ -117,15 +117,15 @@ export function LandingPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0B0B0E] text-zinc-900 dark:text-zinc-100 relative overflow-x-hidden">
       {/* Subtle animated ambient backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -top-40 -left-32 w-96 h-96 rounded-full bg-indigo-500/10 dark:bg-indigo-500/15 blur-3xl animate-cadence-float" />
+        <div className="absolute -top-40 -left-32 w-[28rem] h-[28rem] rounded-full bg-indigo-500/15 dark:bg-indigo-500/20 blur-3xl animate-cadence-float" />
         <div
-          className="absolute top-24 -right-24 w-[28rem] h-[28rem] rounded-full bg-emerald-500/10 dark:bg-emerald-500/10 blur-3xl animate-cadence-float"
+          className="absolute top-24 -right-24 w-[28rem] h-[28rem] rounded-full bg-emerald-500/12 dark:bg-emerald-500/15 blur-3xl animate-cadence-float"
           style={{ animationDelay: '2s' }}
         />
       </div>
@@ -191,9 +191,9 @@ export function LandingPage({
             </p>
 
             {/* Animated Live Workspace Preview Card */}
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white/90 dark:bg-[#161618]/95 p-5 shadow-sm space-y-4">
+            <div className="rounded-2xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="font-semibold text-zinc-800 dark:text-zinc-100">
                   Live Workspace Snapshot
                 </span>
                 <span className="font-mono-num text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
@@ -203,28 +203,28 @@ export function LandingPage({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-3 space-y-1.5">
-                  <div className="text-[11px] text-zinc-500">AI Exam Planner</div>
-                  <div className="text-xs font-semibold">OS &amp; DBMS Prep</div>
+                <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-3 space-y-1.5">
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">AI Exam Planner</div>
+                  <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">OS &amp; DBMS Prep</div>
                   <div className="h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
                     <div className="h-full w-3/4 bg-indigo-500 rounded-full" />
                   </div>
-                  <div className="text-[10px] font-mono-num text-zinc-500">
+                  <div className="text-[10px] font-mono-num text-zinc-500 dark:text-zinc-400">
                     PYQs + Playlist Scheduled
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-3 space-y-2">
-                  <div className="text-[11px] text-zinc-500">Coding Heatmap</div>
+                <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-3 space-y-2">
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">Coding Heatmap</div>
                   <div className="grid grid-cols-7 gap-1 w-fit">
                     {PREVIEW_HEATMAP.map((lvl, idx) => (
                       <span
                         key={idx}
                         className={`w-2.5 h-2.5 rounded-[2px] ${
                           lvl === 0
-                            ? 'bg-stone-200 dark:bg-zinc-800'
+                            ? 'bg-stone-200 dark:bg-zinc-700'
                             : lvl === 1
-                            ? 'bg-emerald-200 dark:bg-emerald-900'
+                            ? 'bg-emerald-300 dark:bg-emerald-900'
                             : lvl === 2
                             ? 'bg-emerald-400 dark:bg-emerald-700'
                             : lvl === 3
@@ -234,19 +234,19 @@ export function LandingPage({
                       />
                     ))}
                   </div>
-                  <div className="text-[10px] font-mono-num text-zinc-500">
+                  <div className="text-[10px] font-mono-num text-zinc-500 dark:text-zinc-400">
                     LeetCode + GitHub Verified
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-3 space-y-1.5">
-                  <div className="text-[11px] text-zinc-500">Placement CRM</div>
-                  <div className="text-xs font-semibold">Stripe · Databricks</div>
+                <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-3 space-y-1.5">
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">Placement CRM</div>
+                  <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Stripe · Databricks</div>
                   <div className="flex flex-wrap gap-1">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-medium">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-medium">
                       OA Synced
                     </span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">
                       94% Match
                     </span>
                   </div>
@@ -260,9 +260,9 @@ export function LandingPage({
             className="lg:col-span-5 animate-cadence-fade-up"
             style={{ animationDelay: '0.1s' }}
           >
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 shadow-md space-y-5">
+            <div className="rounded-2xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-6 shadow-lg space-y-5">
               {/* Mode Toggle */}
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 dark:bg-zinc-900 border border-stone-200/70 dark:border-zinc-800">
+              <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 dark:bg-[#1B1B21] border border-stone-200 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -416,7 +416,7 @@ export function LandingPage({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm shadow-indigo-500/25 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <span>
                     {submitting

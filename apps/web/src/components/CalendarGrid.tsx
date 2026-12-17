@@ -295,25 +295,25 @@ export function CalendarGrid({
             <div className="min-w-full flex-1 flex flex-col overflow-hidden">
               {/* Day Headers */}
               <div
-                className="grid border-b border-slate-200 dark:border-slate-800 shrink-0"
+                className="grid border-b border-stone-200 dark:border-zinc-800 shrink-0"
                 style={{ gridTemplateColumns }}
               >
-                <div className="border-r border-slate-200/70 dark:border-slate-800/70" />
+                <div className="border-r border-stone-200/70 dark:border-zinc-800/80" />
                 {dayLayouts.map(({ day }) => {
                   const isToday = isSameDay(day, today);
                   return (
                     <div
                       key={day.toISOString()}
-                      className="py-2 text-center border-r border-slate-200/70 dark:border-slate-800/70 last:border-r-0"
+                      className="py-2 text-center border-r border-stone-200/70 dark:border-zinc-800/80 last:border-r-0"
                     >
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                         {day.toLocaleDateString('en-US', { weekday: 'short' })}
                       </div>
                       <div
                         className={`mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-full text-sm font-semibold ${
                           isToday
-                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                            : 'text-slate-800 dark:text-slate-200'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-zinc-800 dark:text-zinc-200'
                         }`}
                       >
                         {day.getDate()}
@@ -333,11 +333,11 @@ export function CalendarGrid({
                   }}
                 >
                   {/* Time Gutter */}
-                  <div className="border-r border-slate-200/70 dark:border-slate-800/70 relative select-none">
+                  <div className="border-r border-stone-200/70 dark:border-zinc-800/80 relative select-none">
                     {HOURS.map((hr, idx) => (
                       <div
                         key={hr}
-                        className="absolute right-2 text-[10px] font-medium text-slate-400 dark:text-slate-500 -translate-y-2"
+                        className="absolute right-2 text-[10px] font-medium text-zinc-400 dark:text-zinc-500 -translate-y-2"
                         style={{ top: `${idx * HOUR_HEIGHT}px` }}
                       >
                         {idx > 0 ? formatHourLabel(hr) : ''}
@@ -352,7 +352,7 @@ export function CalendarGrid({
                     return (
                       <div
                         key={day.toISOString()}
-                        className="relative border-r border-slate-200/70 dark:border-slate-800/70 last:border-r-0"
+                        className="relative border-r border-stone-200/70 dark:border-zinc-800/80 last:border-r-0"
                       >
                         {/* Hour Slots */}
                         {HOURS.map((hr, idx) => (
@@ -363,7 +363,7 @@ export function CalendarGrid({
                               slot.setHours(hr, 0, 0, 0);
                               onClickSlot(slot.toISOString());
                             }}
-                            className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors cursor-pointer"
+                            className="border-b border-stone-100 dark:border-zinc-800/60 hover:bg-stone-50/80 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
                             style={{
                               height: `${HOUR_HEIGHT}px`,
                               top: `${idx * HOUR_HEIGHT}px`,
