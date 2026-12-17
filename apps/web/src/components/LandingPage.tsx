@@ -144,31 +144,15 @@ export function LandingPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0B0B0E] text-zinc-900 dark:text-zinc-100 relative overflow-x-hidden">
-      {/* Top Scroll Progress Bar */}
+    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 relative overflow-x-hidden">
+      {/* Subtle Top Scroll Progress Line */}
       <div
-        className="fixed top-0 left-0 h-[2px] bg-indigo-500 z-50 transition-all duration-150"
+        className="fixed top-0 left-0 h-[2px] bg-zinc-900 dark:bg-zinc-200 z-50 transition-all duration-150"
         style={{ width: `${scrollProgress}%` }}
       />
 
-      {/* Ambient Backdrop Art */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="absolute -top-40 -left-32 w-[30rem] h-[30rem] rounded-full bg-indigo-500/15 dark:bg-indigo-500/20 blur-3xl animate-cadence-float" />
-        <div
-          className="absolute top-32 -right-24 w-[28rem] h-[28rem] rounded-full bg-emerald-500/12 dark:bg-emerald-500/15 blur-3xl animate-cadence-float"
-          style={{ animationDelay: '2s' }}
-        />
-        <div
-          className="absolute -bottom-32 left-1/3 w-[26rem] h-[26rem] rounded-full bg-violet-500/10 dark:bg-violet-500/15 blur-3xl animate-cadence-float"
-          style={{ animationDelay: '4s' }}
-        />
-      </div>
-
       {/* Sticky Top Navigation */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FAF9F7]/80 dark:bg-[#0B0B0E]/80 border-b border-stone-200/70 dark:border-zinc-800/70">
+      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FAF9F7]/85 dark:bg-[#0D0D0F]/85 border-b border-stone-200 dark:border-zinc-800/80">
         <div className="w-full px-4 sm:px-8 lg:px-12 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <CadenceLogo className="w-7 h-7" />
@@ -200,14 +184,14 @@ export function LandingPage({
                 setMode(mode === 'signin' ? 'signup' : 'signin');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-xs font-medium px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-[#141418] hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="text-xs font-medium px-3 py-1.5 rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-[#161619] hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
             >
               {mode === 'signin' ? 'Create Account' : 'Sign In'}
             </button>
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-[#141418] text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="p-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-[#161619] text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
               title="Toggle theme"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -217,21 +201,25 @@ export function LandingPage({
       </header>
 
       <main className="relative z-10 w-full px-4 sm:px-8 lg:px-12">
-        {/* Section 1: Hero Visual + Auth Split */}
+        {/* Section 1: Hero + Auth Split */}
         <section className="min-h-[calc(100vh-72px)] flex flex-col justify-center py-8 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left: Bold Headline + Animated SVG Art */}
+            {/* Left: Headline + Context + Visual Collage */}
             <div className="lg:col-span-7 space-y-6 animate-cadence-fade-up">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.06]">
-                Plan exams.{' '}
-                <span className="text-indigo-600 dark:text-indigo-400">
-                  Ship code.
-                </span>{' '}
-                Land offers.
-              </h1>
+              <div className="space-y-3">
+                <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight leading-[1.08] text-zinc-900 dark:text-zinc-50">
+                  Plan exams. Ship code. Land offers.
+                </h1>
+                <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
+                  Cadence brings your semester study schedules, LeetCode &amp; GitHub
+                  habit verification, internship CRM, and fresher job discovery into
+                  one disciplined workspace powered by your own Gemini and Firecrawl
+                  API keys.
+                </p>
+              </div>
 
               {/* Interactive Visual Collage: Orbital Art + Live Mini Charts */}
-              <div className="relative rounded-3xl border border-stone-200 dark:border-zinc-700/80 bg-white/90 dark:bg-[#141418]/95 p-5 sm:p-6 shadow-md overflow-hidden">
+              <div className="relative rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-6 shadow-sm overflow-hidden">
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                   {/* Animated Orbital Vector Graphic */}
                   <div className="sm:col-span-5 flex items-center justify-center relative py-2">
@@ -244,29 +232,29 @@ export function LandingPage({
                         cx="110"
                         cy="110"
                         r="92"
-                        className="stroke-indigo-500/20 dark:stroke-indigo-400/20 animate-cadence-ring"
-                        strokeWidth="1.5"
+                        className="stroke-zinc-300 dark:stroke-zinc-700 animate-cadence-ring"
+                        strokeWidth="1.25"
                       />
                       <circle
                         cx="110"
                         cy="110"
                         r="68"
-                        className="stroke-emerald-500/35 dark:stroke-emerald-400/35 animate-cadence-dash"
-                        strokeWidth="1.5"
+                        className="stroke-zinc-400/70 dark:stroke-zinc-600 animate-cadence-dash"
+                        strokeWidth="1.25"
                       />
                       <circle
                         cx="110"
                         cy="110"
                         r="44"
-                        className="stroke-violet-500/40 dark:stroke-violet-400/40"
-                        strokeWidth="1.5"
+                        className="stroke-zinc-300 dark:stroke-zinc-700"
+                        strokeWidth="1.25"
                       />
-                      <circle cx="110" cy="18" r="6" className="fill-indigo-500" />
-                      <circle cx="178" cy="110" r="5" className="fill-emerald-500" />
-                      <circle cx="62" cy="160" r="5" className="fill-amber-500" />
+                      <circle cx="110" cy="18" r="4.5" className="fill-zinc-700 dark:fill-zinc-300" />
+                      <circle cx="178" cy="110" r="4.5" className="fill-emerald-600 dark:fill-emerald-400" />
+                      <circle cx="62" cy="160" r="4.5" className="fill-slate-500 dark:fill-slate-400" />
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#1B1B21] border border-stone-200 dark:border-zinc-700 shadow-sm flex items-center justify-center animate-cadence-float">
+                      <div className="w-14 h-14 rounded-2xl bg-[#FAF9F7] dark:bg-[#1B1B1F] border border-stone-200 dark:border-zinc-700 shadow-xs flex items-center justify-center animate-cadence-float">
                         <CadenceLogo className="w-8 h-8" />
                       </div>
                     </div>
@@ -274,10 +262,10 @@ export function LandingPage({
 
                   {/* Visual Chart + Activity Bars */}
                   <div className="sm:col-span-7 space-y-4">
-                    <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-4 space-y-3">
+                    <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-4 space-y-3">
                       <div className="flex items-center justify-between text-xs font-mono-num">
-                        <span className="text-zinc-500 dark:text-zinc-400">Weekly Momentum</span>
-                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <span className="text-zinc-600 dark:text-zinc-400">Weekly Momentum</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                           +94% Focus
                         </span>
                       </div>
@@ -285,7 +273,7 @@ export function LandingPage({
                         {BAR_HEIGHTS.map((h, i) => (
                           <div
                             key={i}
-                            className="flex-1 rounded-t-md bg-gradient-to-t from-indigo-600 to-indigo-400 dark:from-indigo-500 dark:to-emerald-400 transition-all duration-500 hover:opacity-80"
+                            className="flex-1 rounded-t-sm bg-zinc-800/80 dark:bg-zinc-300/80 transition-all duration-500 hover:bg-zinc-900 dark:hover:bg-white"
                             style={{ height: `${h}%` }}
                           />
                         ))}
@@ -293,17 +281,17 @@ export function LandingPage({
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-2.5 text-center">
-                        <Flame className="w-4 h-4 text-amber-500 mx-auto mb-1" />
+                      <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
+                        <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400 mx-auto mb-1" />
                         <div className="text-sm font-bold font-mono-num">72d</div>
                       </div>
-                      <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-2.5 text-center">
-                        <GitBranch className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                      <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
+                        <GitBranch className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto mb-1" />
                         <div className="text-sm font-bold font-mono-num">265</div>
                       </div>
-                      <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-2.5 text-center">
-                        <Sparkles className="w-4 h-4 text-indigo-500 mx-auto mb-1" />
-                        <div className="text-sm font-bold font-mono-num">AI</div>
+                      <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
+                        <Sparkles className="w-4 h-4 text-zinc-700 dark:text-zinc-300 mx-auto mb-1" />
+                        <div className="text-sm font-bold font-mono-num">BYOK</div>
                       </div>
                     </div>
                   </div>
@@ -315,7 +303,7 @@ export function LandingPage({
                   href="#planner-art"
                   className="inline-flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
                 >
-                  <span>Explore visuals</span>
+                  <span>See how it works</span>
                   <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
                 </a>
               </div>
@@ -326,8 +314,8 @@ export function LandingPage({
               className="lg:col-span-5 animate-cadence-fade-up"
               style={{ animationDelay: '0.1s' }}
             >
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-6 sm:p-7 shadow-lg space-y-5">
-                <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 dark:bg-[#1B1B21] border border-stone-200 dark:border-zinc-800">
+              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-7 shadow-sm space-y-5">
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => {
@@ -360,8 +348,15 @@ export function LandingPage({
 
                 <div>
                   <h2 className="text-lg font-semibold">
-                    {mode === 'signup' ? 'Create workspace' : 'Welcome back'}
+                    {mode === 'signup'
+                      ? 'Create your workspace'
+                      : 'Sign in to Cadence'}
                   </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {mode === 'signup'
+                      ? 'Get your private calendar, planner, coding tracker, and CRM.'
+                      : 'Access your saved study blocks, streaks, and applications.'}
+                  </p>
                 </div>
 
                 {error && (
@@ -382,7 +377,7 @@ export function LandingPage({
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Aditya Sinha"
-                        className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1B1B21] text-sm outline-none focus:ring-2 focus:ring-indigo-500/40"
+                        className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
                       />
                     </div>
                   )}
@@ -397,7 +392,7 @@ export function LandingPage({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@university.edu"
-                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1B1B21] text-sm outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
                     />
                   </div>
 
@@ -412,7 +407,7 @@ export function LandingPage({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
-                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1B1B21] text-sm outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
                     />
                   </div>
 
@@ -424,7 +419,7 @@ export function LandingPage({
                         className="w-full flex items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white py-1.5 cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-1.5">
-                          <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
+                          <KeyRound className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
                           API Keys &amp; Handles (Optional)
                         </span>
                         {showKeys ? (
@@ -435,7 +430,7 @@ export function LandingPage({
                       </button>
 
                       {showKeys && (
-                        <div className="mt-2 space-y-2.5 p-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1B1B21]">
+                        <div className="mt-2 space-y-2.5 p-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E]">
                           <input
                             type="password"
                             value={geminiApiKey}
@@ -474,7 +469,7 @@ export function LandingPage({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm shadow-indigo-500/25 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     <span>
                       {submitting
@@ -488,8 +483,8 @@ export function LandingPage({
                 </form>
 
                 <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <span>Private BYOK workspace</span>
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Isolated per-user storage and private API keys</span>
                 </div>
               </div>
             </div>
@@ -497,44 +492,80 @@ export function LandingPage({
         </section>
 
         {/* Section 2: Visual Calendar & AI Exam Schedule Art */}
-        <section id="planner-art" className="py-20 border-t border-stone-200/70 dark:border-zinc-800/70 space-y-8">
+        <section id="planner-art" className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-8">
           <ScrollReveal>
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
-                AI Calendar &amp; Study Blocks
-              </h2>
-              <span className="text-xs font-mono-num text-indigo-600 dark:text-indigo-400">
-                01 · TIMEBLOCKING
-              </span>
+              <div className="space-y-2 max-w-2xl">
+                <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                  01 · AI STUDY PLANNER
+                </span>
+                <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
+                  AI Calendar &amp; Study Blocks
+                </h2>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  Upload syllabus PDFs, past papers, and lecture playlists — Cadence
+                  schedules realistic study sessions and gap-day revisions side by side.
+                </p>
+              </div>
             </div>
           </ScrollReveal>
 
           <ScrollReveal delay={100}>
-            <div className="rounded-3xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-6 sm:p-8 shadow-md">
+            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 shadow-xs">
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 {[
-                  { day: 'MON', blocks: [{ t: 'OS Scheduling', h: 'h-24', c: 'bg-blue-500/20 border-blue-500 text-blue-600 dark:text-blue-300' }, { t: 'LeetCode Trees', h: 'h-16', c: 'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-300' }] },
-                  { day: 'TUE', blocks: [{ t: 'DBMS Revision', h: 'h-20', c: 'bg-indigo-500/20 border-indigo-500 text-indigo-700 dark:text-indigo-300' }, { t: 'Stripe OA', h: 'h-20', c: 'bg-violet-500/20 border-violet-500 text-violet-700 dark:text-violet-300' }] },
-                  { day: 'WED', blocks: [{ t: 'CN Lecture #4', h: 'h-28', c: 'bg-blue-500/20 border-blue-500 text-blue-600 dark:text-blue-300' }, { t: 'GitHub PR', h: 'h-14', c: 'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-300' }] },
-                  { day: 'THU', blocks: [{ t: 'PYQ Mock Test', h: 'h-24', c: 'bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300' }, { t: 'Vercel Apply', h: 'h-16', c: 'bg-rose-500/20 border-rose-500 text-rose-700 dark:text-rose-300' }] },
-                  { day: 'FRI', blocks: [{ t: 'Spaced Recall', h: 'h-20', c: 'bg-indigo-500/20 border-indigo-500 text-indigo-700 dark:text-indigo-300' }, { t: 'System Design', h: 'h-20', c: 'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-300' }] },
+                  {
+                    day: 'MON',
+                    blocks: [
+                      { t: 'OS Scheduling', h: 'h-24', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'LeetCode Trees', h: 'h-16', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                    ],
+                  },
+                  {
+                    day: 'TUE',
+                    blocks: [
+                      { t: 'DBMS Revision', h: 'h-20', c: 'bg-stone-500/10 border-stone-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Stripe OA', h: 'h-20', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
+                    ],
+                  },
+                  {
+                    day: 'WED',
+                    blocks: [
+                      { t: 'CN Lecture #4', h: 'h-28', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'GitHub PR', h: 'h-14', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                    ],
+                  },
+                  {
+                    day: 'THU',
+                    blocks: [
+                      { t: 'PYQ Mock Test', h: 'h-24', c: 'bg-amber-600/10 border-amber-600 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'Vercel Apply', h: 'h-16', c: 'bg-zinc-500/15 border-zinc-500 text-zinc-800 dark:text-zinc-200' },
+                    ],
+                  },
+                  {
+                    day: 'FRI',
+                    blocks: [
+                      { t: 'Spaced Recall', h: 'h-20', c: 'bg-slate-500/10 border-slate-500 text-zinc-800 dark:text-zinc-200' },
+                      { t: 'System Design', h: 'h-20', c: 'bg-emerald-600/10 border-emerald-600 text-zinc-800 dark:text-zinc-200' },
+                    ],
+                  },
                 ].map((col, cIdx) => (
                   <div
                     key={col.day}
-                    className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1B1B21] p-3 space-y-2.5"
+                    className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-3 space-y-2.5"
                   >
                     <div className="flex items-center justify-between text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
                       <span>{col.day}</span>
-                      <span className="w-2 h-2 rounded-full bg-indigo-500/60" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600" />
                     </div>
                     {col.blocks.map((b, bIdx) => (
                       <div
                         key={b.t}
-                        className={`${b.h} rounded-xl border-l-4 p-2.5 flex flex-col justify-between transition-transform duration-300 hover:scale-[1.02] ${b.c}`}
+                        className={`${b.h} rounded-lg border-l-4 p-2.5 flex flex-col justify-between transition-transform duration-300 hover:scale-[1.02] ${b.c}`}
                         style={{ animationDelay: `${(cIdx + bIdx) * 120}ms` }}
                       >
                         <span className="text-xs font-semibold">{b.t}</span>
-                        <span className="text-[10px] font-mono-num opacity-75">Auto-synced</span>
+                        <span className="text-[10px] font-mono-num opacity-70">Scheduled</span>
                       </div>
                     ))}
                   </div>
@@ -545,29 +576,33 @@ export function LandingPage({
         </section>
 
         {/* Section 3: Live Coding Charts & Heatmaps Art */}
-        <section id="charts-art" className="py-20 border-t border-stone-200/70 dark:border-zinc-800/70 space-y-8">
+        <section id="charts-art" className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-8">
           <ScrollReveal>
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                02 · CODING TELEMETRY
+              </span>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
                 Live Coding Charts &amp; Heatmaps
               </h2>
-              <span className="text-xs font-mono-num text-emerald-600 dark:text-emerald-400">
-                02 · TELEMETRY
-              </span>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                Track daily LeetCode difficulty progress and GitHub contributions in
+                real time, backed by pre-10 PM desktop warning alarms.
+              </p>
             </div>
           </ScrollReveal>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Donut + Difficulty Bars */}
             <ScrollReveal className="lg:col-span-5">
-              <div className="h-full rounded-3xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-6 flex flex-col justify-between gap-6">
+              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 flex flex-col justify-between gap-6">
                 <div className="flex items-center justify-between">
                   <div className="relative w-32 h-32">
                     <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                      <circle cx="60" cy="60" r="46" strokeWidth="12" className="stroke-stone-200 dark:stroke-zinc-800" fill="none" />
-                      <circle cx="60" cy="60" r="46" strokeWidth="12" strokeDasharray="160 289" strokeLinecap="round" className="stroke-emerald-500" fill="none" />
-                      <circle cx="60" cy="60" r="46" strokeWidth="12" strokeDasharray="85 289" strokeDashoffset="-168" strokeLinecap="round" className="stroke-amber-500" fill="none" />
-                      <circle cx="60" cy="60" r="46" strokeWidth="12" strokeDasharray="30 289" strokeDashoffset="-260" strokeLinecap="round" className="stroke-rose-500" fill="none" />
+                      <circle cx="60" cy="60" r="46" strokeWidth="11" className="stroke-stone-200 dark:stroke-zinc-800" fill="none" />
+                      <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="160 289" strokeLinecap="round" className="stroke-emerald-600 dark:stroke-emerald-500" fill="none" />
+                      <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="85 289" strokeDashoffset="-168" strokeLinecap="round" className="stroke-amber-600 dark:stroke-amber-500" fill="none" />
+                      <circle cx="60" cy="60" r="46" strokeWidth="11" strokeDasharray="30 289" strokeDashoffset="-260" strokeLinecap="round" className="stroke-rose-600 dark:stroke-rose-500" fill="none" />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
                       <span className="text-2xl font-bold font-mono-num">342</span>
@@ -577,9 +612,9 @@ export function LandingPage({
 
                   <div className="flex-1 pl-6 space-y-3">
                     {[
-                      { label: 'Easy', val: '158', w: 'w-4/5', c: 'bg-emerald-500' },
-                      { label: 'Medium', val: '142', w: 'w-3/5', c: 'bg-amber-500' },
-                      { label: 'Hard', val: '42', w: 'w-1/3', c: 'bg-rose-500' },
+                      { label: 'Easy', val: '158', w: 'w-4/5', c: 'bg-emerald-600 dark:bg-emerald-500' },
+                      { label: 'Medium', val: '142', w: 'w-3/5', c: 'bg-amber-600 dark:bg-amber-500' },
+                      { label: 'Hard', val: '42', w: 'w-1/3', c: 'bg-rose-600 dark:bg-rose-500' },
                     ].map((row) => (
                       <div key={row.label} className="space-y-1">
                         <div className="flex justify-between text-xs font-mono-num">
@@ -598,13 +633,13 @@ export function LandingPage({
                 <svg viewBox="0 0 360 70" className="w-full h-16" fill="none">
                   <path
                     d="M0 58 C 45 48, 70 25, 115 34 C 160 44, 195 14, 240 20 C 285 26, 320 8, 360 12"
-                    className="stroke-indigo-500"
-                    strokeWidth="3"
+                    className="stroke-zinc-700 dark:stroke-zinc-300"
+                    strokeWidth="2.5"
                     strokeLinecap="round"
                   />
                   <path
                     d="M0 58 C 45 48, 70 25, 115 34 C 160 44, 195 14, 240 20 C 285 26, 320 8, 360 12 L 360 70 L 0 70 Z"
-                    className="fill-indigo-500/10"
+                    className="fill-zinc-500/10"
                   />
                 </svg>
               </div>
@@ -612,14 +647,14 @@ export function LandingPage({
 
             {/* Full 18-Week Contribution Heatmap */}
             <ScrollReveal delay={120} className="lg:col-span-7">
-              <div className="h-full rounded-3xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-6 flex flex-col justify-between gap-6">
+              <div className="h-full rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 flex flex-col justify-between gap-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm font-semibold">
-                    <GitBranch className="w-4 h-4 text-emerald-500" />
+                    <GitBranch className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>Contribution Graph</span>
                   </div>
-                  <span className="text-xs font-mono-num text-emerald-600 dark:text-emerald-400">
-                    Active Streak
+                  <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                    18-Week Activity
                   </span>
                 </div>
 
@@ -628,16 +663,16 @@ export function LandingPage({
                     {HEATMAP_GRID.map((lvl, idx) => (
                       <div
                         key={idx}
-                        className={`aspect-square rounded-[4px] transition-transform duration-200 hover:scale-125 ${
+                        className={`aspect-square rounded-[3px] transition-transform duration-200 hover:scale-125 ${
                           lvl === 0
                             ? 'bg-stone-200 dark:bg-zinc-800'
                             : lvl === 1
-                            ? 'bg-emerald-300 dark:bg-emerald-900'
+                            ? 'bg-emerald-200 dark:bg-emerald-950'
                             : lvl === 2
-                            ? 'bg-emerald-400 dark:bg-emerald-700'
+                            ? 'bg-emerald-400/80 dark:bg-emerald-800'
                             : lvl === 3
-                            ? 'bg-emerald-500'
-                            : 'bg-emerald-600 dark:bg-emerald-400'
+                            ? 'bg-emerald-500/90 dark:bg-emerald-600'
+                            : 'bg-emerald-600 dark:bg-emerald-500'
                         }`}
                       />
                     ))}
@@ -654,31 +689,35 @@ export function LandingPage({
         </section>
 
         {/* Section 4: Placement Pipeline & Scraper Flow Art */}
-        <section id="pipeline-art" className="py-20 border-t border-stone-200/70 dark:border-zinc-800/70 space-y-8">
+        <section id="pipeline-art" className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80 space-y-8">
           <ScrollReveal>
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <span className="text-xs font-mono-num text-zinc-500 dark:text-zinc-400">
+                03 · PLACEMENT PIPELINE
+              </span>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">
                 Job Radar &amp; CRM Pipeline
               </h2>
-              <span className="text-xs font-mono-num text-amber-600 dark:text-amber-400">
-                03 · PLACEMENTS
-              </span>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                Match fresher and internship openings against your resume skills, then
+                move applications from Saved to Offer with OAs synced to your calendar.
+              </p>
             </div>
           </ScrollReveal>
 
           <ScrollReveal delay={100}>
-            <div className="rounded-3xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-6 sm:p-8 space-y-6">
+            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-6 sm:p-8 space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {[
-                  { stage: 'Saved', count: 14, color: 'border-zinc-500/50', dot: 'bg-zinc-400' },
-                  { stage: 'Applied', count: 9, color: 'border-blue-500/50', dot: 'bg-blue-500' },
-                  { stage: 'OA / Test', count: 4, color: 'border-amber-500/50', dot: 'bg-amber-500' },
-                  { stage: 'Interview', count: 3, color: 'border-indigo-500/50', dot: 'bg-indigo-500' },
-                  { stage: 'Offer', count: 1, color: 'border-emerald-500/60', dot: 'bg-emerald-500' },
+                  { stage: 'Saved', count: 14, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-zinc-400' },
+                  { stage: 'Applied', count: 9, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-slate-500' },
+                  { stage: 'OA / Test', count: 4, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-amber-600 dark:bg-amber-500' },
+                  { stage: 'Interview', count: 3, color: 'border-stone-300 dark:border-zinc-700', dot: 'bg-zinc-700 dark:bg-zinc-300' },
+                  { stage: 'Offer', count: 1, color: 'border-emerald-600/40 dark:border-emerald-700/60', dot: 'bg-emerald-600 dark:bg-emerald-500' },
                 ].map((col) => (
                   <div
                     key={col.stage}
-                    className={`rounded-2xl border ${col.color} bg-[#FAF9F7] dark:bg-[#1B1B21] p-4 space-y-3 hover:-translate-y-1 transition-transform duration-300`}
+                    className={`rounded-xl border ${col.color} bg-[#FAF9F7] dark:bg-[#1A1A1E] p-4 space-y-3 hover:-translate-y-1 transition-transform duration-300`}
                   >
                     <div className="flex items-center justify-between">
                       <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
@@ -696,11 +735,11 @@ export function LandingPage({
                   y1="18"
                   x2="740"
                   y2="18"
-                  className="stroke-indigo-500/50 animate-cadence-dash"
-                  strokeWidth="2.5"
+                  className="stroke-zinc-400 dark:stroke-zinc-600 animate-cadence-dash"
+                  strokeWidth="2"
                 />
                 {[60, 230, 400, 570, 740].map((cx) => (
-                  <circle key={cx} cx={cx} cy="18" r="5" className="fill-indigo-500" />
+                  <circle key={cx} cx={cx} cy="18" r="4.5" className="fill-zinc-700 dark:fill-zinc-300" />
                 ))}
               </svg>
             </div>
@@ -708,32 +747,32 @@ export function LandingPage({
         </section>
 
         {/* Section 5: Final Visual CTA */}
-        <section className="py-20 border-t border-stone-200/70 dark:border-zinc-800/70">
+        <section className="py-20 border-t border-stone-200/80 dark:border-zinc-800/80">
           <ScrollReveal>
-            <div className="rounded-3xl border border-stone-200 dark:border-zinc-700/80 bg-white dark:bg-[#141418] p-8 sm:p-12 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#FAF9F7] dark:bg-[#1B1B21] border border-stone-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-[#FAF9F7] dark:bg-[#1A1A1E] border border-stone-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
                   <CadenceLogo className="w-8 h-8" />
                 </div>
                 <div>
                   <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
-                    Ready to start?
+                    Ready to organize your semester and placement prep?
                   </h2>
                   <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Your keys · Your data</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Private multi-user accounts · Bring your own API keys</span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setMode('signup');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm shadow-indigo-500/25 transition inline-flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-3 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90 transition inline-flex items-center gap-2 cursor-pointer"
                 >
                   <span>Create Workspace</span>
                   <ArrowUp className="w-4 h-4" />
@@ -744,7 +783,7 @@ export function LandingPage({
                     setMode('signin');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="px-6 py-3 rounded-xl border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1B1B21] text-sm font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  className="px-6 py-3 rounded-xl border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                 >
                   Sign In
                 </button>
