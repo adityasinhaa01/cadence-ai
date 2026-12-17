@@ -22,6 +22,11 @@ data/
 *.sqlite
 *.sqlite3
 
+# Python venv & cache
+.venv/
+__pycache__/
+*.pyc
+
 # Logs
 logs/
 *.log

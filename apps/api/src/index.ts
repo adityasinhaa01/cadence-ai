@@ -12,6 +12,7 @@ import { habitRoutes } from './routes/habits.js';
 import { applicationRoutes } from './routes/applications.js';
 import { jobRoutes } from './routes/jobs.js';
 import { startHabitCron } from './services/verifiers.js';
+import { startJobSpyBridge } from './services/jobspyProcess.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
@@ -44,6 +45,7 @@ async function main() {
   await app.register(applicationRoutes);
   await app.register(jobRoutes);
   startHabitCron();
+  startJobSpyBridge();
 
   await app.listen({ port: PORT, host: '127.0.0.1' });
   app.log.info(`Cadence API listening on http://127.0.0.1:${PORT}`);
