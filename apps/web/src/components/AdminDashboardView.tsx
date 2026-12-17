@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock,
   Flame,
+  Trash2,
 } from 'lucide-react';
 import type {
   AdminOverviewDTO,
@@ -48,6 +49,7 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('overview');
   const [updatingRole, setUpdatingRole] = useState(false);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const loadOverview = async () => {
     setLoading(true);
@@ -103,6 +105,26 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
       setError(err instanceof Error ? err.message : 'Failed to update role');
     } finally {
       setUpdatingRole(false);
+    }
+  }
+
+  async function handleDeleteUser(userId: string) {
+    if (deletingUser) return;
+    setDeletingUser(true);
+    setError(null);
+    try {
+      await api.deleteAdminUser(userId);
+      setDetail(null);
+      setSelectedUserId(null);
+      const data = await api.getAdminOverview();
+      setOverview(data);
+      if (data.users.length > 0) {
+        setSelectedUserId(data.users[0].id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete user');
+    } finally {
+      setDeletingUser(false);
     }
   }
 
@@ -306,19 +328,31 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
                   </div>
 
                   {detail.user.id !== currentUserId && (
-                    <button
-                      type="button"
-                      disabled={updatingRole}
-                      onClick={() =>
-                        handleRoleChange(
-                          detail.user.id,
-                          detail.user.role === 'admin' ? 'user' : 'admin'
-                        )
-                      }
-                      className="text-xs px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
-                    >
-                      {detail.user.role === 'admin' ? 'Demote to User' : 'Make Admin'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={updatingRole || deletingUser}
+                        onClick={() =>
+                          handleRoleChange(
+                            detail.user.id,
+                            detail.user.role === 'admin' ? 'user' : 'admin'
+                          )
+                        }
+                        className="text-xs px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                      >
+                        {detail.user.role === 'admin' ? 'Demote to User' : 'Make Admin'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingUser || updatingRole}
+                        onClick={() => handleDeleteUser(detail.user.id)}
+                        className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer disabled:opacity-50"
+                        title="Permanently delete this user account and all their data"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {deletingUser ? 'Deleting...' : 'Delete Account'}
+                      </button>
+                    </div>
                   )}
                 </div>
 

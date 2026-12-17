@@ -117,6 +117,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ role }),
     }),
+  deleteAdminUser: (userId: string) =>
+    request<{ ok: boolean }>(`/admin/users/${userId}`, {
+      method: 'DELETE',
+    }),
 
   getCalendars: () => request<{ calendars: CalendarDTO[] }>('/calendars'),
   createCalendar: (data: { name: string; color: string; type: CalendarType }) =>

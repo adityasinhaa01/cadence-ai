@@ -266,4 +266,33 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     await db.update(users).set({ role: parsed.data.role }).where(eq(users.id, id));
     return { ok: true, role: parsed.data.role };
   });
+
+  app.delete('/api/admin/users/:id', async (req, reply) => {
+    const admin = await requireAdmin(req, reply);
+    if (!admin) return;
+
+    const { id } = req.params as { id: string };
+    if (id === admin.id) {
+      return reply
+        .status(400)
+        .send({ error: 'Cannot delete your own active admin account.' });
+    }
+
+    const [target] = await db.select().from(users).where(eq(users.id, id));
+    if (!target) {
+      return reply.status(404).send({ error: 'User not found' });
+    }
+
+    await db.delete(sessions).where(eq(sessions.userId, id));
+    await db.delete(settings).where(eq(settings.userId, id));
+    await db.delete(events).where(eq(events.userId, id));
+    await db.delete(calendars).where(eq(calendars.userId, id));
+    await db.delete(examPlans).where(eq(examPlans.userId, id));
+    await db.delete(habits).where(eq(habits.userId, id));
+    await db.delete(applications).where(eq(applications.userId, id));
+    await db.delete(scrapedJobs).where(eq(scrapedJobs.userId, id));
+    await db.delete(users).where(eq(users.id, id));
+
+    return { ok: true };
+  });
 }
