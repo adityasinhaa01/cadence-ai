@@ -445,8 +445,8 @@ export function App() {
         />
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden shrink-0 border-t border-stone-200 dark:border-zinc-800 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-md px-1 py-1.5 flex items-center justify-around gap-1 overflow-x-auto">
+      {/* Mobile Floating Pill Dock */}
+      <nav className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] rounded-full border border-stone-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-xl shadow-lg shadow-black/15 dark:shadow-black/50 px-2 py-1.5 flex items-center gap-1 overflow-x-auto">
         {MODULES.map((m) => {
           const Icon = m.icon;
           const active = activeModule === m.id;
@@ -455,17 +455,17 @@ export function App() {
               key={m.id}
               type="button"
               onClick={() => setActiveModule(m.id)}
-              className={`flex flex-col items-center justify-center px-2.5 py-1 rounded-lg min-w-[54px] transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
                 active
-                  ? 'text-zinc-900 dark:text-zinc-100 bg-stone-100 dark:bg-zinc-800'
-                  : 'text-zinc-500 dark:text-zinc-400'
+                  ? 'text-zinc-900 dark:text-zinc-100 bg-stone-200/80 dark:bg-zinc-800 shadow-2xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
               }`}
             >
               <Icon
                 className="w-4 h-4"
                 style={active ? { color: 'var(--accent-color)' } : undefined}
               />
-              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[60px]">
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[56px]">
                 {m.label.split(' ')[0]}
               </span>
             </button>
