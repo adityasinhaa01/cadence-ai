@@ -8,6 +8,12 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations');
+}
+app.commandLine.appendSwitch('force-color-profile', 'srgb');
+
 function resolveAppIconPath(): string | undefined {
   const packaged = path.join(__dirname, '../build/icon.png');
   if (fs.existsSync(packaged)) return packaged;
