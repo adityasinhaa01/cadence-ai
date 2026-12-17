@@ -67,13 +67,16 @@ function ScrollReveal({
   );
 }
 
-const HEATMAP_GRID = [
+const HEATMAP_PATTERN = [
   0, 2, 3, 1, 0, 2, 4, 3, 1, 0, 2, 3, 4, 2, 1, 3, 4, 2,
   1, 3, 4, 2, 1, 3, 2, 0, 2, 3, 4, 1, 2, 3, 2, 4, 3, 1,
   2, 0, 2, 4, 3, 1, 2, 3, 4, 2, 1, 0, 3, 4, 2, 1, 3, 4,
   0, 1, 3, 2, 4, 3, 1, 2, 0, 3, 4, 2, 1, 2, 3, 4, 2, 3,
   1, 2, 4, 3, 2, 0, 3, 4, 2, 1, 3, 4, 2, 1, 0, 2, 4, 4,
 ];
+const HEATMAP_GRID = Array.from({ length: 36 * 7 }, (_, i) =>
+  HEATMAP_PATTERN[(i * 7 + (i % 5)) % HEATMAP_PATTERN.length]
+);
 
 const BAR_HEIGHTS = [38, 62, 48, 76, 54, 88, 68, 94, 72, 85, 64, 96];
 
@@ -660,16 +663,19 @@ export function LandingPage({
                     <span>Contribution Graph</span>
                   </div>
                   <span className="text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
-                    18-Week Activity
+                    36-Week Activity
                   </span>
                 </div>
 
                 <div className="overflow-x-auto py-1">
-                  <div className="grid grid-cols-18 gap-1.5 min-w-[440px]">
+                  <div
+                    className="grid gap-1 min-w-[460px]"
+                    style={{ gridTemplateColumns: 'repeat(36, minmax(0, 1fr))' }}
+                  >
                     {HEATMAP_GRID.map((lvl, idx) => (
                       <div
                         key={idx}
-                        className={`aspect-square rounded-[3px] transition-transform duration-200 hover:scale-125 ${
+                        className={`aspect-square rounded-[2px] transition-transform duration-200 hover:scale-125 ${
                           lvl === 0
                             ? 'bg-stone-200 dark:bg-zinc-800'
                             : lvl === 1
