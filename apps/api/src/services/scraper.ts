@@ -628,6 +628,71 @@ async function fetchLocalIndiaBridge(
   }
 }
 
+async function fetchFirecrawlSearch(
+  firecrawlApiKey: string,
+  userSkills: string[]
+): Promise<RawJobCandidate[]> {
+  const key = (firecrawlApiKey || process.env.FIRECRAWL_API_KEY || '').trim();
+  if (!key) return [];
+
+  const skillSuffix =
+    userSkills.length > 0 ? ` ${userSkills.slice(0, 3).join(' ')}` : '';
+  const queries = [
+    `software engineer intern India${skillSuffix}`,
+    `fresher software developer hiring${skillSuffix}`,
+  ];
+
+  const all: RawJobCandidate[] = [];
+  for (const q of queries) {
+    try {
+      const res = await fetch('https://api.firecrawl.dev/v1/search', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          query: q,
+          limit: 10,
+          tbs: 'qdr:w', // past week
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        data?: Array<{
+          url?: string;
+          title?: string;
+          description?: string;
+        }>;
+      };
+      for (const item of json.data || []) {
+        if (!item.url || !item.title) continue;
+        let company = 'Web Search';
+        try {
+          company = new URL(item.url).hostname.replace(/^www\./, '');
+        } catch {
+          // ignore
+        }
+        all.push({
+          company,
+          role: item.title.slice(0, 120),
+          location: /india/i.test(`${item.title} ${item.description || ''}`)
+            ? 'India'
+            : 'Remote / Global',
+          source: 'firecrawl-search',
+          url: item.url,
+          tags: item.description ? item.description.slice(0, 80) : q,
+          postedAt: new Date().toISOString(),
+        });
+      }
+    } catch {
+      // skip failing query
+    }
+  }
+  return all;
+}
+
 async function fetchFirecrawlCareers(
   firecrawlApiKey: string,
   firecrawlUrls: string[]
@@ -831,6 +896,15 @@ export function startBackgroundScrape(
     { name: 'Lever: Palantir', run: () => fetchLeverBoard('palantir', 'Palantir') },
     { name: 'JobSpy Bridge (India Intern)', run: () => fetchLocalIndiaBridge('software intern', 'internship') },
     { name: 'JobSpy Bridge (India Fresher)', run: () => fetchLocalIndiaBridge('software developer fresher', 'fulltime') },
+    ...(options?.firecrawlApiKey
+      ? [
+          {
+            name: 'Firecrawl (Web Search)',
+            run: () =>
+              fetchFirecrawlSearch(options.firecrawlApiKey!, userSkills),
+          },
+        ]
+      : []),
     ...(options?.firecrawlApiKey && (options.firecrawlUrls?.length || 0) > 0
       ? [
           {
