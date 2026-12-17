@@ -14,6 +14,8 @@ const DEFAULT_SETTINGS: AppSettingsDTO = {
   githubUsername: '',
   habitWarningTime: '22:00',
   resumeSkills: '',
+  firecrawlApiKey: '',
+  firecrawlUrls: '',
 };
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
@@ -35,6 +37,11 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       githubUsername: map.githubUsername ?? DEFAULT_SETTINGS.githubUsername,
       habitWarningTime: map.habitWarningTime || DEFAULT_SETTINGS.habitWarningTime,
       resumeSkills: map.resumeSkills ?? DEFAULT_SETTINGS.resumeSkills,
+      firecrawlApiKey:
+        map.firecrawlApiKey ??
+        process.env.FIRECRAWL_API_KEY ??
+        DEFAULT_SETTINGS.firecrawlApiKey,
+      firecrawlUrls: map.firecrawlUrls ?? DEFAULT_SETTINGS.firecrawlUrls,
     };
     return { settings: result };
   });

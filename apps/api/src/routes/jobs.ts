@@ -48,16 +48,25 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/jobs/scrape', async () => {
-    const [skillRow] = await db
-      .select()
-      .from(settings)
-      .where(eq(settings.key, 'resumeSkills'));
-    const userSkills = (skillRow?.value || '')
+    const settingRows = await db.select().from(settings);
+    const map: Record<string, string> = {};
+    for (const r of settingRows) map[r.key] = r.value;
+
+    const userSkills = (map.resumeSkills || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const firecrawlApiKey =
+      map.firecrawlApiKey || process.env.FIRECRAWL_API_KEY || '';
+    const firecrawlUrls = (map.firecrawlUrls || '')
+      .split(/\r?\n|,/)
+      .map((u) => u.trim())
+      .filter((u) => u.startsWith('http'));
 
-    const status = startBackgroundScrape(userSkills);
+    const status = startBackgroundScrape(userSkills, {
+      firecrawlApiKey,
+      firecrawlUrls,
+    });
     return { started: true, status };
   });
 

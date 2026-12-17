@@ -591,9 +591,16 @@ async function fetchLeverBoard(slug: string, company: string): Promise<RawJobCan
   }
 }
 
-async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
-  const url = process.env.LOCAL_JOB_SCRAPER_URL;
-  if (!url) return [];
+async function fetchLocalIndiaBridge(
+  query = 'software intern',
+  jobType = 'internship'
+): Promise<RawJobCandidate[]> {
+  const baseUrl =
+    process.env.LOCAL_JOB_SCRAPER_URL || 'http://127.0.0.1:8000/jobs/search';
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  const url = `${baseUrl}${sep}q=${encodeURIComponent(
+    query
+  )}&location=India&country=India&job_type=${encodeURIComponent(jobType)}`;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return [];
@@ -611,14 +618,102 @@ async function fetchLocalIndiaBridge(): Promise<RawJobCandidate[]> {
       company: j.company || 'Startup',
       role: j.title || 'Software Intern',
       location: j.location || 'India / Remote',
-      source: j.source || 'india-scraper',
-      url: j.url || url,
+      source: j.source || 'jobspy',
+      url: j.url || baseUrl,
       tags: Array.isArray(j.skills) ? j.skills.slice(0, 5).join(', ') : '',
       postedAt: safeIsoDate(j.postedAt),
     }));
   } catch {
     return [];
   }
+}
+
+async function fetchFirecrawlCareers(
+  firecrawlApiKey: string,
+  firecrawlUrls: string[]
+): Promise<RawJobCandidate[]> {
+  const key = (firecrawlApiKey || process.env.FIRECRAWL_API_KEY || '').trim();
+  if (!key || firecrawlUrls.length === 0) return [];
+
+  const all: RawJobCandidate[] = [];
+  for (const targetUrl of firecrawlUrls.slice(0, 10)) {
+    try {
+      const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          url: targetUrl,
+          formats: ['extract'],
+          extract: {
+            prompt:
+              'Extract all open software engineering, internship, fresher, or new-grad job listings from this career page.',
+            schema: {
+              type: 'object',
+              properties: {
+                jobs: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      role: { type: 'string' },
+                      company: { type: 'string' },
+                      location: { type: 'string' },
+                      url: { type: 'string' },
+                      tags: { type: 'string' },
+                    },
+                    required: ['role'],
+                  },
+                },
+              },
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        data?: {
+          extract?: {
+            jobs?: Array<{
+              role?: string;
+              company?: string;
+              location?: string;
+              url?: string;
+              tags?: string;
+            }>;
+          };
+        };
+      };
+
+      const extracted = json.data?.extract?.jobs || [];
+      let fallbackCompany = 'Career Page';
+      try {
+        fallbackCompany = new URL(targetUrl).hostname.replace(/^www\./, '');
+      } catch {
+        // ignore
+      }
+
+      for (const j of extracted) {
+        if (!j.role) continue;
+        all.push({
+          company: j.company || fallbackCompany,
+          role: j.role.trim(),
+          location: j.location || 'Remote / On-site',
+          source: 'firecrawl',
+          url: j.url && j.url.startsWith('http') ? j.url : targetUrl,
+          tags: j.tags || 'Firecrawl Career Page',
+          postedAt: new Date().toISOString(),
+        });
+      }
+    } catch {
+      // skip failing URL
+    }
+  }
+  return all;
 }
 
 function filterAndScoreBatch(
@@ -690,7 +785,10 @@ async function persistNewJobs(
   return added;
 }
 
-export function startBackgroundScrape(userSkills: string[]): ScrapeStatus {
+export function startBackgroundScrape(
+  userSkills: string[],
+  options?: { firecrawlApiKey?: string; firecrawlUrls?: string[] }
+): ScrapeStatus {
   if (scrapeStatus.isRunning) {
     return getScrapeStatus();
   }
@@ -731,7 +829,20 @@ export function startBackgroundScrape(userSkills: string[]): ScrapeStatus {
     { name: 'Greenhouse: Postman', run: () => fetchGreenhouseBoard('postman', 'Postman') },
     { name: 'Lever: Plaid', run: () => fetchLeverBoard('plaid', 'Plaid') },
     { name: 'Lever: Palantir', run: () => fetchLeverBoard('palantir', 'Palantir') },
-    { name: 'Local India Bridge', run: () => fetchLocalIndiaBridge() },
+    { name: 'JobSpy Bridge (India Intern)', run: () => fetchLocalIndiaBridge('software intern', 'internship') },
+    { name: 'JobSpy Bridge (India Fresher)', run: () => fetchLocalIndiaBridge('software developer fresher', 'fulltime') },
+    ...(options?.firecrawlApiKey && (options.firecrawlUrls?.length || 0) > 0
+      ? [
+          {
+            name: 'Firecrawl (Target Careers)',
+            run: () =>
+              fetchFirecrawlCareers(
+                options.firecrawlApiKey!,
+                options.firecrawlUrls!
+              ),
+          },
+        ]
+      : []),
   ];
 
   stopRequested = false;

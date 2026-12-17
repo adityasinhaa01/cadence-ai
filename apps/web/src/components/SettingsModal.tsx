@@ -186,6 +186,43 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
 
           <div className="h-px bg-slate-200 dark:bg-slate-800" />
 
+          {/* Firecrawl & Job Scraper */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Job Scraper & Firecrawl (Optional)
+            </h4>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Firecrawl API Key
+              </label>
+              <input
+                type="password"
+                value={form.firecrawlApiKey}
+                onChange={(e) =>
+                  setForm({ ...form, firecrawlApiKey: e.target.value })
+                }
+                placeholder="fc-..."
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Target Career Page URLs (one per line)
+              </label>
+              <textarea
+                rows={2}
+                value={form.firecrawlUrls}
+                onChange={(e) =>
+                  setForm({ ...form, firecrawlUrls: e.target.value })
+                }
+                placeholder={'https://razorpay.com/jobs/\nhttps://www.zomato.com/careers'}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
           {/* Coding & Habit Alarms */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">

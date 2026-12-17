@@ -73,6 +73,8 @@ export interface AppSettingsDTO {
   githubUsername: string;
   habitWarningTime: string;
   resumeSkills: string;
+  firecrawlApiKey: string;
+  firecrawlUrls: string;
 }
 
 export const CreateCalendarSchema = z.object({
@@ -126,6 +128,8 @@ export const UpdateSettingsSchema = z.object({
   githubUsername: z.string().max(80).optional(),
   habitWarningTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   resumeSkills: z.string().max(2000).optional(),
+  firecrawlApiKey: z.string().max(200).optional(),
+  firecrawlUrls: z.string().max(5000).optional(),
 });
 
 export const ACCENT_COLORS: Record<

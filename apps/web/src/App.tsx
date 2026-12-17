@@ -38,6 +38,8 @@ const DEFAULT_SETTINGS: AppSettingsDTO = {
   githubUsername: '',
   habitWarningTime: '22:00',
   resumeSkills: '',
+  firecrawlApiKey: '',
+  firecrawlUrls: '',
 };
 
 export function App() {
@@ -299,6 +301,8 @@ export function App() {
           <JobScraperView
             jobs={jobs}
             resumeSkills={settings.resumeSkills}
+            hasFirecrawlKey={Boolean(settings.firecrawlApiKey)}
+            onOpenSettings={() => setSettingsModalOpen(true)}
             onRefreshAll={loadAll}
           />
         ) : (

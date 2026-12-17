@@ -18,6 +18,8 @@ import { api } from '../lib/api';
 interface JobScraperViewProps {
   jobs: ScrapedJobDTO[];
   resumeSkills: string;
+  hasFirecrawlKey?: boolean;
+  onOpenSettings?: () => void;
   onRefreshAll: () => Promise<void>;
 }
 
@@ -55,6 +57,8 @@ function toggleInList<T>(list: T[], val: T): T[] {
 export function JobScraperView({
   jobs,
   resumeSkills,
+  hasFirecrawlKey,
+  onOpenSettings,
   onRefreshAll,
 }: JobScraperViewProps) {
   const [scraping, setScraping] = useState(false);
@@ -300,6 +304,17 @@ export function JobScraperView({
                 disabled={uploadingResume}
               />
             </label>
+
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-3 py-1.5 rounded-lg text-[12px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                title="Configure Firecrawl API Key & Target Career URLs"
+              >
+                {hasFirecrawlKey ? 'Firecrawl ✓' : 'Firecrawl'}
+              </button>
+            )}
 
             {scraping || scrapeProgress?.isRunning ? (
               <button
