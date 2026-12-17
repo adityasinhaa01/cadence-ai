@@ -8,20 +8,7 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 
-if (process.platform === 'linux') {
-  const isWayland =
-    Boolean(process.env.WAYLAND_DISPLAY) ||
-    process.env.XDG_SESSION_TYPE === 'wayland';
-  if (isWayland) {
-    app.commandLine.appendSwitch(
-      'enable-features',
-      'UseOzonePlatform,WaylandWindowDecorations'
-    );
-    app.commandLine.appendSwitch('ozone-platform', 'wayland');
-  } else {
-    app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
-  }
-}
+app.commandLine.appendSwitch('high-dpi-support', '1');
 app.commandLine.appendSwitch('force-color-profile', 'srgb');
 
 function resolveAppIconPath(): string | undefined {
