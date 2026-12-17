@@ -30,6 +30,7 @@ export function initDatabase(): void {
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       initials TEXT NOT NULL DEFAULT 'U',
+      role TEXT NOT NULL DEFAULT 'user',
       created_at TEXT NOT NULL
     );
 
@@ -269,6 +270,22 @@ export function initDatabase(): void {
       sqlite.exec(`ALTER TABLE ${tbl} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'legacy-local'`);
     }
     sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_${tbl}_user_id ON ${tbl}(user_id)`);
+  }
+
+  const userCols = sqlite.prepare(`PRAGMA table_info(users)`).all() as { name: string }[];
+  if (!userCols.some((c) => c.name === 'role')) {
+    sqlite.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`);
+  }
+  const adminCount = sqlite
+    .prepare(`SELECT COUNT(*) as count FROM users WHERE role = 'admin'`)
+    .get() as { count: number };
+  if (adminCount.count === 0) {
+    const firstUser = sqlite
+      .prepare(`SELECT id FROM users ORDER BY created_at ASC LIMIT 1`)
+      .get() as { id: string } | undefined;
+    if (firstUser) {
+      sqlite.prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(firstUser.id);
+    }
   }
 
   seedDefaultsIfEmpty();

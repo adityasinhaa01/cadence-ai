@@ -362,12 +362,74 @@ export interface ScrapedJobDTO {
 
 // --- Multi-User Auth ---
 
+export type UserRole = 'admin' | 'user';
+
 export interface UserDTO {
   id: string;
   name: string;
   email: string;
   initials: string;
+  role: UserRole;
   createdAt: string;
+}
+
+export interface AdminUserSummaryDTO {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+  role: UserRole;
+  createdAt: string;
+  lastActiveAt: string;
+  hasGeminiKey: boolean;
+  hasFirecrawlKey: boolean;
+  leetcodeUsername: string;
+  githubUsername: string;
+  calendarsCount: number;
+  eventsCount: number;
+  completedEventsCount: number;
+  examPlansCount: number;
+  habitsCount: number;
+  maxStreak: number;
+  applicationsCount: number;
+  applicationsByStage: Record<string, number>;
+  scrapedJobsCount: number;
+  savedJobsCount: number;
+}
+
+export interface AdminOverviewDTO {
+  totals: {
+    users: number;
+    events: number;
+    examPlans: number;
+    habits: number;
+    applications: number;
+    scrapedJobs: number;
+    geminiConfiguredUsers: number;
+    firecrawlConfiguredUsers: number;
+  };
+  users: AdminUserSummaryDTO[];
+}
+
+export interface AdminUserDetailDTO {
+  user: UserDTO;
+  settings: {
+    theme: string;
+    accentColor: string;
+    geminiModel: string;
+    hasGeminiKey: boolean;
+    hasFirecrawlKey: boolean;
+    leetcodeUsername: string;
+    githubUsername: string;
+    habitWarningTime: string;
+    resumeSkills: string;
+  };
+  calendars: CalendarDTO[];
+  events: CalendarEventDTO[];
+  examPlans: ExamPlanDTO[];
+  habits: HabitDTO[];
+  applications: ApplicationDTO[];
+  scrapedJobs: ScrapedJobDTO[];
 }
 
 export interface AuthResponseDTO {

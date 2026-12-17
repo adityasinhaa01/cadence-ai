@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { eq, and, gt } from 'drizzle-orm';
-import type { AppSettingsDTO, UserDTO } from '@cadence/shared';
+import type { AppSettingsDTO, UserDTO, UserRole } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { calendars, sessions, settings, users } from '../db/schema.js';
 
@@ -71,12 +71,17 @@ export async function getUserFromRequest(req: FastifyRequest): Promise<UserDTO |
       name: users.name,
       email: users.email,
       initials: users.initials,
+      role: users.role,
       createdAt: users.createdAt,
     })
     .from(users)
     .where(eq(users.id, session.userId));
 
-  return user ?? null;
+  if (!user) return null;
+  return {
+    ...user,
+    role: (user.role === 'admin' ? 'admin' : 'user') as UserRole,
+  };
 }
 
 export async function requireUser(
@@ -86,6 +91,19 @@ export async function requireUser(
   const user = await getUserFromRequest(req);
   if (!user) {
     reply.status(401).send({ error: 'Authentication required. Please sign in.' });
+    return null;
+  }
+  return user;
+}
+
+export async function requireAdmin(
+  req: FastifyRequest,
+  reply: FastifyReply
+): Promise<UserDTO | null> {
+  const user = await requireUser(req, reply);
+  if (!user) return null;
+  if (user.role !== 'admin') {
+    reply.status(403).send({ error: 'Admin access required.' });
     return null;
   }
   return user;

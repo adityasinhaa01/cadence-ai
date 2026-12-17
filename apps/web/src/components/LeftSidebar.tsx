@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Plus,
   Check,
+  ShieldCheck,
 } from 'lucide-react';
 import type {
   ApplicationDTO,
@@ -24,13 +25,15 @@ export type ActiveModule =
   | 'exam_planner'
   | 'habit_alarm'
   | 'crm'
-  | 'scraper';
+  | 'scraper'
+  | 'admin';
 
 interface LeftSidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   activeModule: ActiveModule;
   onSelectModule: (m: ActiveModule) => void;
+  isAdmin?: boolean;
   calendars: CalendarDTO[];
   examPlans: ExamPlanDTO[];
   habits: HabitDTO[];
@@ -58,6 +61,7 @@ export function LeftSidebar({
   onToggleCollapse,
   activeModule,
   onSelectModule,
+  isAdmin,
   calendars,
   examPlans,
   habits,
@@ -158,6 +162,25 @@ export function LeftSidebar({
             </button>
           );
         })}
+
+        {isAdmin && (
+          <button
+            onClick={() => onSelectModule('admin')}
+            className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer mt-1 ${
+              activeModule === 'admin'
+                ? 'bg-white dark:bg-zinc-800/90 text-zinc-900 dark:text-zinc-100 font-medium shadow-2xs border border-stone-200/90 dark:border-zinc-700/80'
+                : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span className="text-[13px] truncate">Admin Console</span>
+            </span>
+            <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+              Admin
+            </span>
+          </button>
+        )}
       </nav>
 
       <div className="mx-3 my-3 h-px bg-stone-200 dark:bg-zinc-800" />

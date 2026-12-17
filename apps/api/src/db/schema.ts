@@ -6,6 +6,7 @@ export const users = sqliteTable('users', {
   email: text('email').notNull(),
   passwordHash: text('password_hash').notNull(),
   initials: text('initials').notNull().default('U'),
+  role: text('role').notNull().default('user'),
   createdAt: text('created_at').notNull(),
 });
 

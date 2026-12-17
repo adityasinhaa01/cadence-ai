@@ -1,4 +1,4 @@
-import { GraduationCap, Terminal, Briefcase, Search, ArrowLeft } from 'lucide-react';
+import { GraduationCap, Terminal, Briefcase, Search, ShieldCheck, ArrowLeft } from 'lucide-react';
 import type { ActiveModule } from './LeftSidebar';
 
 interface ModulePlaceholderProps {
@@ -38,6 +38,14 @@ const META = {
     color: 'text-amber-500',
     description:
       'Scrapes open fresher, intern, and new-grad IT roles from public job boards and ATS feeds, filters out senior roles using Gemini, and lets you Save to CRM or Schedule Apply in 1 click.',
+  },
+  admin: {
+    title: 'Admin Platform Console',
+    milestone: 'Admin',
+    icon: ShieldCheck,
+    color: 'text-indigo-500',
+    description:
+      'Admin-only platform console for inspecting user accounts, tracking metrics, coding streaks, exam plans, and job applications.',
   },
 } as const;
 

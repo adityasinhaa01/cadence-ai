@@ -44,6 +44,11 @@ const JobScraperView = lazy(() =>
 const TodoListView = lazy(() =>
   import('./components/TodoListView').then((m) => ({ default: m.TodoListView }))
 );
+const AdminDashboardView = lazy(() =>
+  import('./components/AdminDashboardView').then((m) => ({
+    default: m.AdminDashboardView,
+  }))
+);
 
 const DEFAULT_SETTINGS: AppSettingsDTO = {
   theme: 'light',
@@ -322,6 +327,7 @@ export function App() {
           onToggleCollapse={() => setLeftCollapsed((c) => !c)}
           activeModule={activeModule}
           onSelectModule={setActiveModule}
+          isAdmin={currentUser.role === 'admin'}
           calendars={calendars}
           examPlans={examPlans}
           habits={habits}
@@ -400,6 +406,8 @@ export function App() {
             onOpenSettings={() => setSettingsModalOpen(true)}
             onRefreshAll={loadAll}
           />
+        ) : activeModule === 'admin' && currentUser.role === 'admin' ? (
+          <AdminDashboardView currentUserId={currentUser.id} />
         ) : (
           <ModulePlaceholder
             module={activeModule}

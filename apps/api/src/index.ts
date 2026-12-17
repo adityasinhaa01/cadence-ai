@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { initDatabase } from './db/index.js';
 import { authRoutes } from './routes/auth.js';
+import { adminRoutes } from './routes/admin.js';
 import { calendarRoutes } from './routes/calendars.js';
 import { eventRoutes } from './routes/events.js';
 import { settingsRoutes } from './routes/settings.js';
@@ -39,6 +40,7 @@ async function main() {
   }));
 
   await app.register(authRoutes);
+  await app.register(adminRoutes);
   await app.register(calendarRoutes);
   await app.register(eventRoutes);
   await app.register(settingsRoutes);

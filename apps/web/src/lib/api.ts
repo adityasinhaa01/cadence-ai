@@ -1,4 +1,6 @@
 import type {
+  AdminOverviewDTO,
+  AdminUserDetailDTO,
   ApplicationDTO,
   ApplicationStage,
   AppSettingsDTO,
@@ -16,6 +18,7 @@ import type {
   ScrapedJobDTO,
   StudySourceType,
   UserDTO,
+  UserRole,
 } from '@cadence/shared';
 
 const BASE = '/api';
@@ -105,6 +108,15 @@ export const api = {
     }),
   getMe: () => request<{ user: UserDTO }>('/auth/me'),
   signOut: () => request<{ ok: boolean }>('/auth/signout', { method: 'POST' }),
+
+  getAdminOverview: () => request<AdminOverviewDTO>('/admin/overview'),
+  getAdminUserDetail: (userId: string) =>
+    request<AdminUserDetailDTO>(`/admin/users/${userId}`),
+  updateAdminUserRole: (userId: string, role: UserRole) =>
+    request<{ ok: boolean; role: UserRole }>(`/admin/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
 
   getCalendars: () => request<{ calendars: CalendarDTO[] }>('/calendars'),
   createCalendar: (data: { name: string; color: string; type: CalendarType }) =>

@@ -33,6 +33,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     const id = `usr-${crypto.randomUUID()}`;
     const initials = makeInitials(parsed.data.name);
+    const role = isFirstUser ? ('admin' as const) : ('user' as const);
     const createdAt = new Date().toISOString();
 
     await db.insert(users).values({
@@ -41,6 +42,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       email,
       passwordHash: hashPassword(parsed.data.password),
       initials,
+      role,
       createdAt,
     });
 
@@ -57,7 +59,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     const token = await createSession(id);
     return reply.status(201).send({
-      user: { id, name: parsed.data.name, email, initials, createdAt },
+      user: { id, name: parsed.data.name, email, initials, role, createdAt },
       token,
     });
   });
@@ -81,6 +83,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         name: user.name,
         email: user.email,
         initials: user.initials,
+        role: user.role === 'admin' ? 'admin' : 'user',
         createdAt: user.createdAt,
       },
       token,
