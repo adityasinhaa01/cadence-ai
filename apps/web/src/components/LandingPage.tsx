@@ -17,7 +17,6 @@ import {
   Monitor,
   Terminal,
   Laptop,
-  Server,
 } from 'lucide-react';
 import type { UserDTO, ThemeMode } from '@cadence/shared';
 import { api, setAuthToken } from '../lib/api';
@@ -110,13 +109,6 @@ export function LandingPage({
   const isDesktopApp = Boolean(
     typeof window !== 'undefined' && window.cadenceDesktop?.isElectron
   );
-  const [serverUrl, setServerUrl] = useState(() => {
-    try {
-      return localStorage.getItem('cadence_api_url') || '';
-    } catch {
-      return '';
-    }
-  });
 
   useEffect(() => {
     const onScroll = () => {
@@ -501,34 +493,6 @@ export function LandingPage({
                           </div>
                         </div>
                       )}
-                    </div>
-                  )}
-
-                  {isDesktopApp && (
-                    <div>
-                      <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        <Server className="w-3.5 h-3.5 text-zinc-500" />
-                        Hostinger Backend URL (Optional)
-                      </label>
-                      <input
-                        type="url"
-                        value={serverUrl}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setServerUrl(val);
-                          try {
-                            if (val.trim()) {
-                              localStorage.setItem('cadence_api_url', val.trim());
-                            } else {
-                              localStorage.removeItem('cadence_api_url');
-                            }
-                          } catch {
-                            // ignore storage errors
-                          }
-                        }}
-                        placeholder="https://api.yourdomain.com"
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-xs font-mono-num outline-none focus:ring-2 focus:ring-zinc-400/40"
-                      />
                     </div>
                   )}
 
