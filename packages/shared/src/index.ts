@@ -248,6 +248,35 @@ export interface HabitAlarmDTO {
   triggeredAt: string;
 }
 
+export interface HeatmapDayDTO {
+  date: string; // YYYY-MM-DD
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface LeetCodeStatsDTO {
+  username: string;
+  totalSolved: number;
+  easySolved: number;
+  easyTotal: number;
+  mediumSolved: number;
+  mediumTotal: number;
+  hardSolved: number;
+  hardTotal: number;
+  heatmap: HeatmapDayDTO[];
+}
+
+export interface GitHubStatsDTO {
+  username: string;
+  totalContributions: number;
+  heatmap: HeatmapDayDTO[];
+}
+
+export interface CodingAnalyticsDTO {
+  leetcode: LeetCodeStatsDTO | null;
+  github: GitHubStatsDTO | null;
+}
+
 export const CreateHabitSchema = z.object({
   name: z.string().min(1).max(100),
   targetCount: z.number().int().min(1).max(50).default(1),

@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import cron from 'node-cron';
 import { eq } from 'drizzle-orm';
-import type { HabitAlarmDTO } from '@cadence/shared';
+import type {
+  CodingAnalyticsDTO,
+  GitHubStatsDTO,
+  HabitAlarmDTO,
+  HeatmapDayDTO,
+  LeetCodeStatsDTO,
+} from '@cadence/shared';
 import { db } from '../db/index.js';
 import { habits, settings } from '../db/schema.js';
 
@@ -324,4 +330,175 @@ export function startHabitCron(): void {
       console.error('Habit cron error:', err)
     );
   });
+}
+
+function buildLastNDaysGrid(
+  countsByDate: Map<string, number>,
+  days = 182
+): HeatmapDayDTO[] {
+  const result: HeatmapDayDTO[] = [];
+  const today = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+      d.getDate()
+    )}`;
+    const count = countsByDate.get(key) || 0;
+    const level: 0 | 1 | 2 | 3 | 4 =
+      count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4;
+    result.push({ date: key, count, level });
+  }
+  return result;
+}
+
+export async function fetchLeetCodeAnalytics(
+  username: string
+): Promise<LeetCodeStatsDTO | null> {
+  const clean = username.trim();
+  if (!clean) return null;
+
+  try {
+    const res = await fetch('https://leetcode.com/graphql', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Cadence-App/0.1',
+        Referer: 'https://leetcode.com',
+      },
+      body: JSON.stringify({
+        query: `query userAnalytics($username: String!) {
+          allQuestionsCount {
+            difficulty
+            count
+          }
+          matchedUser(username: $username) {
+            submitStats {
+              acSubmissionNum {
+                difficulty
+                count
+              }
+            }
+            userCalendar {
+              submissionCalendar
+            }
+          }
+        }`,
+        variables: { username: clean },
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      data?: {
+        allQuestionsCount?: Array<{ difficulty: string; count: number }>;
+        matchedUser?: {
+          submitStats?: {
+            acSubmissionNum?: Array<{ difficulty: string; count: number }>;
+          };
+          userCalendar?: {
+            submissionCalendar?: string;
+          };
+        };
+      };
+    };
+
+    const user = json.data?.matchedUser;
+    if (!user) return null;
+
+    const totalByDiff = new Map<string, number>();
+    for (const q of json.data?.allQuestionsCount || []) {
+      totalByDiff.set(q.difficulty, q.count);
+    }
+    const solvedByDiff = new Map<string, number>();
+    for (const s of user.submitStats?.acSubmissionNum || []) {
+      solvedByDiff.set(s.difficulty, s.count);
+    }
+
+    const countsByDate = new Map<string, number>();
+    const rawCal = user.userCalendar?.submissionCalendar;
+    if (rawCal) {
+      const parsed = JSON.parse(rawCal) as Record<string, number>;
+      for (const [tsStr, cnt] of Object.entries(parsed)) {
+        const key = dateKeyFromUnixSeconds(Number(tsStr));
+        countsByDate.set(key, (countsByDate.get(key) || 0) + Number(cnt));
+      }
+    }
+
+    return {
+      username: clean,
+      totalSolved: solvedByDiff.get('All') || 0,
+      easySolved: solvedByDiff.get('Easy') || 0,
+      easyTotal: totalByDiff.get('Easy') || 800,
+      mediumSolved: solvedByDiff.get('Medium') || 0,
+      mediumTotal: totalByDiff.get('Medium') || 1700,
+      hardSolved: solvedByDiff.get('Hard') || 0,
+      hardTotal: totalByDiff.get('Hard') || 750,
+      heatmap: buildLastNDaysGrid(countsByDate, 182),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchGitHubAnalytics(
+  username: string
+): Promise<GitHubStatsDTO | null> {
+  const clean = username.trim();
+  if (!clean) return null;
+
+  try {
+    const res = await fetch(
+      `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(
+        clean
+      )}?y=last`,
+      { signal: AbortSignal.timeout(9000) }
+    );
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      total?: { lastYear?: number };
+      contributions?: Array<{
+        date: string;
+        count: number;
+        level: 0 | 1 | 2 | 3 | 4;
+      }>;
+    };
+
+    const contribs = (json.contributions || []).slice(-182);
+    const total =
+      json.total?.lastYear ??
+      contribs.reduce((acc, c) => acc + (c.count || 0), 0);
+
+    return {
+      username: clean,
+      totalContributions: total,
+      heatmap: contribs.map((c) => ({
+        date: c.date,
+        count: c.count,
+        level: c.level,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getCodingAnalytics(): Promise<CodingAnalyticsDTO> {
+  const settingRows = await db.select().from(settings);
+  const map: Record<string, string> = {};
+  for (const s of settingRows) map[s.key] = s.value;
+
+  const lcUser = map.leetcodeUsername || process.env.LEETCODE_USERNAME || '';
+  const ghUser = map.githubUsername || process.env.GITHUB_USERNAME || '';
+
+  const [leetcode, github] = await Promise.all([
+    fetchLeetCodeAnalytics(lcUser),
+    fetchGitHubAnalytics(ghUser),
+  ]);
+
+  return { leetcode, github };
 }

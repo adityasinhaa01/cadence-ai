@@ -7,6 +7,7 @@ import { habits } from '../db/schema.js';
 import {
   acknowledgeAlarms,
   getActiveAlarms,
+  getCodingAnalytics,
   runHabitVerificationAndAlarmCheck,
   triggerTestAlarm,
 } from '../services/verifiers.js';
@@ -18,6 +19,10 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
       habits: rows,
       alarms: getActiveAlarms(),
     };
+  });
+
+  app.get('/api/habits/analytics', async () => {
+    return getCodingAnalytics();
   });
 
   app.post('/api/habits', async (req, reply) => {

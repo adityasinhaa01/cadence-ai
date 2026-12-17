@@ -5,6 +5,7 @@ import type {
   CalendarDTO,
   CalendarEventDTO,
   CalendarType,
+  CodingAnalyticsDTO,
   EventStatus,
   ExamPlanDTO,
   ExamTopicDTO,
@@ -153,6 +154,8 @@ export const api = {
 
   getHabits: () =>
     request<{ habits: HabitDTO[]; alarms: HabitAlarmDTO[] }>('/habits'),
+  getCodingAnalytics: () =>
+    request<CodingAnalyticsDTO>('/habits/analytics'),
   createHabit: (data: {
     name: string;
     targetCount: number;

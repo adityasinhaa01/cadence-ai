@@ -1,4 +1,4 @@
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import {
   Terminal,
   RefreshCw,
@@ -12,8 +12,73 @@ import {
   Settings,
   Target,
 } from 'lucide-react';
-import type { HabitDTO } from '@cadence/shared';
+import type {
+  CodingAnalyticsDTO,
+  HabitDTO,
+  HeatmapDayDTO,
+} from '@cadence/shared';
 import { api } from '../lib/api';
+
+function ContributionHeatmap({
+  days,
+  unitLabel,
+}: {
+  days: HeatmapDayDTO[];
+  unitLabel: string;
+}) {
+  // Group flat days into columns of 7 days (weeks)
+  const weeks: HeatmapDayDTO[][] = [];
+  for (let i = 0; i < days.length; i += 7) {
+    weeks.push(days.slice(i, i + 7));
+  }
+
+  const levelClass = (lvl: number) => {
+    switch (lvl) {
+      case 1:
+        return 'bg-emerald-200 dark:bg-emerald-900/70';
+      case 2:
+        return 'bg-emerald-400 dark:bg-emerald-700';
+      case 3:
+        return 'bg-emerald-500 dark:bg-emerald-500';
+      case 4:
+        return 'bg-emerald-600 dark:bg-emerald-400';
+      default:
+        return 'bg-stone-200/70 dark:bg-zinc-800';
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto pb-1">
+        <div className="inline-flex gap-1">
+          {weeks.map((week, wIdx) => (
+            <div key={wIdx} className="flex flex-col gap-1">
+              {week.map((day) => (
+                <div
+                  key={day.date}
+                  title={`${day.count} ${unitLabel} on ${day.date}`}
+                  className={`w-2.5 h-2.5 rounded-[2px] transition-transform hover:scale-125 ${levelClass(
+                    day.level
+                  )}`}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
+        <span>Less</span>
+        {[0, 1, 2, 3, 4].map((l) => (
+          <span
+            key={l}
+            className={`w-2.5 h-2.5 rounded-[2px] ${levelClass(l)}`}
+          />
+        ))}
+        <span>More</span>
+      </div>
+    </div>
+  );
+}
 
 interface CodingHabitsViewProps {
   habits: HabitDTO[];
@@ -39,6 +104,24 @@ export function CodingHabitsView({
   const [targetCount, setTargetCount] = useState(1);
   const [creating, setCreating] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [analytics, setAnalytics] = useState<CodingAnalyticsDTO | null>(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+
+  const loadAnalytics = async () => {
+    setLoadingAnalytics(true);
+    try {
+      const data = await api.getCodingAnalytics();
+      setAnalytics(data);
+    } catch {
+      // ignore transient error
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [leetcodeUsername, githubUsername]);
 
   const leetcode = habits.find((h) => h.type === 'leetcode');
   const [editingLcGoal, setEditingLcGoal] = useState(false);
@@ -86,7 +169,7 @@ export function CodingHabitsView({
     setBanner(null);
     try {
       const res = await api.verifyHabits();
-      await onRefreshAll();
+      await Promise.all([onRefreshAll(), loadAnalytics()]);
       if (res.alarms.length > 0) {
         for (const a of res.alarms) {
           onFireNotification(a.title, a.body);
@@ -282,6 +365,140 @@ export function CodingHabitsView({
               </div>
             );
           })}
+        </div>
+
+        {/* LeetCode Difficulty Breakdown & Heatmaps */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* LeetCode Complete Graph */}
+          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  LeetCode Progress & Heatmap
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {analytics?.leetcode
+                    ? `@${analytics.leetcode.username} · ${analytics.leetcode.totalSolved} total solved`
+                    : loadingAnalytics
+                    ? 'Loading LeetCode stats…'
+                    : 'Set your LeetCode username in Settings'}
+                </p>
+              </div>
+              {analytics?.leetcode && (
+                <span className="px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-[#FAF9F7] dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700">
+                  {analytics.leetcode.totalSolved} Solved
+                </span>
+              )}
+            </div>
+
+            {analytics?.leetcode && (
+              <>
+                {/* Easy / Medium / Hard Bars */}
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    {
+                      label: 'Easy',
+                      solved: analytics.leetcode.easySolved,
+                      total: analytics.leetcode.easyTotal,
+                      barClass: 'bg-emerald-500',
+                      textClass: 'text-emerald-600 dark:text-emerald-400',
+                    },
+                    {
+                      label: 'Medium',
+                      solved: analytics.leetcode.mediumSolved,
+                      total: analytics.leetcode.mediumTotal,
+                      barClass: 'bg-amber-500',
+                      textClass: 'text-amber-600 dark:text-amber-400',
+                    },
+                    {
+                      label: 'Hard',
+                      solved: analytics.leetcode.hardSolved,
+                      total: analytics.leetcode.hardTotal,
+                      barClass: 'bg-rose-500',
+                      textClass: 'text-rose-600 dark:text-rose-400',
+                    },
+                  ].map((d) => {
+                    const pct = Math.min(
+                      100,
+                      Math.round((d.solved / Math.max(1, d.total)) * 100)
+                    );
+                    return (
+                      <div
+                        key={d.label}
+                        className="p-2.5 rounded-xl bg-[#FAF9F7] dark:bg-zinc-950/60 border border-stone-200/80 dark:border-zinc-800 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className={`font-semibold ${d.textClass}`}>
+                            {d.label}
+                          </span>
+                          <span className="font-mono-num text-zinc-700 dark:text-zinc-300 font-medium">
+                            {d.solved}
+                            <span className="text-zinc-400">/{d.total}</span>
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${d.barClass}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Submission Heatmap */}
+                <div className="pt-1">
+                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                    Submission Heatmap (Last 6 Months)
+                  </div>
+                  <ContributionHeatmap
+                    days={analytics.leetcode.heatmap}
+                    unitLabel="submissions"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* GitHub Contribution Heatmap */}
+          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  GitHub Contribution Heatmap
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {analytics?.github
+                    ? `@${analytics.github.username} · ${analytics.github.totalContributions} contributions (last year)`
+                    : loadingAnalytics
+                    ? 'Loading GitHub contributions…'
+                    : 'Set your GitHub username in Settings'}
+                </p>
+              </div>
+              {analytics?.github && (
+                <span className="px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+                  {analytics.github.totalContributions} Total
+                </span>
+              )}
+            </div>
+
+            {analytics?.github ? (
+              <div className="pt-2">
+                <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                  Daily Activity (Last 6 Months)
+                </div>
+                <ContributionHeatmap
+                  days={analytics.github.heatmap}
+                  unitLabel="contributions"
+                />
+              </div>
+            ) : (
+              <div className="py-10 text-center text-xs text-zinc-400">
+                Configure your GitHub username in Settings to view your green contribution graph.
+              </div>
+            )}
+          </div>
         </div>
 
         {/* LeetCode Goal / Milestone Planner */}
