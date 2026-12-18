@@ -617,17 +617,26 @@ export function JobScraperView({
                   )}
                 </div>
 
-                {job.tags && (
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    <span className="text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400 mr-0.5">
-                      Skills:
-                    </span>
-                    {job.tags
-                      .split(/[,·]/)
-                      .map((t) => t.replace(/^Matches:\s*/i, '').trim())
-                      .filter(Boolean)
-                      .slice(0, 6)
-                      .map((sk) => (
+                {(() => {
+                  const skillPills = (job.tags || '')
+                    .split(/[,·]/)
+                    .map((t) => t.replace(/^Matches:\s*/i, '').trim())
+                    .filter(
+                      (t) =>
+                        Boolean(t) &&
+                        !/^(remote|intern|internship|internships|hybrid|on-site|onsite|full-time|full time|part-time|part time|contract|freelance|fresher|entry level|entry-level|new grad|junior|india|usa|uk|europe|worldwide|anywhere|work from home|wfh|firecrawl career page|curated-feed)$/i.test(
+                          t
+                        )
+                    )
+                    .slice(0, 6);
+
+                  if (skillPills.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      <span className="text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400 mr-0.5">
+                        Skills:
+                      </span>
+                      {skillPills.map((sk) => (
                         <span
                           key={sk}
                           className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-[10.5px] font-medium text-zinc-700 dark:text-zinc-300 border border-stone-200/70 dark:border-zinc-700/70"
@@ -635,8 +644,9 @@ export function JobScraperView({
                           {sk}
                         </span>
                       ))}
-                  </div>
-                )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-200/70 dark:border-zinc-800">

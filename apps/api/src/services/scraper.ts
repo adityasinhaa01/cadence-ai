@@ -794,6 +794,14 @@ async function fetchFirecrawlCareers(
 const NON_TECH_ROLE_REGEX =
   /\b(marketing|sales|business development|bdm|hr|human resources|recruiter|talent acquisition|content writer|copywriter|social media|seo|graphic design|account executive|customer support|operations|finance|accounting|brand ambassador|public relations)\b/i;
 
+const NON_SKILL_TAG_REGEX =
+  /^(remote|intern|internship|internships|hybrid|on-site|onsite|full-time|full time|part-time|part time|contract|freelance|fresher|entry level|entry-level|new grad|junior|india|usa|uk|europe|worldwide|anywhere|work from home|wfh|firecrawl career page|curated-feed)$/i;
+
+function matchesSkillToken(haystack: string, skill: string): boolean {
+  const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(haystack);
+}
+
 function filterAndScoreBatch(
   candidates: RawJobCandidate[],
   userSkills: string[]
@@ -812,7 +820,7 @@ function filterAndScoreBatch(
           hay
         );
 
-      const matchedSkills = skillsLower.filter((sk) => hay.includes(sk));
+      const matchedSkills = skillsLower.filter((sk) => matchesSkillToken(hay, sk));
       let matchScore = isFresher ? (isSwe ? 88 : 82) : isSwe ? 74 : 62;
       if (matchedSkills.length > 0) {
         matchScore = Math.min(99, matchScore + matchedSkills.length * 4);
@@ -821,8 +829,8 @@ function filterAndScoreBatch(
       const cleanPortalTags = c.tags
         ? c.tags
             .split(/[,·]/)
-            .map((t) => t.trim())
-            .filter(Boolean)
+            .map((t) => t.replace(/^Matches:\s*/i, '').trim())
+            .filter((t) => Boolean(t) && !NON_SKILL_TAG_REGEX.test(t))
         : [];
       const combinedSkills = Array.from(
         new Set([...cleanPortalTags, ...matchedSkills])

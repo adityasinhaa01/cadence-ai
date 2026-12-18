@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Heart, Copy, Check, ExternalLink } from 'lucide-react';
+import { X, Heart } from 'lucide-react';
 import QRCode from 'qrcode';
 
 interface DonateModalProps {
@@ -8,16 +8,22 @@ interface DonateModalProps {
 }
 
 const UPI_ID = 'adityasinhaaxis@naviaxis';
+const MIN_AMOUNT = 10;
+const MAX_AMOUNT = 10000;
 const PRESET_AMOUNTS = [50, 100, 250, 500];
 
 export function DonateModal({ open, onClose }: DonateModalProps) {
   const [amount, setAmount] = useState<string>('100');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copied, setCopied] = useState(false);
 
   const numericAmount = Number(amount);
-  const isValidAmount = Number.isFinite(numericAmount) && numericAmount >= 1;
-  const formattedAmount = isValidAmount ? numericAmount.toFixed(2).replace(/\.00$/, '') : '';
+  const isValidAmount =
+    Number.isFinite(numericAmount) &&
+    numericAmount >= MIN_AMOUNT &&
+    numericAmount <= MAX_AMOUNT;
+  const formattedAmount = isValidAmount
+    ? numericAmount.toFixed(2).replace(/\.00$/, '')
+    : '';
   const upiUri = isValidAmount
     ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(
         'Aditya Sinha'
@@ -53,16 +59,6 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
 
   if (!open) return null;
 
-  async function handleCopyUpi() {
-    try {
-      await navigator.clipboard.writeText(UPI_ID);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // ignore clipboard errors
-    }
-  }
-
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] shadow-2xl overflow-hidden">
@@ -89,7 +85,7 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
               htmlFor="donate-amount-input"
               className="block text-xs font-medium text-zinc-600 dark:text-zinc-400"
             >
-              Enter amount (INR)
+              Enter amount (₹10 – ₹10,000)
             </label>
             <div className="flex gap-1.5">
               {PRESET_AMOUNTS.map((preset) => (
@@ -114,11 +110,12 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
               <input
                 id="donate-amount-input"
                 type="number"
-                min={1}
+                min={MIN_AMOUNT}
+                max={MAX_AMOUNT}
                 step="1"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="Enter custom amount"
+                placeholder="10 to 10000"
                 className="w-full pl-7 pr-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-sm font-mono-num text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
               />
             </div>
@@ -144,30 +141,9 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
                 </div>
               </>
             ) : (
-              <div className="py-10 text-xs text-zinc-500 dark:text-zinc-400 text-center">
-                Enter an amount of ₹1 or more to generate your dynamic UPI QR code.
+              <div className="py-10 text-xs text-rose-600 dark:text-rose-400 text-center">
+                Amount must be between ₹10 and ₹10,000.
               </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopyUpi}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? 'Copied UPI ID' : 'Copy UPI ID'}
-            </button>
-            {isValidAmount && (
-              <a
-                href={upiUri}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium text-white hover:opacity-90"
-                style={{ backgroundColor: 'var(--accent-color)' }}
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Pay ₹{formattedAmount}
-              </a>
             )}
           </div>
         </div>
