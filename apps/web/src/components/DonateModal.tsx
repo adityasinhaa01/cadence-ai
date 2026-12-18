@@ -35,9 +35,9 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
   )}`;
 
   const warningMessage = isBelowMin
-    ? 'Any donation below ₹10 is not allowed. Showing the ₹10 QR code.'
+    ? 'Any donation below ₹10 is not possible.'
     : isAboveMax
-    ? 'Any donation above ₹10,000 is not allowed. Showing the ₹10,000 QR code.'
+    ? 'Any donation above ₹10,000 is not possible.'
     : null;
 
   useEffect(() => {
