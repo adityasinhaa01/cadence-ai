@@ -82,12 +82,16 @@ export function TopBar({
         className="hidden md:flex flex-1 max-w-xl items-center gap-2.5 bg-[#FAF9F7] dark:bg-zinc-900/90 border border-stone-200/90 dark:border-zinc-800 rounded-lg px-3 py-1.5 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition"
       >
         <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+        <label htmlFor="quick-add-input" className="sr-only">
+          Quick add calendar event
+        </label>
         <input
+          id="quick-add-input"
           type="text"
           value={quickText}
           onChange={(e) => setQuickText(e.target.value)}
-          placeholder='Quick add — "OS revision 2 hrs tomorrow evening"'
-          className="w-full bg-transparent text-[13px] text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none"
+          placeholder='Quick add: "OS revision 2 hrs tomorrow evening"'
+          className="w-full bg-transparent text-[13px] rounded text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400/50"
           disabled={submitting}
         />
         {quickText.trim() && (

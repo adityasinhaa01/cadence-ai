@@ -92,6 +92,15 @@ body {
   animation: cadencePulseRing 4.5s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-cadence-float,
+  .animate-cadence-fade-up,
+  .animate-cadence-dash,
+  .animate-cadence-ring {
+    animation: none !important;
+  }
+}
+
 @media (max-width: 767px) {
   .cadence-main-stage .overflow-y-auto,
   .cadence-main-stage .overflow-auto {

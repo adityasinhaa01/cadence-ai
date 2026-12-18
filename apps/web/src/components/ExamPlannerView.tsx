@@ -1,7 +1,7 @@
 import { useState, FormEvent, ChangeEvent } from 'react';
 import {
   GraduationCap,
-  Sparkles,
+  BookOpen,
   Upload,
   RefreshCw,
   Trash2,
@@ -390,7 +390,7 @@ export function ExamPlannerView({
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all"
+                        className="h-full rounded-full transition-[width] duration-300"
                         style={{
                           width: `${pct}%`,
                           backgroundColor: 'var(--accent-color)',
@@ -502,7 +502,7 @@ export function ExamPlannerView({
           <div className="w-full max-w-xl rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4" style={{ color: 'var(--accent-color)' }} />
+                <BookOpen className="w-4 h-4" style={{ color: 'var(--accent-color)' }} />
                 <h3 className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-100">
                   New Exam Plan
                 </h3>
@@ -541,10 +541,14 @@ export function ExamPlannerView({
               {step === 1 && (
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label
+                      htmlFor="exam-subject-input"
+                      className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                    >
                       Subject / Exam Name
                     </label>
                     <input
+                      id="exam-subject-input"
                       type="text"
                       required
                       value={subject}
@@ -633,7 +637,11 @@ export function ExamPlannerView({
                         />
                       </label>
                     </div>
+                    <label htmlFor="exam-syllabus-input" className="sr-only">
+                      Syllabus topics
+                    </label>
                     <textarea
+                      id="exam-syllabus-input"
                       rows={4}
                       required
                       value={syllabusText}
@@ -645,8 +653,11 @@ export function ExamPlannerView({
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
-                        Previous Year Questions — PYQs (Optional)
+                      <label
+                        htmlFor="exam-pyqs-input"
+                        className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300"
+                      >
+                        Previous Year Questions (PYQs, optional)
                       </label>
                       <label className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
                         <Upload className="w-3 h-3" />
@@ -666,6 +677,7 @@ export function ExamPlannerView({
                       </label>
                     </div>
                     <textarea
+                      id="exam-pyqs-input"
                       rows={4}
                       value={pyqsText}
                       onChange={(e) => setPyqsText(e.target.value)}
@@ -735,7 +747,11 @@ export function ExamPlannerView({
                       })}
                     </div>
 
+                    <label htmlFor="exam-study-source-input" className="sr-only">
+                      Study source or lecture playlist
+                    </label>
                     <textarea
+                      id="exam-study-source-input"
                       rows={4}
                       value={studySourceText}
                       onChange={(e) => setStudySourceText(e.target.value)}
@@ -750,7 +766,10 @@ export function ExamPlannerView({
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+                      <label
+                        htmlFor="exam-timetable-input"
+                        className="text-[12px] font-medium text-zinc-700 dark:text-zinc-300"
+                      >
                         Exam Timetable / Datesheet (Optional)
                       </label>
                       <label className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
@@ -771,6 +790,7 @@ export function ExamPlannerView({
                       </label>
                     </div>
                     <textarea
+                      id="exam-timetable-input"
                       rows={2}
                       value={examTimetableText}
                       onChange={(e) => setExamTimetableText(e.target.value)}
@@ -809,7 +829,7 @@ export function ExamPlannerView({
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                     style={{ backgroundColor: 'var(--accent-color)' }}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <CalendarPlus className="w-3.5 h-3.5" />
                     {creating ? 'Generating…' : 'Generate Study Plan'}
                   </button>
                 )}

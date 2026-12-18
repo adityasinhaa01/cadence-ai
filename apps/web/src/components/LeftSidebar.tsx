@@ -97,7 +97,7 @@ export function LeftSidebar({
       } border-r border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col overflow-y-auto`}
     >
       <div className="px-4 py-3 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
           Workspace
         </span>
         <button
@@ -171,7 +171,7 @@ export function LeftSidebar({
       {/* My Calendars */}
       <div className="px-2.5 pb-4 space-y-1">
         <div className="px-2 pb-1 flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
             Calendars
           </span>
           <button
@@ -261,7 +261,9 @@ export function LeftSidebar({
 
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
-          <div
+          <button
+            type="button"
+            aria-label="Close navigation menu"
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
             onClick={onCloseMobile}
           />

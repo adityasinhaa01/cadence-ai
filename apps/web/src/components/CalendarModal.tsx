@@ -51,10 +51,14 @@ export function CalendarModal({ onClose, onSave }: CalendarModalProps) {
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            <label
+              htmlFor="calendar-name-input"
+              className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1"
+            >
               Calendar Name
             </label>
             <input
+              id="calendar-name-input"
               type="text"
               required
               autoFocus

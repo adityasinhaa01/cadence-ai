@@ -356,14 +356,16 @@ export function CalendarGrid({
                       >
                         {/* Hour Slots */}
                         {HOURS.map((hr, idx) => (
-                          <div
+                          <button
                             key={hr}
+                            type="button"
+                            aria-label={`Schedule on ${day.toDateString()} at ${hr}:00`}
                             onClick={() => {
                               const slot = new Date(day);
                               slot.setHours(hr, 0, 0, 0);
                               onClickSlot(slot.toISOString());
                             }}
-                            className="border-b border-stone-100 dark:border-zinc-800/60 hover:bg-stone-50/80 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
+                            className="block w-full border-b border-stone-100 dark:border-zinc-800/60 hover:bg-stone-50/80 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
                             style={{
                               height: `${HOUR_HEIGHT}px`,
                               top: `${idx * HOUR_HEIGHT}px`,
@@ -380,7 +382,7 @@ export function CalendarGrid({
                             <span className="px-1 py-0.5 text-[9px] font-semibold rounded bg-rose-500 text-white -ml-7 mr-1 shadow-xs">
                               Now
                             </span>
-                            <div className="w-2 h-2 rounded-full bg-rose-500 -ml-1" />
+                            <div className="w-1 h-3 rounded-xs bg-rose-500 -ml-0.5" />
                             <div className="flex-1 h-[1.5px] bg-rose-500" />
                           </div>
                         )}
@@ -472,6 +474,16 @@ export function CalendarGrid({
               return (
                 <div
                   key={day.toISOString()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      const slot = new Date(day);
+                      slot.setHours(9, 0, 0, 0);
+                      onClickSlot(slot.toISOString());
+                    }
+                  }}
                   onClick={() => {
                     const slot = new Date(day);
                     slot.setHours(9, 0, 0, 0);
@@ -567,6 +579,14 @@ export function CalendarGrid({
                         return (
                           <div
                             key={evt.id}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onClickEvent(evt);
+                              }
+                            }}
                             onClick={() => onClickEvent(evt)}
                             className="p-2.5 rounded-lg border border-stone-200/80 dark:border-zinc-800 hover:border-stone-300 dark:hover:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-900/70 cursor-pointer transition space-y-1.5"
                           >

@@ -205,12 +205,16 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
           <div className="lg:col-span-5 rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#161618] p-4 space-y-3">
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
               <Search className="w-3.5 h-3.5 text-zinc-400" />
+              <label htmlFor="admin-user-search" className="sr-only">
+                Search users
+              </label>
               <input
+                id="admin-user-search"
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search users by name, email, or handle..."
-                className="flex-1 bg-transparent text-xs outline-none text-zinc-900 dark:text-zinc-100"
+                className="flex-1 bg-transparent text-xs rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400/50 text-zinc-900 dark:text-zinc-100"
               />
             </div>
 
@@ -537,9 +541,11 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
                         >
                           <div>
                             <div className="text-xs font-semibold">{p.subject}</div>
-                            <div className="text-[11px] text-zinc-500">
-                              Exam: {p.examDate} · {p.dailyHours}h/day · {p.topics.length} topics ·{' '}
-                              {p.plannedBlocks.length} blocks
+                            <div className="text-[11px] text-zinc-500 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                              <span>Exam: {p.examDate}</span>
+                              <span>{p.dailyHours}h/day</span>
+                              <span>{p.topics.length} topics</span>
+                              <span>{p.plannedBlocks.length} blocks</span>
                             </div>
                           </div>
                           <span className="text-[10px] font-mono-num px-2 py-0.5 rounded bg-stone-100 dark:bg-zinc-800">

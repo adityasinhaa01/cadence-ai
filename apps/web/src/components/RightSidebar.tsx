@@ -89,7 +89,7 @@ export function RightSidebar({
         {/* Today's Agenda */}
         <section className="rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Schedule ({todayEvents.length})
             </span>
           </div>
@@ -117,7 +117,7 @@ export function RightSidebar({
         {/* Coding Habits */}
         <section className="rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Daily Habits
             </span>
             <button
@@ -161,7 +161,7 @@ export function RightSidebar({
         {/* Exam Planner */}
         <section className="rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Exam Prep
             </span>
             <button
@@ -190,7 +190,7 @@ export function RightSidebar({
                   </div>
                   <div className="w-full h-1.5 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
                     <div
-                      className="h-full rounded-full transition-all"
+                      className="h-full rounded-full transition-[width] duration-300"
                       style={{
                         width: `${pct}%`,
                         backgroundColor: 'var(--accent-color)',
@@ -217,7 +217,7 @@ export function RightSidebar({
         {/* Placement & Jobs */}
         <section className="rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Placement Feed
             </span>
             <button

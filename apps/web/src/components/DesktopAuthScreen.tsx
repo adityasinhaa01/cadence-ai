@@ -127,7 +127,7 @@ export function DesktopAuthScreen({
                 <div
                   key={item.title}
                   style={{ animationDelay: `${idx * 80}ms` }}
-                  className="animate-cadence-fade-up rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#16161A] p-4 space-y-2 transition-transform duration-200 hover:-translate-y-0.5"
+                  className="animate-cadence-fade-up rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#16161A] p-4 space-y-2"
                 >
                   <div className="w-8 h-8 rounded-lg bg-[#FAF9F7] dark:bg-[#1E1E24] border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
                     <Icon className="w-4 h-4 text-zinc-700 dark:text-zinc-200" />
@@ -189,7 +189,7 @@ export function DesktopAuthScreen({
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <ShieldCheck className="w-3 h-3" />
                   Live Cloud Sync
                 </div>
                 <h1 className="text-lg font-bold tracking-tight leading-snug">
@@ -228,7 +228,7 @@ export function DesktopAuthScreen({
           >
             <div>
               <h2 className="text-lg font-semibold">
-                {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+                {mode === 'signin' ? 'Sign in to Cadence' : 'Create your account'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 {mode === 'signin'
@@ -277,46 +277,58 @@ export function DesktopAuthScreen({
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {mode === 'signup' && (
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                  <label
+                    htmlFor="auth-name-input"
+                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                  >
                     Full Name
                   </label>
                   <input
+                    id="auth-name-input"
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Aditya Sinha"
-                    className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                    className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                <label
+                  htmlFor="auth-email-input"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                >
                   Email
                 </label>
                 <input
+                  id="auth-email-input"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@university.edu"
-                  className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                  className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                <label
+                  htmlFor="auth-password-input"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                >
                   Password
                 </label>
                 <input
+                  id="auth-password-input"
                   type="password"
                   required
                   minLength={mode === 'signup' ? 6 : 1}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
-                  className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                  className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                 />
               </div>
 
@@ -340,35 +352,55 @@ export function DesktopAuthScreen({
 
                   {showKeys && (
                     <div className="mt-2 space-y-2.5 p-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E]">
+                      <label htmlFor="auth-gemini-key" className="sr-only">
+                        Gemini API Key
+                      </label>
                       <input
+                        id="auth-gemini-key"
                         type="password"
                         value={geminiApiKey}
                         onChange={(e) => setGeminiApiKey(e.target.value)}
                         placeholder="Gemini API Key"
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                       />
+                      <label htmlFor="auth-firecrawl-key" className="sr-only">
+                        Firecrawl API Key
+                      </label>
                       <input
+                        id="auth-firecrawl-key"
                         type="password"
                         value={firecrawlApiKey}
                         onChange={(e) => setFirecrawlApiKey(e.target.value)}
                         placeholder="Firecrawl API Key"
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                        className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                       />
                       <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={leetcodeUsername}
-                          onChange={(e) => setLeetcodeUsername(e.target.value)}
-                          placeholder="LeetCode handle"
-                          className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={githubUsername}
-                          onChange={(e) => setGithubUsername(e.target.value)}
-                          placeholder="GitHub handle"
-                          className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                        />
+                        <div>
+                          <label htmlFor="auth-lc-handle" className="sr-only">
+                            LeetCode handle
+                          </label>
+                          <input
+                            id="auth-lc-handle"
+                            type="text"
+                            value={leetcodeUsername}
+                            onChange={(e) => setLeetcodeUsername(e.target.value)}
+                            placeholder="LeetCode handle"
+                            className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="auth-gh-handle" className="sr-only">
+                            GitHub handle
+                          </label>
+                          <input
+                            id="auth-gh-handle"
+                            type="text"
+                            value={githubUsername}
+                            onChange={(e) => setGithubUsername(e.target.value)}
+                            placeholder="GitHub handle"
+                            className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
+                          />
+                        </div>
                       </div>
                     </div>
                   )}

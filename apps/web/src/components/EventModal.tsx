@@ -84,10 +84,14 @@ export function EventModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            <label
+              htmlFor="event-modal-title"
+              className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1"
+            >
               Title
             </label>
             <input
+              id="event-modal-title"
               type="text"
               required
               autoFocus
@@ -160,10 +164,14 @@ export function EventModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            <label
+              htmlFor="event-modal-notes"
+              className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1"
+            >
               Notes
             </label>
             <textarea
+              id="event-modal-notes"
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}

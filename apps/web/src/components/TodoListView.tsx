@@ -182,7 +182,7 @@ export function TodoListView({
         id: `habit:${h.id}`,
         kind: 'habit',
         title: `${h.name} (${h.currentCount}/${h.targetCount})`,
-        subtitle: `Habit Goal · Streak: ${h.streak}d · Due by ${h.warningTime || '22:00'}`,
+        subtitle: `Habit Goal, ${h.streak}d streak, due ${h.warningTime || '22:00'}`,
         source: 'habit_alarm',
         timeIso: warnDate.toISOString(),
         completed: met,
@@ -198,7 +198,7 @@ export function TodoListView({
           id: `topic:${topic.id}`,
           kind: 'exam_topic',
           title: `${plan.subject}: ${topic.title}`,
-          subtitle: `AI Exam Topic · Weight ${topic.weight}/5 · Exam ${plan.examDate}`,
+          subtitle: `Exam Topic, weight ${topic.weight}/5, exam ${plan.examDate}`,
           source: 'exam_planner',
           timeIso: plan.examDate ? `${plan.examDate}T09:00:00.000Z` : null,
           completed: topic.status === 'completed',
@@ -438,7 +438,11 @@ export function TodoListView({
           className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-3.5 space-y-3"
         >
           <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="todo-add-heading" className="sr-only">
+              Task heading
+            </label>
             <input
+              id="todo-add-heading"
               type="text"
               required
               value={title}
@@ -464,7 +468,11 @@ export function TodoListView({
             </button>
           </div>
 
+          <label htmlFor="todo-add-details" className="sr-only">
+            Task details
+          </label>
           <textarea
+            id="todo-add-details"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -638,8 +646,8 @@ export function TodoListView({
                     className="p-3.5 rounded-xl border border-zinc-400 dark:border-zinc-600 bg-[#FAF9F7] dark:bg-zinc-900 space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Edit Task
+                      <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                        Edit task
                       </span>
                       <button
                         type="button"
@@ -651,21 +659,31 @@ export function TodoListView({
                       </button>
                     </div>
 
+                    <label htmlFor={`todo-edit-heading-${item.id}`} className="sr-only">
+                      Task heading
+                    </label>
                     <input
+                      id={`todo-edit-heading-${item.id}`}
+                      aria-label="Task heading"
                       type="text"
                       required
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       placeholder="Task heading…"
-                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px] font-medium focus:outline-none focus:border-zinc-400"
+                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                     />
 
+                    <label htmlFor={`todo-edit-details-${item.id}`} className="sr-only">
+                      Task details
+                    </label>
                     <textarea
+                      id={`todo-edit-details-${item.id}`}
+                      aria-label="Task details"
                       rows={2}
                       value={editDescription}
                       onChange={(e) => setEditDescription(e.target.value)}
                       placeholder="Task details…"
-                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] resize-y focus:outline-none focus:border-zinc-400"
+                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                     />
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

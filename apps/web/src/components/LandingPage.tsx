@@ -12,7 +12,6 @@ import {
   Flame,
   GitBranch,
   CheckCircle2,
-  Sparkles,
   Download,
   Monitor,
   Terminal,
@@ -66,7 +65,7 @@ function ScrollReveal({
   return (
     <div
       ref={ref}
-      className={`transition-all duration-700 ease-out ${
+      className={`transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none motion-reduce:transform-none ${
         visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-10 scale-[0.98]'
       } ${className}`}
       style={{ transitionDelay: `${delay}ms` }}
@@ -162,8 +161,8 @@ export function LandingPage({
     <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 relative overflow-x-hidden">
       {/* Subtle Top Scroll Progress Line */}
       <div
-        className="fixed top-0 left-0 h-[2px] bg-zinc-900 dark:bg-zinc-200 z-50 transition-all duration-150"
-        style={{ width: `${scrollProgress}%` }}
+        className="fixed top-0 left-0 right-0 h-[2px] bg-zinc-900 dark:bg-zinc-200 z-50 origin-left transition-transform duration-150"
+        style={{ transform: `scaleX(${scrollProgress / 100})` }}
       />
 
       {/* Sticky Top Navigation */}
@@ -235,10 +234,10 @@ export function LandingPage({
                   Plan exams. Ship code. Land offers.
                 </h1>
                 <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">
-                  Cadence is an all-in-one productivity and placement workspace built
-                  for computer science students and freshers. Replace scattered
-                  spreadsheets, calendar tabs, and sticky notes with one calm system
-                  that connects your academics directly to your career goals.
+                  Cadence brings your semester study schedules, coding habits, and
+                  internship pipeline into one workspace built for computer science
+                  students and freshers. Replace scattered spreadsheets, calendar tabs,
+                  and sticky notes with one calm system.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs text-zinc-600 dark:text-zinc-400">
                   <div className="flex items-start gap-2">
@@ -319,7 +318,7 @@ export function LandingPage({
                         <div className="text-[10px] text-zinc-500 dark:text-zinc-400">Commits</div>
                       </div>
                       <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] p-2.5 text-center">
-                        <Sparkles className="w-4 h-4 text-zinc-700 dark:text-zinc-300 mx-auto mb-1" />
+                        <KeyRound className="w-4 h-4 text-zinc-700 dark:text-zinc-300 mx-auto mb-1" />
                         <div className="text-sm font-bold font-mono-num">BYOK</div>
                         <div className="text-[10px] text-zinc-500 dark:text-zinc-400">Your Keys</div>
                       </div>
@@ -334,7 +333,7 @@ export function LandingPage({
                   className="inline-flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
                 >
                   <span>See how it works</span>
-                  <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
+                  <ArrowDown className="w-3.5 h-3.5" />
                 </a>
               </div>
             </div>
@@ -398,46 +397,58 @@ export function LandingPage({
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   {mode === 'signup' && (
                     <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      <label
+                        htmlFor="landing-name-input"
+                        className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                      >
                         Full Name
                       </label>
                       <input
+                        id="landing-name-input"
                         type="text"
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Aditya Sinha"
-                        className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                        className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label
+                      htmlFor="landing-email-input"
+                      className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                    >
                       Email
                     </label>
                     <input
+                      id="landing-email-input"
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@university.edu"
-                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label
+                      htmlFor="landing-password-input"
+                      className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                    >
                       Password
                     </label>
                     <input
+                      id="landing-password-input"
                       type="password"
                       required
                       minLength={mode === 'signup' ? 6 : 1}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
-                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm outline-none focus:ring-2 focus:ring-zinc-400/40"
+                      className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                     />
                   </div>
 
@@ -461,35 +472,55 @@ export function LandingPage({
 
                       {showKeys && (
                         <div className="mt-2 space-y-2.5 p-3 rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E]">
+                          <label htmlFor="landing-gemini-key" className="sr-only">
+                            Gemini API Key
+                          </label>
                           <input
+                            id="landing-gemini-key"
                             type="password"
                             value={geminiApiKey}
                             onChange={(e) => setGeminiApiKey(e.target.value)}
                             placeholder="Gemini API Key"
-                            className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                            className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                           />
+                          <label htmlFor="landing-firecrawl-key" className="sr-only">
+                            Firecrawl API Key
+                          </label>
                           <input
+                            id="landing-firecrawl-key"
                             type="password"
                             value={firecrawlApiKey}
                             onChange={(e) => setFirecrawlApiKey(e.target.value)}
                             placeholder="Firecrawl API Key"
-                            className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
+                            className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                           />
                           <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="text"
-                              value={leetcodeUsername}
-                              onChange={(e) => setLeetcodeUsername(e.target.value)}
-                              placeholder="LeetCode handle"
-                              className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                            />
-                            <input
-                              type="text"
-                              value={githubUsername}
-                              onChange={(e) => setGithubUsername(e.target.value)}
-                              placeholder="GitHub handle"
-                              className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs outline-none"
-                            />
+                            <div>
+                              <label htmlFor="landing-lc-handle" className="sr-only">
+                                LeetCode handle
+                              </label>
+                              <input
+                                id="landing-lc-handle"
+                                type="text"
+                                value={leetcodeUsername}
+                                onChange={(e) => setLeetcodeUsername(e.target.value)}
+                                placeholder="LeetCode handle"
+                                className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="landing-gh-handle" className="sr-only">
+                                GitHub handle
+                              </label>
+                              <input
+                                id="landing-gh-handle"
+                                type="text"
+                                value={githubUsername}
+                                onChange={(e) => setGithubUsername(e.target.value)}
+                                placeholder="GitHub handle"
+                                className="w-full px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
+                              />
+                            </div>
                           </div>
                         </div>
                       )}
@@ -533,8 +564,8 @@ export function LandingPage({
                   AI Calendar &amp; Study Blocks
                 </h2>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  Upload syllabus PDFs, past papers, and lecture playlists — Cadence
-                  schedules realistic study sessions and gap-day revisions side by side.
+                  Upload syllabus PDFs, past papers, and lecture playlists so Cadence
+                  can schedule realistic study sessions and gap-day revisions side by side.
                 </p>
               </div>
             </div>
@@ -586,12 +617,11 @@ export function LandingPage({
                   >
                     <div className="flex items-center justify-between text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
                       <span>{col.day}</span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600" />
                     </div>
                     {col.blocks.map((b, bIdx) => (
                       <div
                         key={b.t}
-                        className={`${b.h} rounded-lg border-l-4 p-2.5 flex flex-col justify-between transition-transform duration-300 hover:scale-[1.02] ${b.c}`}
+                        className={`${b.h} rounded-lg border-l-4 p-2.5 flex flex-col justify-between transition-colors ${b.c}`}
                         style={{ animationDelay: `${(cIdx + bIdx) * 120}ms` }}
                       >
                         <span className="text-xs font-semibold leading-tight">{b.t}</span>
@@ -696,7 +726,7 @@ export function LandingPage({
                     {HEATMAP_GRID.map((lvl, idx) => (
                       <div
                         key={idx}
-                        className={`aspect-square rounded-[2px] transition-transform duration-200 hover:scale-125 ${
+                        className={`aspect-square rounded-[2px] transition-colors ${
                           lvl === 0
                             ? 'bg-stone-200 dark:bg-zinc-800'
                             : lvl === 1
@@ -798,7 +828,7 @@ export function LandingPage({
                   >
                     <div className="flex items-center justify-between pb-1 border-b border-stone-200/80 dark:border-zinc-800">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                        <span className={`w-2 h-2 rounded-full ${col.dot}`} />
+                        <span className={`w-1 h-3 rounded-xs ${col.dot}`} />
                         {col.stage}
                       </span>
                       <span className="text-xs font-bold font-mono-num text-zinc-500 dark:text-zinc-400">
@@ -827,7 +857,7 @@ export function LandingPage({
 
               {/* Compact Scraper Source Bar */}
               <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#1A1A1E] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
-                <span>Scrapes LinkedIn · Indeed · WeWorkRemotely · RemoteOK · Ashby · Greenhouse · Firecrawl</span>
+                <span>Scrapes LinkedIn, Indeed, WeWorkRemotely, RemoteOK, Ashby, Greenhouse, and Firecrawl</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                   1-Click Save to CRM
                 </span>
@@ -849,7 +879,7 @@ export function LandingPage({
                 </h2>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   Prefer a standalone desktop or Android app? Install Cadence for your
-                  device — synced to the exact same cloud account and backend.
+                  device, synced to the exact same cloud account and backend.
                 </p>
               </div>
             </ScrollReveal>

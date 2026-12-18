@@ -7,10 +7,10 @@ import {
   ExternalLink,
   Check,
   Upload,
-  Sparkles,
   X,
   Square,
   SlidersHorizontal,
+  Tag,
 } from 'lucide-react';
 import type { ScrapedJobDTO } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -342,11 +342,15 @@ export function JobScraperView({
         <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <Tag className="w-3.5 h-3.5 text-amber-500" />
               <span>Resume Skills Filter ({skills.length})</span>
             </div>
             <div className="flex items-center gap-1.5">
+              <label htmlFor="scraper-add-skill" className="sr-only">
+                Add resume skill
+              </label>
               <input
+                id="scraper-add-skill"
                 type="text"
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
@@ -413,7 +417,11 @@ export function JobScraperView({
         {/* Search + Multi-Filter Toggle */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="scraper-search-query" className="sr-only">
+              Search jobs
+            </label>
             <input
+              id="scraper-search-query"
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -446,8 +454,8 @@ export function JobScraperView({
           {showFilters && (
             <div className="p-3.5 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Multi-Select Filters (Combine Any)
+                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  Multi-select filters (combine any)
                 </span>
                 {activeFilterCount > 0 && (
                   <button

@@ -57,7 +57,7 @@ function ContributionHeatmap({
                 <div
                   key={day.date}
                   title={`${day.count} ${unitLabel} on ${day.date}`}
-                  className={`w-2.5 h-2.5 rounded-[2px] transition-transform hover:scale-125 ${levelClass(
+                  className={`w-2.5 h-2.5 rounded-[2px] transition-colors hover:ring-1 hover:ring-zinc-400 dark:hover:ring-zinc-500 ${levelClass(
                     day.level
                   )}`}
                 />
@@ -564,7 +564,7 @@ export function CodingHabitsView({
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-amber-500 transition-all"
+                    className="h-full rounded-full bg-amber-500 transition-[width] duration-300"
                     style={{
                       width: `${Math.min(
                         100,
@@ -704,7 +704,11 @@ export function CodingHabitsView({
           </div>
 
           <form onSubmit={handleCreateCustom} className="flex flex-wrap gap-2">
+            <label htmlFor="habit-custom-name" className="sr-only">
+              Custom goal name
+            </label>
             <input
+              id="habit-custom-name"
               type="text"
               required
               value={name}

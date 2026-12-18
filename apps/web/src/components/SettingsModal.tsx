@@ -74,7 +74,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
           {/* Appearance */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               Appearance
             </h4>
             <div className="grid grid-cols-2 gap-3">
@@ -152,8 +152,8 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
 
           {/* Gemini AI */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Gemini AI (Milestone 2)
+            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Gemini AI
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -190,8 +190,8 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
 
           {/* Firecrawl & Job Scraper */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Job Scraper & Firecrawl (Optional)
+            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Job Scraper &amp; Firecrawl (Optional)
             </h4>
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -227,8 +227,8 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
 
           {/* Coding & Habit Alarms */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Coding Profiles & Alarms (Milestone 3)
+            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Coding Profiles &amp; Alarms
             </h4>
             <div className="grid grid-cols-3 gap-3">
               <div>
