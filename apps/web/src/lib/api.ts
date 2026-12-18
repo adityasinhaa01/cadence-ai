@@ -21,7 +21,14 @@ import type {
   UserRole,
 } from '@cadence/shared';
 
-const ENV_API_ORIGIN = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const DEFAULT_PROD_API_ORIGIN = 'https://cadence-ai-060a12554a2f.herokuapp.com';
+
+const ENV_API_ORIGIN = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? DEFAULT_PROD_API_ORIGIN : '')
+)
+  .trim()
+  .replace(/\/+$/, '');
 
 function getApiBase(): string {
   try {
