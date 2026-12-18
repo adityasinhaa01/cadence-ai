@@ -432,26 +432,31 @@ export function TodoListView({
           </div>
         )}
 
-        {/* Add Task Form: Main Heading, Details, Start/End Date & Time */}
+        {/* Add Task Form: Compact by default, expandable Schedule & Details */}
         <form
           onSubmit={handleAddTask}
-          className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-3.5 space-y-3"
+          className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161619] p-3.5 space-y-3"
         >
           <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="todo-add-heading" className="sr-only">
+              Task heading
+            </label>
             <input
+              id="todo-add-heading"
+              aria-label="Task heading"
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Task heading (e.g., Revise OS Deadlocks)…"
-              className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px] font-medium focus:outline-none focus:border-zinc-400"
+              placeholder="Add a task (e.g., Revise OS Deadlocks)…"
+              className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
             />
             <button
               type="button"
               onClick={() => setShowAddOptions((v) => !v)}
-              className="px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer"
+              className="px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              Calendar {showAddOptions ? '▴' : '▾'}
+              Schedule &amp; Details {showAddOptions ? '▴' : '▾'}
             </button>
             <button
               type="submit"
@@ -460,82 +465,91 @@ export function TodoListView({
               style={{ backgroundColor: 'var(--accent-color)' }}
             >
               <Plus className="w-3.5 h-3.5" />
-              {adding ? 'Adding…' : 'Add Task'}
+              {adding ? 'Adding…' : 'Add'}
             </button>
           </div>
 
-          <textarea
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Task details (notes, links, chapters, or checklist)…"
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12.5px] resize-y focus:outline-none focus:border-zinc-400"
-          />
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span>Start Date</span>
-              <input
-                type="date"
-                required
-                value={startDate}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setStartDate(next);
-                  if (endDate < next) setEndDate(next);
-                }}
-                className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span>Start Time</span>
-              <input
-                type="time"
-                required
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span>End Date</span>
-              <input
-                type="date"
-                required
-                min={startDate}
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span>End Time</span>
-              <input
-                type="time"
-                required
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
-              />
-            </label>
-          </div>
-
           {showAddOptions && (
-            <div className="pt-2 border-t border-stone-200/80 dark:border-zinc-800 flex flex-wrap items-center gap-3 text-[12px]">
-              <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
-                <span>Calendar:</span>
-                <select
-                  value={resolvedCalendarId}
-                  onChange={(e) => setCalendarId(e.target.value)}
-                  className="px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
-                >
-                  {calendars.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="pt-2.5 border-t border-stone-200/80 dark:border-zinc-800 space-y-3">
+              <div>
+                <label htmlFor="todo-add-details" className="sr-only">
+                  Task details
+                </label>
+                <textarea
+                  id="todo-add-details"
+                  aria-label="Task details"
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Task details (notes, links, chapters, or checklist)…"
+                  className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12.5px] resize-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>Start Date</span>
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setStartDate(next);
+                      if (endDate < next) setEndDate(next);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>Start Time</span>
+                  <input
+                    type="time"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>End Date</span>
+                  <input
+                    type="date"
+                    required
+                    min={startDate}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>End Time</span>
+                  <input
+                    type="time"
+                    required
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-[12px]">
+                <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+                  <span>Calendar:</span>
+                  <select
+                    value={resolvedCalendarId}
+                    onChange={(e) => setCalendarId(e.target.value)}
+                    className="px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px]"
+                  >
+                    {calendars.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
           )}
         </form>
@@ -757,14 +771,14 @@ export function TodoListView({
               return (
                 <div
                   key={item.id}
-                  className={`px-4 py-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 flex items-center justify-between gap-3 transition ${
+                  className={`px-4 py-3.5 rounded-xl border border-stone-200 dark:border-zinc-800/90 bg-white dark:bg-[#161619] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
                     item.completed ? 'opacity-60' : ''
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <button
                       onClick={() => handleToggleItem(item)}
-                      className="shrink-0 cursor-pointer text-zinc-400 hover:text-emerald-500"
+                      className="mt-0.5 shrink-0 cursor-pointer text-zinc-400 hover:text-emerald-500"
                       title={
                         item.kind === 'crm_app'
                           ? 'Update stage in Internship CRM'
@@ -778,9 +792,9 @@ export function TodoListView({
                       )}
                     </button>
 
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div
-                        className={`text-[13px] font-semibold truncate ${
+                        className={`text-[13.5px] font-semibold leading-snug break-words ${
                           item.completed
                             ? 'line-through text-zinc-400'
                             : 'text-zinc-900 dark:text-zinc-100'
@@ -788,7 +802,7 @@ export function TodoListView({
                       >
                         {item.title}
                       </div>
-                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 truncate mt-0.5">
+                      <div className="text-[11.5px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 mt-1">
                         <SourceIcon
                           className="w-3 h-3 shrink-0"
                           style={{ color: item.color }}
@@ -798,16 +812,18 @@ export function TodoListView({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {item.timeIso && (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-stone-100 dark:bg-zinc-800 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 font-mono-num">
-                        <Clock className="w-3 h-3 text-zinc-400" />
+                  <div className="flex items-center justify-between sm:justify-end gap-1.5 pl-8 sm:pl-0 shrink-0">
+                    {item.timeIso ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-stone-100 dark:bg-zinc-800/90 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 font-mono-num">
+                        <Clock className="w-3 h-3 text-zinc-400 shrink-0" />
                         {formatDateTimeRange(item.timeIso, item.endTimeIso)}
                       </span>
+                    ) : (
+                      <span />
                     )}
 
                     {item.kind === 'event' && item.rawEvent && (
-                      <>
+                      <div className="flex items-center gap-1">
                         <button
                           onClick={() => startEditItem(item.rawEvent!)}
                           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -822,7 +838,7 @@ export function TodoListView({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      </>
+                      </div>
                     )}
                   </div>
                 </div>
