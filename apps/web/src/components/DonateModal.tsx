@@ -16,24 +16,32 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
   const [amount, setAmount] = useState<string>('100');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
-  const numericAmount = Number(amount);
-  const isValidAmount =
-    Number.isFinite(numericAmount) &&
-    numericAmount >= MIN_AMOUNT &&
-    numericAmount <= MAX_AMOUNT;
-  const formattedAmount = isValidAmount
-    ? numericAmount.toFixed(2).replace(/\.00$/, '')
-    : '';
-  const upiUri = isValidAmount
-    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(
-        'Aditya Sinha'
-      )}&am=${encodeURIComponent(formattedAmount)}&cu=INR&tn=${encodeURIComponent(
-        'Cadence Support'
-      )}`
-    : '';
+  const parsed = Number(amount);
+  const hasInput = amount.trim() !== '' && Number.isFinite(parsed);
+  const isBelowMin = !hasInput || parsed < MIN_AMOUNT;
+  const isAboveMax = hasInput && parsed > MAX_AMOUNT;
+
+  const clampedAmount = isBelowMin
+    ? MIN_AMOUNT
+    : isAboveMax
+    ? MAX_AMOUNT
+    : parsed;
+
+  const formattedAmount = clampedAmount.toFixed(2).replace(/\.00$/, '');
+  const upiUri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(
+    'Aditya Sinha'
+  )}&am=${encodeURIComponent(formattedAmount)}&cu=INR&tn=${encodeURIComponent(
+    'Cadence Support'
+  )}`;
+
+  const warningMessage = isBelowMin
+    ? 'Any donation below ₹10 is not allowed. Showing the ₹10 QR code.'
+    : isAboveMax
+    ? 'Any donation above ₹10,000 is not allowed. Showing the ₹10,000 QR code.'
+    : null;
 
   useEffect(() => {
-    if (!open || !upiUri) {
+    if (!open) {
       setQrDataUrl('');
       return;
     }
@@ -122,28 +130,28 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
           </div>
 
           <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-4 flex flex-col items-center gap-3">
-            {isValidAmount && qrDataUrl ? (
-              <>
-                <div className="p-2 rounded-xl bg-white border border-stone-200">
-                  <img
-                    src={qrDataUrl}
-                    alt={`UPI QR code for ₹${formattedAmount}`}
-                    className="w-44 h-44 block"
-                  />
-                </div>
-                <div className="text-center space-y-0.5">
-                  <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    Scan with any UPI app to pay ₹{formattedAmount}
-                  </div>
-                  <div className="text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
-                    {UPI_ID}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="py-10 text-xs text-rose-600 dark:text-rose-400 text-center">
-                Amount must be between ₹10 and ₹10,000.
+            {qrDataUrl && (
+              <div className="p-2 rounded-xl bg-white border border-stone-200">
+                <img
+                  src={qrDataUrl}
+                  alt={`UPI QR code for ₹${formattedAmount}`}
+                  className="w-44 h-44 block"
+                />
               </div>
+            )}
+            <div className="text-center space-y-0.5">
+              <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                Scan with any UPI app to pay ₹{formattedAmount}
+              </div>
+              <div className="text-[11px] font-mono-num text-zinc-500 dark:text-zinc-400">
+                {UPI_ID}
+              </div>
+            </div>
+
+            {warningMessage && (
+              <p className="w-full rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300 text-center">
+                {warningMessage}
+              </p>
             )}
           </div>
         </div>
