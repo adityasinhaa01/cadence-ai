@@ -21,10 +21,7 @@ import type {
   UserRole,
 } from '@cadence/shared';
 
-const ENV_API_ORIGIN = (
-  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    ?.VITE_API_URL || ''
-).replace(/\/+$/, '');
+const ENV_API_ORIGIN = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 
 function getApiBase(): string {
   try {

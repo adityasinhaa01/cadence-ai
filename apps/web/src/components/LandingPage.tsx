@@ -24,8 +24,7 @@ import { api, setAuthToken } from '../lib/api';
 import { CadenceLogo } from './CadenceLogo';
 
 const RELEASES_URL =
-  ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    ?.VITE_RELEASES_URL || '').trim() ||
+  (import.meta.env.VITE_RELEASES_URL || '').trim() ||
   'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
 
 interface LandingPageProps {
