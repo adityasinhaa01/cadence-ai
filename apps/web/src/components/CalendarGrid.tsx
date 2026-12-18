@@ -291,14 +291,14 @@ export function CalendarGrid({
           .join(' ')}`;
 
         return (
-          <div className="flex-1 flex flex-col overflow-x-auto overflow-y-hidden">
-            <div className="min-w-full flex-1 flex flex-col overflow-hidden">
-              {/* Day Headers */}
+          <div className="flex-1 overflow-auto relative">
+            <div className="min-w-full w-max flex flex-col">
+              {/* Day Headers (sticky top, scrolls horizontally in sync with day columns) */}
               <div
-                className="grid border-b border-stone-200 dark:border-zinc-800 shrink-0"
+                className="grid border-b border-stone-200 dark:border-zinc-800 shrink-0 sticky top-0 z-20 bg-white dark:bg-[#111113]"
                 style={{ gridTemplateColumns }}
               >
-                <div className="border-r border-stone-200/70 dark:border-zinc-800/80" />
+                <div className="sticky left-0 z-30 bg-white dark:bg-[#111113] border-r border-stone-200/70 dark:border-zinc-800/80" />
                 {dayLayouts.map(({ day }) => {
                   const isToday = isSameDay(day, today);
                   return (
@@ -323,17 +323,16 @@ export function CalendarGrid({
                 })}
               </div>
 
-              {/* Scrollable Time Grid */}
-              <div className="flex-1 overflow-y-auto relative">
-                <div
-                  className="grid relative"
-                  style={{
-                    gridTemplateColumns,
-                    height: `${HOURS.length * HOUR_HEIGHT}px`,
-                  }}
-                >
-                  {/* Time Gutter */}
-                  <div className="border-r border-stone-200/70 dark:border-zinc-800/80 relative select-none">
+              {/* Time Grid */}
+              <div
+                className="grid relative"
+                style={{
+                  gridTemplateColumns,
+                  height: `${HOURS.length * HOUR_HEIGHT}px`,
+                }}
+              >
+                {/* Time Gutter (sticky left) */}
+                <div className="sticky left-0 z-10 bg-white dark:bg-[#111113] border-r border-stone-200/70 dark:border-zinc-800/80 relative select-none">
                     {HOURS.map((hr, idx) => (
                       <div
                         key={hr}
@@ -444,7 +443,6 @@ export function CalendarGrid({
                     );
                   })}
                 </div>
-              </div>
             </div>
           </div>
         );

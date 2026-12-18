@@ -95,6 +95,60 @@ export function App() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
 
   const fireNotification = useCallback((title: string, body: string) => {
+    const capPlugins = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            LocalNotifications?: {
+              checkPermissions: () => Promise<{ display: string }>;
+              requestPermissions: () => Promise<{ display: string }>;
+              schedule: (opts: {
+                notifications: Array<{
+                  id: number;
+                  title: string;
+                  body: string;
+                  schedule?: { at: Date };
+                }>;
+              }) => Promise<void>;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+
+    const capNotifs = capPlugins?.isNativePlatform?.()
+      ? capPlugins.Plugins?.LocalNotifications
+      : undefined;
+
+    if (capNotifs) {
+      (async () => {
+        try {
+          const perm = await capNotifs.checkPermissions();
+          let display = perm.display;
+          if (display !== 'granted') {
+            const req = await capNotifs.requestPermissions();
+            display = req.display;
+          }
+          if (display === 'granted') {
+            await capNotifs.schedule({
+              notifications: [
+                {
+                  id: Math.floor((Date.now() % 2_000_000_000) + Math.random() * 1000),
+                  title,
+                  body,
+                  schedule: { at: new Date(Date.now() + 250) },
+                },
+              ],
+            });
+          }
+        } catch {
+          // ignore native notification errors
+        }
+      })();
+      return;
+    }
+
     if (window.cadenceDesktop?.notify) {
       window.cadenceDesktop.notify(title, body);
     } else if ('Notification' in window) {
@@ -106,6 +160,51 @@ export function App() {
         });
       }
     }
+  }, []);
+
+  // Android native setup: request notification permission once & keep focused input above keyboard
+  useEffect(() => {
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            LocalNotifications?: {
+              checkPermissions: () => Promise<{ display: string }>;
+              requestPermissions: () => Promise<{ display: string }>;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+
+    const isNative = Boolean(cap?.isNativePlatform?.());
+    if (isNative && cap?.Plugins?.LocalNotifications) {
+      cap.Plugins.LocalNotifications.checkPermissions()
+        .then((p) => {
+          if (p.display === 'prompt' || p.display === 'prompt-with-rationale') {
+            return cap.Plugins!.LocalNotifications!.requestPermissions();
+          }
+          return undefined;
+        })
+        .catch(() => {});
+    }
+
+    if (!isNative && window.innerWidth >= 768) return;
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        window.setTimeout(() => {
+          target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 280);
+      }
+    };
+
+    document.addEventListener('focusin', handleFocusIn);
+    return () => document.removeEventListener('focusin', handleFocusIn);
   }, []);
 
   const loadAll = useCallback(async () => {
