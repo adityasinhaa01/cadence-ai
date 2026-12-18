@@ -9,9 +9,15 @@ import {
   Plus,
   LogOut,
   Menu,
+  Download,
+  Heart,
 } from 'lucide-react';
 import { CadenceLogo } from './CadenceLogo';
 import type { ThemeMode } from '@cadence/shared';
+
+const RELEASES_URL =
+  (import.meta.env.VITE_RELEASES_URL || '').trim() ||
+  'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
 
 interface TopBarProps {
   theme: ThemeMode;
@@ -19,6 +25,8 @@ interface TopBarProps {
   onQuickAdd: (text: string) => Promise<void>;
   onOpenNewEvent: () => void;
   onOpenSettings: () => void;
+  onOpenDonate?: () => void;
+  showWebDownload?: boolean;
   userInitials: string;
   apiConnected: boolean;
   leetcodeStreak: number;
@@ -33,6 +41,8 @@ export function TopBar({
   onQuickAdd,
   onOpenNewEvent,
   onOpenSettings,
+  onOpenDonate,
+  showWebDownload = false,
   userInitials,
   apiConnected,
   leetcodeStreak,
@@ -131,6 +141,31 @@ export function TopBar({
           <Plus className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">New</span>
         </button>
+
+        {showWebDownload && (
+          <a
+            href={RELEASES_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 text-[12px] font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 transition"
+            title="Download Desktop or Android app"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Download</span>
+          </a>
+        )}
+
+        {onOpenDonate && (
+          <button
+            type="button"
+            onClick={onOpenDonate}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[12px] font-medium hover:bg-rose-100/80 dark:hover:bg-rose-500/20 transition cursor-pointer"
+            title="Support Cadence via UPI"
+          >
+            <Heart className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Donate</span>
+          </button>
+        )}
 
         <button
           onClick={onToggleTheme}

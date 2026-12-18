@@ -27,6 +27,7 @@ import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
 import { EventModal } from './components/EventModal';
 import { CalendarModal } from './components/CalendarModal';
 import { SettingsModal } from './components/SettingsModal';
+import { DonateModal } from './components/DonateModal';
 import { ModulePlaceholder } from './components/ModulePlaceholder';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -93,6 +94,7 @@ export function App() {
   }>({ open: false });
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [donateModalOpen, setDonateModalOpen] = useState(false);
 
   const fireNotification = useCallback((title: string, body: string) => {
     const capPlugins = (
@@ -448,6 +450,8 @@ export function App() {
           setEventModalState({ open: true, startIso: new Date().toISOString() })
         }
         onOpenSettings={() => setSettingsModalOpen(true)}
+        onOpenDonate={() => setDonateModalOpen(true)}
+        showWebDownload={!isDesktopApp && !isMobileApp}
         userInitials={settings.userInitials}
         apiConnected={apiConnected}
         leetcodeStreak={lcStreak}
@@ -633,6 +637,11 @@ export function App() {
           onSave={handleSaveSettings}
         />
       )}
+
+      <DonateModal
+        open={donateModalOpen}
+        onClose={() => setDonateModalOpen(false)}
+      />
     </div>
   );
 }

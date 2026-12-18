@@ -134,61 +134,94 @@ export async function verifyGitHubToday(
   }
 
   try {
-    const res = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(clean)}/events/public?per_page=30`,
-      {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'Cadence-App/0.1',
-        },
-        signal: AbortSignal.timeout(8000),
-      }
-    );
+    const [eventsSettled, contribSettled] = await Promise.allSettled([
+      fetch(
+        `https://api.github.com/users/${encodeURIComponent(clean)}/events/public?per_page=30`,
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'Cadence-App/0.1',
+          },
+          signal: AbortSignal.timeout(8000),
+        }
+      ),
+      fetch(
+        `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(clean)}?y=last`,
+        {
+          headers: { 'User-Agent': 'Cadence-App/0.1' },
+          signal: AbortSignal.timeout(8000),
+        }
+      ),
+    ]);
 
-    if (!res.ok) {
+    const today = todayDateKey();
+    const utcToday = new Date().toISOString().slice(0, 10);
+    let commitsToday = 0;
+    let latestRepo = '';
+    let eventsOk = false;
+
+    if (eventsSettled.status === 'fulfilled' && eventsSettled.value.ok) {
+      eventsOk = true;
+      const events = (await eventsSettled.value.json()) as Array<{
+        type: string;
+        created_at: string;
+        repo?: { name?: string };
+        payload?: { size?: number; commits?: Array<unknown> };
+      }>;
+
+      for (const evt of events) {
+        const evtDate = dateKeyFromIso(evt.created_at);
+        if (evtDate !== today && evtDate !== utcToday) continue;
+        if (evt.type === 'PushEvent') {
+          const count =
+            typeof evt.payload?.size === 'number'
+              ? evt.payload.size
+              : Array.isArray(evt.payload?.commits)
+              ? evt.payload.commits.length
+              : 1;
+          commitsToday += Math.max(1, count);
+          if (!latestRepo && evt.repo?.name) latestRepo = evt.repo.name;
+        } else if (evt.type === 'PullRequestEvent') {
+          commitsToday += 1;
+          if (!latestRepo && evt.repo?.name) latestRepo = evt.repo.name;
+        }
+      }
+    }
+
+    let contribToday = 0;
+    let contribOk = false;
+    if (contribSettled.status === 'fulfilled' && contribSettled.value.ok) {
+      contribOk = true;
+      const json = (await contribSettled.value.json()) as {
+        contributions?: Array<{ date: string; count: number; level: number }>;
+      };
+      const entries = json.contributions || [];
+      for (const entry of entries) {
+        if (entry.date === today || entry.date === utcToday) {
+          contribToday = Math.max(contribToday, entry.count || 0);
+        }
+      }
+    }
+
+    if (!eventsOk && !contribOk) {
+      const status =
+        eventsSettled.status === 'fulfilled' ? eventsSettled.value.status : 'network error';
       return {
         countToday: 0,
-        details: `GitHub API returned ${res.status}`,
+        details: `GitHub API returned ${status}`,
         configured: true,
       };
     }
 
-    const events = (await res.json()) as Array<{
-      type: string;
-      created_at: string;
-      repo?: { name?: string };
-      payload?: { size?: number; commits?: Array<unknown> };
-    }>;
-
-    const today = todayDateKey();
-    let commitsToday = 0;
-    let latestRepo = '';
-
-    for (const evt of events) {
-      if (dateKeyFromIso(evt.created_at) !== today) continue;
-      if (evt.type === 'PushEvent') {
-        const count =
-          typeof evt.payload?.size === 'number'
-            ? evt.payload.size
-            : Array.isArray(evt.payload?.commits)
-            ? evt.payload.commits.length
-            : 1;
-        commitsToday += Math.max(1, count);
-        if (!latestRepo && evt.repo?.name) latestRepo = evt.repo.name;
-      } else if (evt.type === 'PullRequestEvent') {
-        commitsToday += 1;
-        if (!latestRepo && evt.repo?.name) latestRepo = evt.repo.name;
-      }
-    }
-
+    const totalToday = Math.max(commitsToday, contribToday);
     return {
-      countToday: commitsToday,
+      countToday: totalToday,
       details:
-        commitsToday > 0
-          ? `Verified: ${commitsToday} commit/PR(s) today${
-              latestRepo ? ` (${latestRepo})` : ''
+        totalToday > 0
+          ? `Verified: ${totalToday} contribution(s) today${
+              latestRepo ? ` (${latestRepo})` : ' (synced with GitHub graph)'
             }`
-          : `0 public commits/PRs today for @${clean}`,
+          : `0 contributions today for @${clean}`,
       configured: true,
     };
   } catch (err) {

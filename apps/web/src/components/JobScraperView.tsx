@@ -615,8 +615,28 @@ export function JobScraperView({
                       {formatRelativePosted(job.postedAt || job.scrapedAt)}
                     </span>
                   )}
-                  {job.tags && <span className="truncate">{job.tags}</span>}
                 </div>
+
+                {job.tags && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    <span className="text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400 mr-0.5">
+                      Skills:
+                    </span>
+                    {job.tags
+                      .split(/[,·]/)
+                      .map((t) => t.replace(/^Matches:\s*/i, '').trim())
+                      .filter(Boolean)
+                      .slice(0, 6)
+                      .map((sk) => (
+                        <span
+                          key={sk}
+                          className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-[10.5px] font-medium text-zinc-700 dark:text-zinc-300 border border-stone-200/70 dark:border-zinc-700/70"
+                        >
+                          {sk}
+                        </span>
+                      ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-200/70 dark:border-zinc-800">

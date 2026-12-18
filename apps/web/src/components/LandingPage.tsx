@@ -17,10 +17,12 @@ import {
   Terminal,
   Laptop,
   Smartphone,
+  Heart,
 } from 'lucide-react';
 import type { UserDTO, ThemeMode } from '@cadence/shared';
 import { api, setAuthToken } from '../lib/api';
 import { CadenceLogo } from './CadenceLogo';
+import { DonateModal } from './DonateModal';
 
 const RELEASES_URL =
   (import.meta.env.VITE_RELEASES_URL || '').trim() ||
@@ -105,6 +107,7 @@ export function LandingPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [donateOpen, setDonateOpen] = useState(false);
   const isDesktopApp = Boolean(
     typeof window !== 'undefined' && window.cadenceDesktop?.isElectron
   );
@@ -201,6 +204,14 @@ export function LandingPage({
                 <span>Download</span>
               </a>
             )}
+            <button
+              type="button"
+              onClick={() => setDonateOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100/80 dark:hover:bg-rose-500/20 transition cursor-pointer"
+            >
+              <Heart className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Donate</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -999,6 +1010,8 @@ export function LandingPage({
           </ScrollReveal>
         </section>
       </main>
+
+      <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
     </div>
   );
 }

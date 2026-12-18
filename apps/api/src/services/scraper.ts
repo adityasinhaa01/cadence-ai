@@ -791,14 +791,19 @@ async function fetchFirecrawlCareers(
   return all;
 }
 
+const NON_TECH_ROLE_REGEX =
+  /\b(marketing|sales|business development|bdm|hr|human resources|recruiter|talent acquisition|content writer|copywriter|social media|seo|graphic design|account executive|customer support|operations|finance|accounting|brand ambassador|public relations)\b/i;
+
 function filterAndScoreBatch(
   candidates: RawJobCandidate[],
   userSkills: string[]
 ): Array<RawJobCandidate & { matchScore: number; isFresherFriendly: boolean }> {
-  const skillsLower = userSkills.map((s) => s.toLowerCase()).filter(Boolean);
+  const skillsLower = userSkills.map((s) => s.toLowerCase().trim()).filter(Boolean);
+  const userWantsNonTech = skillsLower.some((s) => NON_TECH_ROLE_REGEX.test(s));
 
   return candidates
     .filter((c) => c.role && c.url && !SENIOR_REGEX.test(c.role))
+    .filter((c) => userWantsNonTech || !NON_TECH_ROLE_REGEX.test(c.role))
     .map((c) => {
       const hay = `${c.role} ${c.tags}`.toLowerCase();
       const isFresher = FRESHER_REGEX.test(hay);
@@ -813,14 +818,24 @@ function filterAndScoreBatch(
         matchScore = Math.min(99, matchScore + matchedSkills.length * 4);
       }
 
+      const cleanPortalTags = c.tags
+        ? c.tags
+            .split(/[,·]/)
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : [];
+      const combinedSkills = Array.from(
+        new Set([...cleanPortalTags, ...matchedSkills])
+      ).slice(0, 8);
+
       return {
         ...c,
-        tags:
-          matchedSkills.length > 0
-            ? `${c.tags ? `${c.tags} · ` : ''}Matches: ${matchedSkills.slice(0, 3).join(', ')}`
-            : c.tags,
+        tags: combinedSkills.join(', '),
         matchScore,
-        isFresherFriendly: isFresher || isSwe,
+        isFresherFriendly:
+          skillsLower.length > 0
+            ? matchedSkills.length > 0 && (isFresher || isSwe || userWantsNonTech)
+            : isFresher || isSwe,
       };
     })
     .filter((c) => c.isFresherFriendly);
