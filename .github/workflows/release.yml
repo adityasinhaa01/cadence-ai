@@ -11,6 +11,10 @@ on:
         description: 'Backend API URL baked into Desktop & Android builds'
         required: true
         default: 'https://cadence-ai-060a12554a2f.herokuapp.com'
+      notes:
+        description: 'Optional extra release notes'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -135,5 +139,6 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: Cadence ${{ github.event.inputs.tag || github.ref_name }}
+          body: ${{ github.event.inputs.notes }}
           generate_release_notes: true
           files: release-assets/*
