@@ -265,20 +265,163 @@ export function App() {
   useEffect(() => {
     if (!currentUser) return;
     loadAll();
-    const timer = setInterval(() => {
-      api
-        .getHabits()
-        .then((res) => {
-          setHabits(res.habits);
-          if (res.alarms.length > 0) {
-            for (const a of res.alarms) fireNotification(a.title, a.body);
-            api.ackAlarms(res.alarms.map((a) => a.id)).catch(() => {});
+
+    const getLocalTodayKey = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+    };
+
+    const runLocalAlarmCheck = async () => {
+      try {
+        // First get latest habits
+        const res = await api.getHabits();
+        let latestHabits = res.habits;
+        setHabits(latestHabits);
+
+        // Also deliver any server-queued alarms
+        if (res.alarms.length > 0) {
+          for (const a of res.alarms) fireNotification(a.title, a.body);
+          api.ackAlarms(res.alarms.map((a) => a.id)).catch(() => {});
+        }
+
+        const now = new Date();
+        const nowMins = now.getHours() * 60 + now.getMinutes();
+        const todayKey = getLocalTodayKey();
+
+        const dueHabits = latestHabits.filter((h) => {
+          if (!h.alarmEnabled || h.currentCount >= h.targetCount) return false;
+          const [hh, mm] = (h.warningTime || settings.habitWarningTime || '22:00')
+            .split(':')
+            .map((n) => parseInt(n, 10));
+          if (Number.isNaN(hh) || Number.isNaN(mm)) return false;
+          const warnMins = hh * 60 + mm;
+          if (nowMins < warnMins) return false;
+          try {
+            return !localStorage.getItem(`cadence_alarm:${todayKey}:${h.id}`);
+          } catch {
+            return true;
           }
-        })
-        .catch(() => {});
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [currentUser, loadAll, fireNotification]);
+        });
+
+        if (dueHabits.length > 0) {
+          // Live-verify before firing so completed LeetCode/GitHub submissions don't false-alarm
+          try {
+            const verified = await api.verifyHabits();
+            latestHabits = verified.habits;
+            setHabits(latestHabits);
+          } catch {
+            // fall back to cached habit counts if offline/rate-limited
+          }
+
+          for (const h of latestHabits) {
+            if (!h.alarmEnabled || h.currentCount >= h.targetCount) continue;
+            const [hh, mm] = (h.warningTime || settings.habitWarningTime || '22:00')
+              .split(':')
+              .map((n) => parseInt(n, 10));
+            if (Number.isNaN(hh) || Number.isNaN(mm)) continue;
+            if (nowMins < hh * 60 + mm) continue;
+
+            const storageKey = `cadence_alarm:${todayKey}:${h.id}`;
+            try {
+              if (localStorage.getItem(storageKey)) continue;
+              localStorage.setItem(storageKey, '1');
+            } catch {
+              // ignore storage errors
+            }
+
+            fireNotification(
+              `Reminder: ${h.name}`,
+              `${h.currentCount}/${h.targetCount} completed today. Complete it before midnight to keep your ${h.streak}d streak!`
+            );
+          }
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    };
+
+    const timer = setInterval(runLocalAlarmCheck, 60_000);
+    const initialCheck = setTimeout(runLocalAlarmCheck, 4_000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(initialCheck);
+    };
+  }, [currentUser, loadAll, fireNotification, settings.habitWarningTime]);
+
+  // Schedule native Android OS alarms for enabled incomplete habits so they fire even when app is closed
+  useEffect(() => {
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            LocalNotifications?: {
+              checkPermissions: () => Promise<{ display: string }>;
+              cancel: (opts: { notifications: Array<{ id: number }> }) => Promise<void>;
+              schedule: (opts: {
+                notifications: Array<{
+                  id: number;
+                  title: string;
+                  body: string;
+                  schedule: { at: Date; allowWhileIdle?: boolean };
+                }>;
+              }) => Promise<void>;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+
+    const localNotifs = cap?.isNativePlatform?.()
+      ? cap.Plugins?.LocalNotifications
+      : undefined;
+    if (!localNotifs || !currentUser) return;
+
+    (async () => {
+      try {
+        const perm = await localNotifs.checkPermissions();
+        if (perm.display !== 'granted') return;
+
+        const cancelIds = Array.from({ length: 20 }, (_, idx) => ({ id: 9100 + idx }));
+        await localNotifs.cancel({ notifications: cancelIds }).catch(() => {});
+
+        const now = new Date();
+        const toSchedule: Array<{
+          id: number;
+          title: string;
+          body: string;
+          schedule: { at: Date; allowWhileIdle?: boolean };
+        }> = [];
+
+        habits.slice(0, 20).forEach((h, idx) => {
+          if (!h.alarmEnabled || h.currentCount >= h.targetCount) return;
+          const [hh, mm] = (h.warningTime || settings.habitWarningTime || '22:00')
+            .split(':')
+            .map((n) => parseInt(n, 10));
+          if (Number.isNaN(hh) || Number.isNaN(mm)) return;
+
+          const fireAt = new Date(now);
+          fireAt.setHours(hh, mm, 0, 0);
+          if (fireAt.getTime() <= now.getTime()) return;
+
+          toSchedule.push({
+            id: 9100 + idx,
+            title: `Reminder: ${h.name}`,
+            body: `${h.currentCount}/${h.targetCount} completed today. Keep your ${h.streak}d streak alive!`,
+            schedule: { at: fireAt, allowWhileIdle: true },
+          });
+        });
+
+        if (toSchedule.length > 0) {
+          await localNotifs.schedule({ notifications: toSchedule });
+        }
+      } catch {
+        // ignore native scheduling errors
+      }
+    })();
+  }, [currentUser, habits, settings.habitWarningTime]);
 
   // Apply theme & accent CSS variable
   useEffect(() => {
