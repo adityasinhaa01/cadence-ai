@@ -158,15 +158,15 @@ export function LandingPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#0D0D0F] text-zinc-900 dark:text-zinc-100 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F5F3EE] dark:bg-[#09090B] text-[#141413] dark:text-zinc-100 relative overflow-x-hidden">
       {/* Subtle Top Scroll Progress Line */}
       <div
-        className="fixed top-0 left-0 right-0 h-[2px] bg-zinc-900 dark:bg-zinc-200 z-50 origin-left transition-transform duration-150"
+        className="fixed top-0 left-0 right-0 h-[2px] bg-orange-600 dark:bg-orange-500 z-50 origin-left transition-transform duration-150"
         style={{ transform: `scaleX(${scrollProgress / 100})` }}
       />
 
       {/* Sticky Top Navigation */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FAF9F7]/85 dark:bg-[#0D0D0F]/85 border-b border-stone-200 dark:border-zinc-800/80">
+      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#F5F3EE]/85 dark:bg-[#09090B]/85 border-b border-[#E5E0D8] dark:border-zinc-800/80">
         <div className="w-full px-4 sm:px-8 lg:px-12 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <CadenceLogo className="w-7 h-7" />
@@ -230,8 +230,11 @@ export function LandingPage({
             {/* Left: Headline + Context + Visual Preview */}
             <div className="lg:col-span-7 space-y-6 animate-cadence-fade-up">
               <div className="space-y-4">
-                <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight leading-[1.08] text-zinc-900 dark:text-zinc-50">
-                  Plan exams. Ship code. Land offers.
+                <h1 className="font-editorial text-5xl sm:text-6xl lg:text-[4.25rem] font-normal leading-[1.02] text-zinc-900 dark:text-zinc-50">
+                  Plan exams. Ship code.{' '}
+                  <span className="italic text-orange-600 dark:text-orange-400">
+                    Land offers.
+                  </span>
                 </h1>
                 <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl leading-relaxed">
                   Cadence brings your semester study schedules, coding habits, and
@@ -530,7 +533,7 @@ export function LandingPage({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="w-full py-2.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shadow-sm shadow-orange-600/20"
                   >
                     <span>
                       {submitting

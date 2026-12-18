@@ -57,7 +57,7 @@ export function TopBar({
   }
 
   return (
-    <header className="h-14 shrink-0 border-b border-stone-200 dark:border-zinc-800 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-6">
+    <header className="h-12 shrink-0 border-b border-[#E5E0D8] dark:border-zinc-800/90 bg-[#F5F3EE]/90 dark:bg-[#0C0C0E]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-6">
       {/* Brand + Mobile Menu */}
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
         {onToggleMobileNav && (

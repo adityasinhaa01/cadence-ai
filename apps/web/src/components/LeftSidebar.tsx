@@ -94,7 +94,7 @@ export function LeftSidebar({
         isMobileDrawer
           ? 'w-64 h-full shadow-xl'
           : 'hidden md:flex w-56 shrink-0'
-      } border-r border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex flex-col overflow-y-auto`}
+      } border-r border-[#E5E0D8] dark:border-zinc-800/90 bg-[#F5F3EE] dark:bg-[#0C0C0E] flex flex-col overflow-y-auto`}
     >
       <div className="px-4 py-3 flex items-center justify-between">
         <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
@@ -121,10 +121,10 @@ export function LeftSidebar({
                 onSelectModule(m.id);
                 if (isMobileDrawer) onCloseMobile?.();
               }}
-              className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer ${
+              className={`relative w-full px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition cursor-pointer ${
                 active
-                  ? 'bg-white dark:bg-zinc-800/90 text-zinc-900 dark:text-zinc-100 font-medium shadow-2xs border border-stone-200/90 dark:border-zinc-700/80'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-stone-200/50 dark:hover:bg-zinc-800/50'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 font-medium shadow-2xs border border-[#E5E0D8] dark:border-zinc-800 before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-0.5 before:rounded-full before:bg-orange-600 dark:before:bg-orange-500'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-stone-200/50 dark:hover:bg-zinc-900/60'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
