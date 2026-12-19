@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import * as cheerio from 'cheerio';
 import cron from 'node-cron';
 import { eq } from 'drizzle-orm';
 import type {
@@ -121,6 +122,71 @@ export async function verifyLeetCodeToday(
   }
 }
 
+interface LiveGitHubContributions {
+  totalContributions: number;
+  contributions: HeatmapDayDTO[];
+}
+
+async function fetchLiveGitHubContributions(
+  username: string
+): Promise<LiveGitHubContributions | null> {
+  try {
+    const res = await fetch(
+      `https://github.com/users/${encodeURIComponent(username)}/contributions`,
+      {
+        headers: {
+          'User-Agent': 'Cadence-App/0.1',
+          'Cache-Control': 'no-cache',
+          Pragma: 'no-cache',
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return null;
+
+    const html = await res.text();
+    const $ = cheerio.load(html);
+
+    const tooltipCounts = new Map<string, number>();
+    $('tool-tip[for]').each((_, el) => {
+      const targetId = $(el).attr('for');
+      if (!targetId) return;
+      const text = $(el).text().trim().replace(/,/g, '');
+      const m = text.match(/^(\d+)\s+contribution/i);
+      tooltipCounts.set(targetId, m ? Number(m[1]) : 0);
+    });
+
+    const contributions: HeatmapDayDTO[] = [];
+    $('td.ContributionCalendar-day[data-date]').each((_, el) => {
+      const date = $(el).attr('data-date')?.trim();
+      if (!date) return;
+      const id = $(el).attr('id') || '';
+      const rawLevel = Number($(el).attr('data-level') ?? 0);
+      const level = (Math.min(4, Math.max(0, Number.isFinite(rawLevel) ? rawLevel : 0)) as
+        | 0
+        | 1
+        | 2
+        | 3
+        | 4);
+      const count = tooltipCounts.get(id) ?? (level > 0 ? level : 0);
+      contributions.push({ date, count, level });
+    });
+
+    if (contributions.length === 0) return null;
+
+    contributions.sort((a, b) => a.date.localeCompare(b.date));
+    const headingText = $('h2').text().replace(/,/g, '');
+    const totalMatch = headingText.match(/(\d+)\s+contributions?\s+in/i);
+    const totalContributions = totalMatch
+      ? Number(totalMatch[1])
+      : contributions.reduce((acc, c) => acc + c.count, 0);
+
+    return { totalContributions, contributions };
+  } catch {
+    return null;
+  }
+}
+
 export async function verifyGitHubToday(
   username: string
 ): Promise<VerifierResult> {
@@ -134,24 +200,22 @@ export async function verifyGitHubToday(
   }
 
   try {
-    const [eventsSettled, contribSettled] = await Promise.allSettled([
+    const [eventsSettled, liveContrib] = await Promise.all([
       fetch(
         `https://api.github.com/users/${encodeURIComponent(clean)}/events/public?per_page=30`,
         {
           headers: {
             Accept: 'application/vnd.github+json',
             'User-Agent': 'Cadence-App/0.1',
+            'Cache-Control': 'no-cache',
           },
           signal: AbortSignal.timeout(8000),
         }
+      ).then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason })
       ),
-      fetch(
-        `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(clean)}?y=last`,
-        {
-          headers: { 'User-Agent': 'Cadence-App/0.1' },
-          signal: AbortSignal.timeout(8000),
-        }
-      ),
+      fetchLiveGitHubContributions(clean),
     ]);
 
     const today = todayDateKey();
@@ -190,16 +254,35 @@ export async function verifyGitHubToday(
 
     let contribToday = 0;
     let contribOk = false;
-    if (contribSettled.status === 'fulfilled' && contribSettled.value.ok) {
+    if (liveContrib) {
       contribOk = true;
-      const json = (await contribSettled.value.json()) as {
-        contributions?: Array<{ date: string; count: number; level: number }>;
-      };
-      const entries = json.contributions || [];
-      for (const entry of entries) {
+      for (const entry of liveContrib.contributions) {
         if (entry.date === today || entry.date === utcToday) {
           contribToday = Math.max(contribToday, entry.count || 0);
         }
+      }
+    } else {
+      try {
+        const fallbackRes = await fetch(
+          `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(clean)}?y=last`,
+          {
+            headers: { 'User-Agent': 'Cadence-App/0.1', 'Cache-Control': 'no-cache' },
+            signal: AbortSignal.timeout(8000),
+          }
+        );
+        if (fallbackRes.ok) {
+          contribOk = true;
+          const json = (await fallbackRes.json()) as {
+            contributions?: Array<{ date: string; count: number; level: number }>;
+          };
+          for (const entry of json.contributions || []) {
+            if (entry.date === today || entry.date === utcToday) {
+              contribToday = Math.max(contribToday, entry.count || 0);
+            }
+          }
+        }
+      } catch {
+        // Fallback failed as well; handled below via eventsOk/contribOk.
       }
     }
 
@@ -496,6 +579,15 @@ export async function fetchGitHubAnalytics(
 ): Promise<GitHubStatsDTO | null> {
   const clean = username.trim();
   if (!clean) return null;
+
+  const liveContrib = await fetchLiveGitHubContributions(clean);
+  if (liveContrib) {
+    return {
+      username: clean,
+      totalContributions: liveContrib.totalContributions,
+      heatmap: liveContrib.contributions.slice(-182),
+    };
+  }
 
   try {
     const res = await fetch(
