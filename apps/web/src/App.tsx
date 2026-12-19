@@ -605,6 +605,12 @@ export function App() {
           onOpenNewCalendar={() => setCalendarModalOpen(true)}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
+          currentUser={currentUser}
+          userInitials={settings.userInitials}
+          apiConnected={apiConnected}
+          onOpenSettings={() => setSettingsModalOpen(true)}
+          onSignOut={handleSignOut}
+          onOpenDonate={() => setDonateModalOpen(true)}
         />
 
         <div className="cadence-main-stage flex-1 flex min-w-0 min-h-0 overflow-hidden">

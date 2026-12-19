@@ -10,6 +10,9 @@ import {
   Plus,
   Check,
   ShieldCheck,
+  Settings,
+  LogOut,
+  Heart,
 } from 'lucide-react';
 import type {
   ApplicationDTO,
@@ -17,6 +20,7 @@ import type {
   ExamPlanDTO,
   HabitDTO,
   ScrapedJobDTO,
+  UserDTO,
 } from '@cadence/shared';
 
 export type ActiveModule =
@@ -43,6 +47,12 @@ interface LeftSidebarProps {
   onOpenNewCalendar: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  currentUser?: UserDTO;
+  userInitials?: string;
+  apiConnected?: boolean;
+  onOpenSettings?: () => void;
+  onSignOut?: () => void;
+  onOpenDonate?: () => void;
 }
 
 export const MODULES: {
@@ -73,6 +83,12 @@ export function LeftSidebar({
   onOpenNewCalendar,
   mobileOpen = false,
   onCloseMobile,
+  currentUser,
+  userInitials,
+  apiConnected = true,
+  onOpenSettings,
+  onSignOut,
+  onOpenDonate,
 }: LeftSidebarProps) {
   const pendingHabits = habits.filter(
     (h) => h.currentCount < h.targetCount
@@ -208,6 +224,83 @@ export function LeftSidebar({
           </button>
         ))}
       </div>
+
+      {isMobileDrawer && (
+        <div className="mt-auto p-3 pt-2 border-t border-stone-200/80 dark:border-zinc-800 space-y-2.5">
+          {onOpenDonate && (
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile?.();
+                onOpenDonate();
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[12px] font-medium flex items-center justify-center gap-2 hover:bg-rose-100/80 dark:hover:bg-rose-500/20 transition cursor-pointer"
+            >
+              <Heart className="w-3.5 h-3.5" />
+              Donate / Support Cadence
+            </button>
+          )}
+
+          {currentUser && (
+            <div className="p-3 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 space-y-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative w-9 h-9 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold flex items-center justify-center shrink-0">
+                  {userInitials || currentUser.initials}
+                  <span
+                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${
+                      apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
+                    }`}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                      {currentUser.name}
+                    </p>
+                    {isAdmin && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shrink-0">
+                        admin
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                    {currentUser.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseMobile?.();
+                      onOpenSettings();
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    Settings
+                  </button>
+                )}
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseMobile?.();
+                      onSignOut();
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-medium hover:bg-rose-100 dark:hover:bg-rose-500/20 transition cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Logout
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </aside>
   );
 
