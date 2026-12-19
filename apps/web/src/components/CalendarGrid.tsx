@@ -40,7 +40,44 @@ interface PositionedEvent {
   endMins: number;
 }
 
-function layoutDayEvents(dayEvents: CalendarEventDTO[]): {
+function getEventMinutesForDay(
+  event: CalendarEventDTO,
+  day: Date
+): { startMins: number; endMins: number } | null {
+  const dayStartMs = new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    0,
+    0,
+    0,
+    0
+  ).getTime();
+  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
+
+  const evtStartMs = new Date(event.startTime).getTime();
+  const rawEndMs = new Date(event.endTime).getTime();
+  const evtEndMs = Math.max(rawEndMs, evtStartMs + 30 * 60 * 1000);
+
+  if (evtStartMs >= dayEndMs || evtEndMs <= dayStartMs) {
+    return null;
+  }
+
+  const clampedStartMs = Math.max(evtStartMs, dayStartMs);
+  const clampedEndMs = Math.min(evtEndMs, dayEndMs);
+  const startMins = Math.floor((clampedStartMs - dayStartMs) / 60_000);
+  const endMins = Math.max(
+    startMins + 15,
+    Math.ceil((clampedEndMs - dayStartMs) / 60_000)
+  );
+
+  return { startMins, endMins: Math.min(1440, endMins) };
+}
+
+function layoutDayEvents(
+  dayEvents: CalendarEventDTO[],
+  day: Date
+): {
   positioned: PositionedEvent[];
   maxLanes: number;
 } {
@@ -48,12 +85,11 @@ function layoutDayEvents(dayEvents: CalendarEventDTO[]): {
 
   const items = dayEvents
     .map((event) => {
-      const s = new Date(event.startTime);
-      const e = new Date(event.endTime);
-      const startMins = s.getHours() * 60 + s.getMinutes();
-      const endMins = Math.max(e.getHours() * 60 + e.getMinutes(), startMins + 30);
-      return { event, startMins, endMins };
+      const slice = getEventMinutesForDay(event, day);
+      if (!slice) return null;
+      return { event, startMins: slice.startMins, endMins: slice.endMins };
     })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
     .sort((a, b) => a.startMins - b.startMins || b.endMins - a.endMins);
 
   // Group into connected overlap clusters
@@ -108,8 +144,8 @@ function layoutDayEvents(dayEvents: CalendarEventDTO[]): {
   return { positioned, maxLanes };
 }
 
-const START_HOUR = 7;
-const END_HOUR = 22;
+const START_HOUR = 0;
+const END_HOUR = 23;
 const HOUR_HEIGHT = 60; // px per hour
 const HOURS = Array.from(
   { length: END_HOUR - START_HOUR + 1 },
@@ -276,10 +312,10 @@ export function CalendarGrid({
       {(view === 'week' || view === 'day') && (() => {
         const displayDays = view === 'day' ? [anchorDate] : weekDays;
         const dayLayouts = displayDays.map((day) => {
-          const dayEvts = visibleEvents.filter((e) =>
-            isSameDay(new Date(e.startTime), day)
+          const dayEvts = visibleEvents.filter(
+            (e) => getEventMinutesForDay(e, day) !== null
           );
-          return { day, ...layoutDayEvents(dayEvts) };
+          return { day, ...layoutDayEvents(dayEvts, day) };
         });
 
         const gridTemplateColumns = `64px ${dayLayouts
@@ -465,8 +501,8 @@ export function CalendarGrid({
             {getMonthGridDays(anchorDate).map((day) => {
               const inMonth = day.getMonth() === anchorDate.getMonth();
               const isToday = isSameDay(day, today);
-              const dayEvents = visibleEvents.filter((e) =>
-                isSameDay(new Date(e.startTime), day)
+              const dayEvents = visibleEvents.filter(
+                (e) => getEventMinutesForDay(e, day) !== null
               );
 
               return (
