@@ -373,9 +373,9 @@ export function App() {
     };
   }, [currentUser, loadAll, fireNotification, settings.habitWarningTime]);
 
-  // Check for admin-triggered app release announcements (popup + native notification)
+  // Check for admin-triggered app release announcements (Desktop & Android apps only)
   useEffect(() => {
-    if (!currentUser) {
+    if (!currentUser || (!isDesktopApp && !isMobileApp)) {
       setReleasePopup(null);
       return;
     }
