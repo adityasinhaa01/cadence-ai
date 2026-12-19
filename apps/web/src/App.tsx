@@ -99,6 +99,26 @@ export function App() {
   const [donateModalOpen, setDonateModalOpen] = useState(false);
   const [releasePopup, setReleasePopup] = useState<ReleaseAnnouncementDTO | null>(null);
 
+  const APP_VERSION = '0.1.2';
+  const isNewerVersion = (announced: string, current: string): boolean => {
+    const parse = (v: string) =>
+      v
+        .trim()
+        .replace(/^v/i, '')
+        .split('.')
+        .map((n) => parseInt(n, 10) || 0);
+    const a = parse(announced);
+    const c = parse(current);
+    const len = Math.max(a.length, c.length, 3);
+    for (let i = 0; i < len; i++) {
+      const av = a[i] ?? 0;
+      const cv = c[i] ?? 0;
+      if (av > cv) return true;
+      if (av < cv) return false;
+    }
+    return false;
+  };
+
   const fireNotification = useCallback((title: string, body: string) => {
     const capPlugins = (
       window as unknown as {
@@ -363,17 +383,17 @@ export function App() {
     const checkRelease = async () => {
       try {
         const { announcement } = await api.getLatestRelease();
-        if (!announcement) {
+        if (!announcement || !isNewerVersion(announcement.version, APP_VERSION)) {
           setReleasePopup(null);
           return;
         }
-        const seenId = localStorage.getItem('cadence_seen_release_id');
-        if (seenId !== announcement.id) {
+        const snoozedId = sessionStorage.getItem('cadence_snoozed_release_id');
+        if (snoozedId !== announcement.id) {
           setReleasePopup(announcement);
         }
-        const notifiedId = localStorage.getItem('cadence_notified_release_id');
+        const notifiedId = sessionStorage.getItem('cadence_notified_release_id');
         if (notifiedId !== announcement.id) {
-          localStorage.setItem('cadence_notified_release_id', announcement.id);
+          sessionStorage.setItem('cadence_notified_release_id', announcement.id);
           fireNotification(
             `${announcement.title} (${announcement.version})`,
             announcement.notes || 'A new version of Cadence is ready to download.'
@@ -827,31 +847,31 @@ export function App() {
 
       {releasePopup && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-500" />
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+          <div className="w-full max-w-md max-h-[75vh] flex flex-col rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
+            <div className="px-5 py-3.5 shrink-0 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shrink-0">
                   {releasePopup.version}
                 </span>
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                   Update Available
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  localStorage.setItem('cadence_seen_release_id', releasePopup.id);
+                  sessionStorage.setItem('cadence_snoozed_release_id', releasePopup.id);
                   setReleasePopup(null);
                 }}
-                className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-                aria-label="Dismiss update"
+                className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer shrink-0"
+                aria-label="Remind me later"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-3">
+            <div className="p-5 flex-1 min-h-0 overflow-y-auto space-y-2.5">
               <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {releasePopup.title}
               </div>
@@ -860,32 +880,33 @@ export function App() {
                   {releasePopup.notes}
                 </p>
               )}
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    localStorage.setItem('cadence_seen_release_id', releasePopup.id);
-                    setReleasePopup(null);
-                  }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  Later
-                </button>
-                <a
-                  href={releasePopup.downloadUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => {
-                    localStorage.setItem('cadence_seen_release_id', releasePopup.id);
-                    setReleasePopup(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white hover:opacity-90"
-                  style={{ backgroundColor: 'var(--accent-color)' }}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download Update
-                </a>
-              </div>
+            </div>
+
+            <div className="px-5 py-3 shrink-0 border-t border-stone-200 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-950/60 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.setItem('cadence_snoozed_release_id', releasePopup.id);
+                  setReleasePopup(null);
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-stone-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Remind me later
+              </button>
+              <a
+                href={releasePopup.downloadUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => {
+                  sessionStorage.setItem('cadence_snoozed_release_id', releasePopup.id);
+                  setReleasePopup(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white hover:opacity-90"
+                style={{ backgroundColor: 'var(--accent-color)' }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download
+              </a>
             </div>
           </div>
         </div>
