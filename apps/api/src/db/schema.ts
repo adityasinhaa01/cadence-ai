@@ -13,7 +13,10 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
-export const isPostgres = /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
+export const isTurso = Boolean(
+  process.env.TURSO_DATABASE_URL?.trim() || /^libsql:\/\//i.test(process.env.DATABASE_URL || '')
+);
+export const isPostgres = !isTurso && /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
 
 // ── SQLite Table Definitions (local development fallback) ───────────────────
 

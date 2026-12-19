@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { createClient, type Client } from '@libsql/client';
 import { drizzle as drizzleSqlite, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { drizzle as drizzleLibsql } from 'drizzle-orm/libsql';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { asc, count, eq } from 'drizzle-orm';
@@ -13,6 +15,7 @@ import {
   events,
   habits,
   isPostgres,
+  isTurso,
   examPlans,
   scrapedJobs,
   settings,
@@ -28,9 +31,22 @@ function resolveSqlitePath(): string {
 }
 
 let sqlite: Database.Database | null = null;
+let libsqlClient: Client | null = null;
 let pgPool: pg.Pool | null = null;
 
 function createDb(): BetterSQLite3Database<typeof schema> {
+  if (isTurso) {
+    const tursoUrl = (process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL || '').trim();
+    const authToken = process.env.TURSO_AUTH_TOKEN?.trim() || undefined;
+    libsqlClient = createClient({
+      url: tursoUrl,
+      authToken,
+    });
+    return drizzleLibsql(libsqlClient, { schema }) as unknown as BetterSQLite3Database<
+      typeof schema
+    >;
+  }
+
   if (isPostgres) {
     const connStr = process.env.DATABASE_URL!;
     const isLocalPg =
@@ -205,9 +221,7 @@ async function initPostgresDatabase(): Promise<void> {
   `);
 }
 
-function initSqliteDatabase(): void {
-  if (!sqlite) return;
-  sqlite.exec(`
+const SQLITE_SCHEMA_SQL = `
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -344,7 +358,26 @@ function initSqliteDatabase(): void {
       posted_at TEXT NOT NULL DEFAULT '',
       scraped_at TEXT NOT NULL
     );
+`;
+
+async function initTursoDatabase(): Promise<void> {
+  if (!libsqlClient) return;
+  await libsqlClient.executeMultiple(`
+    PRAGMA foreign_keys = ON;
+    ${SQLITE_SCHEMA_SQL}
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_settings_user_key ON settings(user_id, key);
+    CREATE INDEX IF NOT EXISTS idx_calendars_user_id ON calendars(user_id);
+    CREATE INDEX IF NOT EXISTS idx_events_user_id ON events(user_id);
+    CREATE INDEX IF NOT EXISTS idx_exam_plans_user_id ON exam_plans(user_id);
+    CREATE INDEX IF NOT EXISTS idx_habits_user_id ON habits(user_id);
+    CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
+    CREATE INDEX IF NOT EXISTS idx_scraped_jobs_user_id ON scraped_jobs(user_id);
   `);
+}
+
+function initSqliteDatabase(): void {
+  if (!sqlite) return;
+  sqlite.exec(SQLITE_SCHEMA_SQL);
 
   const cols = sqlite
     .prepare(`PRAGMA table_info(exam_plans)`)
@@ -442,7 +475,9 @@ function initSqliteDatabase(): void {
 }
 
 export async function initDatabase(): Promise<void> {
-  if (isPostgres) {
+  if (isTurso) {
+    await initTursoDatabase();
+  } else if (isPostgres) {
     await initPostgresDatabase();
   } else {
     initSqliteDatabase();
