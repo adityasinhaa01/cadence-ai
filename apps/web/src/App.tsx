@@ -435,16 +435,6 @@ export function App() {
     root.style.setProperty('--accent-color', accent.hex);
   }, [settings.theme, settings.accentColor]);
 
-  async function handleToggleTheme() {
-    const nextTheme = settings.theme === 'dark' ? 'light' : 'dark';
-    setSettings((prev) => ({ ...prev, theme: nextTheme }));
-    try {
-      await api.updateSettings({ theme: nextTheme });
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
   async function handleQuickAdd(text: string) {
     const { event } = await api.quickAddEvent(text);
     setEvents((prev) => [...prev, event]);
@@ -586,8 +576,6 @@ export function App() {
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#FAF9F7] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100">
       <TopBar
-        theme={settings.theme}
-        onToggleTheme={handleToggleTheme}
         onQuickAdd={handleQuickAdd}
         onOpenNewEvent={() =>
           setEventModalState({ open: true, startIso: new Date().toISOString() })
@@ -595,11 +583,9 @@ export function App() {
         onOpenSettings={() => setSettingsModalOpen(true)}
         onOpenDonate={() => setDonateModalOpen(true)}
         showWebDownload={!isDesktopApp && !isMobileApp}
-        userInitials={settings.userInitials}
         apiConnected={apiConnected}
         leetcodeStreak={lcStreak}
         githubStreak={ghStreak}
-        onSignOut={handleSignOut}
         onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
       />
 
@@ -776,8 +762,11 @@ export function App() {
       {settingsModalOpen && (
         <SettingsModal
           settings={settings}
+          currentUser={currentUser}
+          apiConnected={apiConnected}
           onClose={() => setSettingsModalOpen(false)}
           onSave={handleSaveSettings}
+          onSignOut={handleSignOut}
         />
       )}
 

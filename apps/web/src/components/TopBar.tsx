@@ -3,51 +3,39 @@ import {
   Search,
   Flame,
   GitBranch,
-  Sun,
-  Moon,
   Settings,
   Plus,
-  LogOut,
   Menu,
   Download,
   Heart,
 } from 'lucide-react';
 import { CadenceLogo } from './CadenceLogo';
-import type { ThemeMode } from '@cadence/shared';
 
 const RELEASES_URL =
   (import.meta.env.VITE_RELEASES_URL || '').trim() ||
   'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
 
 interface TopBarProps {
-  theme: ThemeMode;
-  onToggleTheme: () => void;
   onQuickAdd: (text: string) => Promise<void>;
   onOpenNewEvent: () => void;
   onOpenSettings: () => void;
   onOpenDonate?: () => void;
   showWebDownload?: boolean;
-  userInitials: string;
   apiConnected: boolean;
   leetcodeStreak: number;
   githubStreak: number;
-  onSignOut?: () => void;
   onToggleMobileNav?: () => void;
 }
 
 export function TopBar({
-  theme,
-  onToggleTheme,
   onQuickAdd,
   onOpenNewEvent,
   onOpenSettings,
   onOpenDonate,
   showWebDownload = false,
-  userInitials,
   apiConnected,
   leetcodeStreak,
   githubStreak,
-  onSignOut,
   onToggleMobileNav,
 }: TopBarProps) {
   const [quickText, setQuickText] = useState('');
@@ -168,47 +156,19 @@ export function TopBar({
         )}
 
         <button
-          onClick={onToggleTheme}
-          className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-          title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
-        >
-          {theme === 'dark' ? (
-            <Sun className="w-4 h-4" />
-          ) : (
-            <Moon className="w-4 h-4" />
-          )}
-        </button>
-
-        <button
+          type="button"
           onClick={onOpenSettings}
-          className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-          title="Settings"
+          className="relative p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+          title={apiConnected ? 'Settings & Profile · Connected' : 'Settings & Profile · Offline'}
+          aria-label="Settings and Profile"
         >
           <Settings className="w-4 h-4" />
-        </button>
-
-        <button
-          onClick={onOpenSettings}
-          className="relative w-7 h-7 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[11px] font-semibold flex items-center justify-center cursor-pointer hover:opacity-90 transition"
-          title={apiConnected ? 'Connected · Settings' : 'Offline · Settings'}
-        >
-          {userInitials}
           <span
-            className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#161618] ${
+            className={`absolute bottom-1 right-1 w-2 h-2 rounded-full border border-white dark:border-[#161618] ${
               apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
             }`}
           />
         </button>
-
-        {onSignOut && (
-          <button
-            onClick={onSignOut}
-            className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
-            title="Sign out"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        )}
       </div>
     </header>
   );

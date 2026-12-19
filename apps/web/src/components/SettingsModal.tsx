@@ -1,16 +1,20 @@
 import { useState, FormEvent } from 'react';
-import { X, Bell } from 'lucide-react';
+import { X, Bell, Sun, Moon, LogOut } from 'lucide-react';
 import {
   ACCENT_COLORS,
   type AccentPreset,
   type AppSettingsDTO,
   type ThemeMode,
+  type UserDTO,
 } from '@cadence/shared';
 
 interface SettingsModalProps {
   settings: AppSettingsDTO;
+  currentUser: UserDTO;
+  apiConnected: boolean;
   onClose: () => void;
   onSave: (data: Partial<AppSettingsDTO>) => Promise<void>;
+  onSignOut: () => void;
 }
 
 declare global {
@@ -24,7 +28,14 @@ declare global {
   }
 }
 
-export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps) {
+export function SettingsModal({
+  settings,
+  currentUser,
+  apiConnected,
+  onClose,
+  onSave,
+  onSignOut,
+}: SettingsModalProps) {
   const [form, setForm] = useState<AppSettingsDTO>(settings);
   const [saving, setSaving] = useState(false);
 
@@ -72,6 +83,50 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+          {/* Account & Profile Summary */}
+          <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-950/60">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative w-10 h-10 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold flex items-center justify-center shrink-0">
+                {form.userInitials || currentUser.initials}
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-950 ${
+                    apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {form.userName || currentUser.name}
+                  </p>
+                  {currentUser.role === 'admin' && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                      admin
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {currentUser.email}
+                </p>
+                <p className="text-[10px] text-slate-400 dark:text-zinc-500">
+                  {apiConnected ? 'API Connected' : 'Offline'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSignOut();
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/20 transition cursor-pointer shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign out
+            </button>
+          </div>
+
           {/* Appearance */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
@@ -82,16 +137,33 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Theme
                 </label>
-                <select
-                  value={form.theme}
-                  onChange={(e) =>
-                    setForm({ ...form, theme: e.target.value as ThemeMode })
-                  }
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                </select>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                  {(['light', 'dark'] as ThemeMode[]).map((mode) => {
+                    const active = form.theme === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, theme: mode });
+                          void onSave({ theme: mode });
+                        }}
+                        className={`inline-flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
+                          active
+                            ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        {mode === 'light' ? (
+                          <Sun className="w-3.5 h-3.5" />
+                        ) : (
+                          <Moon className="w-3.5 h-3.5" />
+                        )}
+                        {mode === 'light' ? 'Light' : 'Dark'}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
