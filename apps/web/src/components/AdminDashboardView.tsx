@@ -14,10 +14,13 @@ import {
   Clock,
   Flame,
   Trash2,
+  Megaphone,
+  Send,
 } from 'lucide-react';
 import type {
   AdminOverviewDTO,
   AdminUserDetailDTO,
+  ReleaseAnnouncementDTO,
   UserRole,
 } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -50,13 +53,26 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
   const [detailTab, setDetailTab] = useState<DetailTab>('overview');
   const [updatingRole, setUpdatingRole] = useState(false);
   const [deletingUser, setDeletingUser] = useState(false);
+  const [activeRelease, setActiveRelease] = useState<ReleaseAnnouncementDTO | null>(null);
+  const [relVersion, setRelVersion] = useState('');
+  const [relTitle, setRelTitle] = useState('');
+  const [relNotes, setRelNotes] = useState('');
+  const [relUrl, setRelUrl] = useState(
+    'https://github.com/adityasinhaa01/cadence-ai/releases/latest'
+  );
+  const [publishingRelease, setPublishingRelease] = useState(false);
+  const [releaseBanner, setReleaseBanner] = useState<string | null>(null);
 
   const loadOverview = async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getAdminOverview();
+      const [data, rel] = await Promise.all([
+        api.getAdminOverview(),
+        api.getLatestRelease().catch(() => ({ announcement: null })),
+      ]);
       setOverview(data);
+      setActiveRelease(rel.announcement);
       if (!selectedUserId && data.users.length > 0) {
         setSelectedUserId(data.users[0].id);
       }
@@ -66,6 +82,46 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
       setLoading(false);
     }
   };
+
+  async function handlePublishRelease(e: React.FormEvent) {
+    e.preventDefault();
+    if (!relVersion.trim() || !relTitle.trim() || publishingRelease) return;
+    setPublishingRelease(true);
+    setReleaseBanner(null);
+    try {
+      const { announcement } = await api.announceRelease({
+        version: relVersion.trim(),
+        title: relTitle.trim(),
+        notes: relNotes.trim(),
+        downloadUrl: relUrl.trim(),
+      });
+      setActiveRelease(announcement);
+      setReleaseBanner(
+        `Broadcasted ${announcement.version} update popup & notification to all apps.`
+      );
+      setRelVersion('');
+      setRelTitle('');
+      setRelNotes('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to publish update announcement');
+    } finally {
+      setPublishingRelease(false);
+    }
+  }
+
+  async function handleClearRelease() {
+    setPublishingRelease(true);
+    setReleaseBanner(null);
+    try {
+      await api.clearReleaseAnnouncement();
+      setActiveRelease(null);
+      setReleaseBanner('Cleared active release announcement.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear release announcement');
+    } finally {
+      setPublishingRelease(false);
+    }
+  }
 
   useEffect(() => {
     loadOverview();
@@ -198,6 +254,86 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
             })}
           </div>
         )}
+
+        {/* Admin-Only App Release Announcement Trigger */}
+        <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#161618] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-indigo-500" />
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  Push App Update Notification
+                </h2>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Manually trigger an update popup and native notification across Web, Desktop, and Android apps.
+                </p>
+              </div>
+            </div>
+            {activeRelease && (
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  Active: {activeRelease.version} ({formatShortDate(activeRelease.publishedAt)})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearRelease}
+                  disabled={publishingRelease}
+                  className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-zinc-700 text-[11px] text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+
+          {releaseBanner && (
+            <div className="px-3 py-2 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+              {releaseBanner}
+            </div>
+          )}
+
+          <form onSubmit={handlePublishRelease} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <input
+              type="text"
+              required
+              value={relVersion}
+              onChange={(e) => setRelVersion(e.target.value)}
+              placeholder="Version (e.g. v0.2.0)"
+              className="sm:col-span-2 px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+            />
+            <input
+              type="text"
+              required
+              value={relTitle}
+              onChange={(e) => setRelTitle(e.target.value)}
+              placeholder="Update title (e.g. Cadence v0.2.0 is live!)"
+              className="sm:col-span-4 px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+            />
+            <input
+              type="url"
+              value={relUrl}
+              onChange={(e) => setRelUrl(e.target.value)}
+              placeholder="Download URL"
+              className="sm:col-span-4 px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={publishingRelease}
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-color)' }}
+            >
+              <Send className="w-3.5 h-3.5" />
+              {publishingRelease ? 'Sending...' : 'Push Update'}
+            </button>
+            <textarea
+              rows={2}
+              value={relNotes}
+              onChange={(e) => setRelNotes(e.target.value)}
+              placeholder="What's new in this version? (optional release notes)"
+              className="sm:col-span-12 px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+            />
+          </form>
+        </div>
 
         {/* Main Split: Users List + Full User Activity Inspector */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

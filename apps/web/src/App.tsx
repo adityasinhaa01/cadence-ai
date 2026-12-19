@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
+import { Sparkles, Download, X } from 'lucide-react';
 import {
   ACCENT_COLORS,
   type AppSettingsDTO,
@@ -9,6 +10,7 @@ import {
   type ExamPlanDTO,
   type HabitDTO,
   type ApplicationDTO,
+  type ReleaseAnnouncementDTO,
   type ScrapedJobDTO,
   type UserDTO,
 } from '@cadence/shared';
@@ -95,6 +97,7 @@ export function App() {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [donateModalOpen, setDonateModalOpen] = useState(false);
+  const [releasePopup, setReleasePopup] = useState<ReleaseAnnouncementDTO | null>(null);
 
   const fireNotification = useCallback((title: string, body: string) => {
     const capPlugins = (
@@ -349,6 +352,47 @@ export function App() {
       clearTimeout(initialCheck);
     };
   }, [currentUser, loadAll, fireNotification, settings.habitWarningTime]);
+
+  // Check for admin-triggered app release announcements (popup + native notification)
+  useEffect(() => {
+    if (!currentUser) {
+      setReleasePopup(null);
+      return;
+    }
+
+    const checkRelease = async () => {
+      try {
+        const { announcement } = await api.getLatestRelease();
+        if (!announcement) {
+          setReleasePopup(null);
+          return;
+        }
+        const seenId = localStorage.getItem('cadence_seen_release_id');
+        if (seenId !== announcement.id) {
+          setReleasePopup(announcement);
+        }
+        const notifiedId = localStorage.getItem('cadence_notified_release_id');
+        if (notifiedId !== announcement.id) {
+          localStorage.setItem('cadence_notified_release_id', announcement.id);
+          fireNotification(
+            `${announcement.title} (${announcement.version})`,
+            announcement.notes || 'A new version of Cadence is ready to download.'
+          );
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    void checkRelease();
+    const timer = setInterval(checkRelease, 5 * 60_000);
+    const onFocus = () => void checkRelease();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [currentUser, fireNotification]);
 
   // Schedule native Android OS alarms for enabled incomplete habits so they fire even when app is closed
   useEffect(() => {
@@ -780,6 +824,72 @@ export function App() {
         open={donateModalOpen}
         onClose={() => setDonateModalOpen(false)}
       />
+
+      {releasePopup && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-indigo-500" />
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                  {releasePopup.version}
+                </span>
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  Update Available
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.setItem('cadence_seen_release_id', releasePopup.id);
+                  setReleasePopup(null);
+                }}
+                className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                aria-label="Dismiss update"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                {releasePopup.title}
+              </div>
+              {releasePopup.notes && (
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 whitespace-pre-line leading-relaxed">
+                  {releasePopup.notes}
+                </p>
+              )}
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem('cadence_seen_release_id', releasePopup.id);
+                    setReleasePopup(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Later
+                </button>
+                <a
+                  href={releasePopup.downloadUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => {
+                    localStorage.setItem('cadence_seen_release_id', releasePopup.id);
+                    setReleasePopup(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white hover:opacity-90"
+                  style={{ backgroundColor: 'var(--accent-color)' }}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Update
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -453,4 +453,13 @@ export const SignInSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+export interface ReleaseAnnouncementDTO {
+  id: string;
+  version: string;
+  title: string;
+  notes: string;
+  downloadUrl: string;
+  publishedAt: string;
+}
+
 

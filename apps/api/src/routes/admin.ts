@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
 import { asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
@@ -6,6 +7,7 @@ import type {
   AdminUserDetailDTO,
   AdminUserSummaryDTO,
   ExamPlannedBlockDTO,
+  ReleaseAnnouncementDTO,
   UserRole,
 } from '@cadence/shared';
 import { db } from '../db/index.js';
@@ -293,6 +295,85 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     await db.delete(scrapedJobs).where(eq(scrapedJobs.userId, id));
     await db.delete(users).where(eq(users.id, id));
 
+    return { ok: true };
+  });
+
+  const RELEASE_SETTING_ID = '__global__:latest_release_announcement';
+  const RELEASE_SETTING_KEY = 'latest_release_announcement';
+
+  app.get('/api/release/latest', async () => {
+    const [row] = await db
+      .select()
+      .from(settings)
+      .where(eq(settings.id, RELEASE_SETTING_ID));
+    if (!row?.value) {
+      return { announcement: null };
+    }
+    try {
+      const parsed = JSON.parse(row.value) as ReleaseAnnouncementDTO;
+      return { announcement: parsed?.id ? parsed : null };
+    } catch {
+      return { announcement: null };
+    }
+  });
+
+  app.post('/api/admin/release/announce', async (req, reply) => {
+    const admin = await requireAdmin(req, reply);
+    if (!admin) return;
+
+    const parsed = z
+      .object({
+        version: z.string().trim().min(1).max(40),
+        title: z.string().trim().min(1).max(140),
+        notes: z.string().trim().max(2000).default(''),
+        downloadUrl: z
+          .string()
+          .trim()
+          .max(400)
+          .default('https://github.com/adityasinhaa01/cadence-ai/releases/latest'),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+
+    const now = new Date().toISOString();
+    const announcement: ReleaseAnnouncementDTO = {
+      id: `rel-${crypto.randomUUID().slice(0, 8)}`,
+      version: parsed.data.version,
+      title: parsed.data.title,
+      notes: parsed.data.notes,
+      downloadUrl:
+        parsed.data.downloadUrl ||
+        'https://github.com/adityasinhaa01/cadence-ai/releases/latest',
+      publishedAt: now,
+    };
+
+    await db
+      .insert(settings)
+      .values({
+        id: RELEASE_SETTING_ID,
+        userId: '__global__',
+        key: RELEASE_SETTING_KEY,
+        value: JSON.stringify(announcement),
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: settings.id,
+        set: {
+          value: JSON.stringify(announcement),
+          updatedAt: now,
+        },
+      });
+
+    return { announcement };
+  });
+
+  app.delete('/api/admin/release/announce', async (req, reply) => {
+    const admin = await requireAdmin(req, reply);
+    if (!admin) return;
+
+    await db.delete(settings).where(eq(settings.id, RELEASE_SETTING_ID));
     return { ok: true };
   });
 }

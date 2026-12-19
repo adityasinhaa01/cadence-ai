@@ -15,6 +15,7 @@ import type {
   ExamTopicStatus,
   HabitAlarmDTO,
   HabitDTO,
+  ReleaseAnnouncementDTO,
   ScrapedJobDTO,
   StudySourceType,
   UserDTO,
@@ -386,5 +387,22 @@ export const api = {
   scheduleJobApply: (id: string) =>
     request<{ event: CalendarEventDTO }>(`/jobs/${id}/schedule-apply`, {
       method: 'POST',
+    }),
+
+  getLatestRelease: () =>
+    request<{ announcement: ReleaseAnnouncementDTO | null }>('/release/latest'),
+  announceRelease: (data: {
+    version: string;
+    title: string;
+    notes: string;
+    downloadUrl?: string;
+  }) =>
+    request<{ announcement: ReleaseAnnouncementDTO }>('/admin/release/announce', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  clearReleaseAnnouncement: () =>
+    request<{ ok: boolean }>('/admin/release/announce', {
+      method: 'DELETE',
     }),
 };
