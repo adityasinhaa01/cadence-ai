@@ -129,6 +129,7 @@ const sqliteHabits = sqliteTable('habits', {
   alarmEnabled: integer('alarm_enabled', { mode: 'boolean' })
     .notNull()
     .default(true),
+  historyJson: text('history_json').notNull().default('{}'),
   updatedAt: text('updated_at').notNull(),
 });
 
@@ -280,6 +281,7 @@ const pgHabits = pgTable('habits', {
   lastDetails: pgText('last_details').notNull().default(''),
   warningTime: pgText('warning_time').notNull().default('22:00'),
   alarmEnabled: pgBoolean('alarm_enabled').notNull().default(true),
+  historyJson: pgText('history_json').notNull().default('{}'),
   updatedAt: pgText('updated_at').notNull(),
 });
 

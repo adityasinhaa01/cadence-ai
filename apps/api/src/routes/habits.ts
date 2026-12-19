@@ -52,6 +52,7 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
       lastDetails: 'Custom daily goal',
       warningTime: parsed.data.warningTime,
       alarmEnabled: parsed.data.alarmEnabled,
+      historyJson: '{}',
       updatedAt: now,
     };
 
@@ -115,11 +116,25 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
     const met = nextCount >= nextTarget;
 
     const today = new Date().toISOString().slice(0, 10);
+    const yesterdayDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     let nextStreak = existing.streak;
     let nextVerifiedDate = existing.lastVerifiedDate;
     if (met && existing.lastVerifiedDate !== today) {
-      nextStreak = existing.streak + 1;
+      nextStreak = existing.lastVerifiedDate === yesterdayDate ? existing.streak + 1 : 1;
       nextVerifiedDate = today;
+    } else if (!met && existing.lastVerifiedDate !== today && existing.lastVerifiedDate !== yesterdayDate) {
+      nextStreak = 0;
+    }
+
+    let nextHistoryJson = existing.historyJson || '{}';
+    if (existing.type === 'custom' && parsed.data.currentCount !== undefined) {
+      try {
+        const hist = JSON.parse(nextHistoryJson) as Record<string, number>;
+        hist[today] = nextCount;
+        nextHistoryJson = JSON.stringify(hist);
+      } catch {
+        nextHistoryJson = JSON.stringify({ [today]: nextCount });
+      }
     }
 
     await db
@@ -130,6 +145,7 @@ export async function habitRoutes(app: FastifyInstance): Promise<void> {
         lastStatus: met ? 'met' : 'pending',
         streak: nextStreak,
         lastVerifiedDate: nextVerifiedDate,
+        historyJson: nextHistoryJson,
         updatedAt: new Date().toISOString(),
       })
       .where(and(eq(habits.id, id), eq(habits.userId, user.id)));

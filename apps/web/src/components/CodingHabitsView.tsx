@@ -26,7 +26,6 @@ function ContributionHeatmap({
   days: HeatmapDayDTO[];
   unitLabel: string;
 }) {
-  // Group flat days into columns of 7 days (weeks)
   const weeks: HeatmapDayDTO[][] = [];
   for (let i = 0; i < days.length; i += 7) {
     weeks.push(days.slice(i, i + 7));
@@ -80,6 +79,273 @@ function ContributionHeatmap({
   );
 }
 
+function buildCustomHeatmapDays(habit: HabitDTO): HeatmapDayDTO[] {
+  let parsed: Record<string, number> = {};
+  if (habit.historyJson) {
+    try {
+      parsed = JSON.parse(habit.historyJson) as Record<string, number>;
+    } catch {
+      parsed = {};
+    }
+  }
+
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  parsed[todayKey] = Math.max(parsed[todayKey] ?? 0, habit.currentCount);
+
+  const target = Math.max(1, habit.targetCount);
+  const days: HeatmapDayDTO[] = [];
+  for (let offset = 181; offset >= 0; offset--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - offset);
+    const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const count = Number(parsed[key] ?? 0);
+    let level: 0 | 1 | 2 | 3 | 4 = 0;
+    if (count > 0) {
+      const ratio = count / target;
+      if (ratio >= 1.5) level = 4;
+      else if (ratio >= 1) level = 3;
+      else if (ratio >= 0.5) level = 2;
+      else level = 1;
+    }
+    days.push({ date: key, count, level });
+  }
+  return days;
+}
+
+function HabitGoalConfigurator({
+  habit,
+  title,
+  unitSingular,
+  unitPlural,
+  progressBarClass,
+  onRefreshAll,
+  onBanner,
+}: {
+  habit: HabitDTO;
+  title: string;
+  unitSingular: string;
+  unitPlural: string;
+  progressBarClass: string;
+  onRefreshAll: () => Promise<void>;
+  onBanner: (msg: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [goalMode, setGoalMode] = useState<'milestone' | 'direct'>(
+    habit.goalTotalQuestions > 0 ? 'milestone' : 'direct'
+  );
+  const [totalGoal, setTotalGoal] = useState(habit.goalTotalQuestions || 150);
+  const [totalDays, setTotalDays] = useState(habit.goalDays || 45);
+  const [directPerDay, setDirectPerDay] = useState(habit.targetCount || 1);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setTotalGoal(habit.goalTotalQuestions || 150);
+    setTotalDays(habit.goalDays || 45);
+    setDirectPerDay(habit.targetCount || 1);
+    setGoalMode(habit.goalTotalQuestions > 0 ? 'milestone' : 'direct');
+  }, [habit.goalTotalQuestions, habit.goalDays, habit.targetCount]);
+
+  async function handleSave(e: FormEvent) {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (goalMode === 'milestone') {
+        const daily = Math.min(50, Math.max(1, Math.ceil(totalGoal / Math.max(1, totalDays))));
+        await api.updateHabit(habit.id, {
+          goalTotalQuestions: totalGoal,
+          goalDays: totalDays,
+          targetCount: daily,
+        });
+        onBanner(
+          `${title} milestone saved: ${totalGoal} ${unitPlural} in ${totalDays} days → ${daily} ${unitSingular}(s)/day.`
+        );
+      } else {
+        await api.updateHabit(habit.id, {
+          goalTotalQuestions: 0,
+          goalDays: 0,
+          targetCount: directPerDay,
+        });
+        onBanner(`${title} daily target updated to ${directPerDay} ${unitSingular}(s)/day.`);
+      }
+      setEditing(false);
+      await onRefreshAll();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="pt-2.5 border-t border-stone-200/80 dark:border-zinc-800 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <Target className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <span>
+            {habit.goalTotalQuestions > 0 && habit.goalDays > 0
+              ? `Milestone: ${habit.goalTotalQuestions} ${unitPlural} in ${habit.goalDays}d (${habit.targetCount}/day)`
+              : `Daily Target: ${habit.targetCount} ${unitSingular}(s)/day`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {habit.goalTotalQuestions > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                await api.updateHabit(habit.id, {
+                  goalSolvedTotal: habit.goalSolvedTotal + 1,
+                });
+                await onRefreshAll();
+              }}
+              className="px-2 py-1 rounded-md text-[11px] font-medium border border-stone-200 dark:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              +1 ({habit.goalSolvedTotal}/{habit.goalTotalQuestions})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-stone-200 dark:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+          >
+            {editing ? 'Close' : 'Goal & Planner'}
+          </button>
+        </div>
+      </div>
+
+      {habit.goalTotalQuestions > 0 && (
+        <div className="space-y-1">
+          <div className="flex justify-between text-[10px] text-zinc-500 dark:text-zinc-400">
+            <span>
+              Milestone: {habit.goalSolvedTotal} / {habit.goalTotalQuestions} {unitPlural}
+            </span>
+            <span>
+              {Math.min(
+                100,
+                Math.round((habit.goalSolvedTotal / habit.goalTotalQuestions) * 100)
+              )}
+              %
+            </span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full ${progressBarClass} transition-[width] duration-300`}
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.round((habit.goalSolvedTotal / habit.goalTotalQuestions) * 100)
+                )}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {editing && (
+        <form
+          onSubmit={handleSave}
+          className="pt-2.5 border-t border-stone-200/60 dark:border-zinc-800 space-y-2.5"
+        >
+          <div className="inline-flex rounded-lg bg-stone-200/70 dark:bg-zinc-800 p-0.5">
+            <button
+              type="button"
+              onClick={() => setGoalMode('direct')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
+                goalMode === 'direct'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              Daily Target
+            </button>
+            <button
+              type="button"
+              onClick={() => setGoalMode('milestone')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
+                goalMode === 'milestone'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              Milestone Planner
+            </button>
+          </div>
+
+          {goalMode === 'milestone' ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <label className="block text-[10px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                  Total {unitPlural}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={2000}
+                  required
+                  value={totalGoal}
+                  onChange={(e) => setTotalGoal(Number(e.target.value))}
+                  className="w-24 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-[#111113] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                  Days
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  required
+                  value={totalDays}
+                  onChange={(e) => setTotalDays(Number(e.target.value))}
+                  className="w-20 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-[#111113] text-xs"
+                />
+              </div>
+              <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px] font-medium">
+                {Math.max(1, Math.ceil(totalGoal / Math.max(1, totalDays)))}/day
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-color)' }}
+              >
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <label className="block text-[10px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                  {unitPlural} per Day
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  required
+                  value={directPerDay}
+                  onChange={(e) => setDirectPerDay(Number(e.target.value))}
+                  className="w-24 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-[#111113] text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-color)' }}
+              >
+                {saving ? 'Saving...' : 'Save Target'}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+    </div>
+  );
+}
+
 interface CodingHabitsViewProps {
   habits: HabitDTO[];
   leetcodeUsername: string;
@@ -124,45 +390,8 @@ export function CodingHabitsView({
   }, [leetcodeUsername, githubUsername]);
 
   const leetcode = habits.find((h) => h.type === 'leetcode');
-  const [editingLcGoal, setEditingLcGoal] = useState(false);
-  const [goalMode, setGoalMode] = useState<'milestone' | 'direct'>(
-    leetcode && leetcode.goalTotalQuestions > 0 ? 'milestone' : 'milestone'
-  );
-  const [totalQs, setTotalQs] = useState(leetcode?.goalTotalQuestions || 150);
-  const [totalDays, setTotalDays] = useState(leetcode?.goalDays || 45);
-  const [directPerDay, setDirectPerDay] = useState(leetcode?.targetCount || 2);
-  const [savingGoal, setSavingGoal] = useState(false);
-
-  async function handleSaveLcGoal(e: FormEvent) {
-    e.preventDefault();
-    if (!leetcode || savingGoal) return;
-    setSavingGoal(true);
-    setBanner(null);
-    try {
-      if (goalMode === 'milestone') {
-        const daily = Math.min(50, Math.max(1, Math.ceil(totalQs / Math.max(1, totalDays))));
-        await api.updateHabit(leetcode.id, {
-          goalTotalQuestions: totalQs,
-          goalDays: totalDays,
-          targetCount: daily,
-        });
-        setBanner(
-          `LeetCode milestone saved: ${totalQs} questions in ${totalDays} days → ${daily} problem(s)/day.`
-        );
-      } else {
-        await api.updateHabit(leetcode.id, {
-          goalTotalQuestions: 0,
-          goalDays: 0,
-          targetCount: directPerDay,
-        });
-        setBanner(`LeetCode daily target updated to ${directPerDay} problem(s)/day.`);
-      }
-      setEditingLcGoal(false);
-      await onRefreshAll();
-    } finally {
-      setSavingGoal(false);
-    }
-  }
+  const github = habits.find((h) => h.type === 'github');
+  const customHabits = habits.filter((h) => h.type === 'custom');
 
   async function handleVerifyNow() {
     setVerifying(true);
@@ -231,8 +460,41 @@ export function CodingHabitsView({
     await onRefreshAll();
   }
 
-  const github = habits.find((h) => h.type === 'github');
-  const customHabits = habits.filter((h) => h.type === 'custom');
+  const renderHabitStatusRow = (habit: HabitDTO, username: string) => {
+    const met = habit.currentCount >= habit.targetCount;
+    const warn = habit.lastStatus === 'warning';
+    return (
+      <div className="pt-1 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          {met ? (
+            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="w-4 h-4" />
+              Goal met ({habit.currentCount}/{habit.targetCount})
+            </span>
+          ) : warn ? (
+            <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
+              <AlertTriangle className="w-4 h-4" />
+              Pre-{habit.warningTime} Alarm Active!
+            </span>
+          ) : (
+            <span className="text-zinc-500 dark:text-zinc-400">
+              Pending ({habit.currentCount}/{habit.targetCount}) · Alarm at {habit.warningTime}
+            </span>
+          )}
+        </div>
+
+        {!username && (
+          <button
+            onClick={onOpenSettings}
+            className="inline-flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+          >
+            <Settings className="w-3 h-3" />
+            Configure
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-4 sm:p-6 lg:p-8">
@@ -282,513 +544,355 @@ export function CodingHabitsView({
           </div>
         )}
 
-        {/* LeetCode & GitHub Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[
-            {
-              habit: leetcode,
-              label: 'LeetCode Daily',
-              username: leetcodeUsername,
-              icon: Flame,
-              iconColor: 'text-amber-500',
-            },
-            {
-              habit: github,
-              label: 'GitHub Daily Commits',
-              username: githubUsername,
-              icon: GitBranch,
-              iconColor: 'text-emerald-500',
-            },
-          ].map(({ habit, label, username, icon: Icon, iconColor }) => {
-            if (!habit) return null;
-            const met = habit.currentCount >= habit.targetCount;
-            const warn = habit.lastStatus === 'warning';
-
-            return (
-              <div
-                key={habit.id}
-                className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-3"
-              >
+        {/* Platform Columns: On mobile each platform's Streak + Details/Heatmap are merged into one card (LeetCode first, then GitHub). On desktop they sit in 2 columns. */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          {/* Column 1: LeetCode */}
+          <div className="max-lg:rounded-2xl max-lg:border max-lg:border-stone-200 max-lg:dark:border-zinc-800 max-lg:bg-white max-lg:dark:bg-zinc-900 max-lg:overflow-hidden max-lg:divide-y max-lg:divide-stone-200 max-lg:dark:divide-zinc-800 lg:space-y-4">
+            {leetcode && (
+              <div className="lg:rounded-2xl lg:border lg:border-stone-200 lg:dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
-                      <Icon className={`w-4 h-4 ${iconColor}`} />
+                      <Flame className="w-4 h-4 text-amber-500" />
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        {label}
+                        LeetCode Daily
                       </h3>
                       <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {username ? `@${username}` : 'Username not set'}
+                        {leetcodeUsername ? `@${leetcodeUsername}` : 'Username not set'}
                       </div>
                     </div>
                   </div>
 
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20">
-                    {habit.streak}d streak
+                    {leetcode.streak}d streak
                   </span>
                 </div>
 
                 <div className="text-xs text-zinc-600 dark:text-zinc-300">
-                  {habit.lastDetails}
+                  {leetcode.lastDetails}
                 </div>
 
-                <div className="pt-1 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-medium">
-                    {met ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="w-4 h-4" />
-                        Goal met ({habit.currentCount}/{habit.targetCount})
-                      </span>
-                    ) : warn ? (
-                      <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
-                        <AlertTriangle className="w-4 h-4" />
-                        Pre-{habit.warningTime} Alarm Active!
-                      </span>
-                    ) : (
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        Pending ({habit.currentCount}/{habit.targetCount}) · Alarm at {habit.warningTime}
-                      </span>
-                    )}
-                  </div>
+                {renderHabitStatusRow(leetcode, leetcodeUsername)}
 
-                  {!username && (
-                    <button
-                      onClick={onOpenSettings}
-                      className="inline-flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                    >
-                      <Settings className="w-3 h-3" />
-                      Configure
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* LeetCode Difficulty Breakdown & Heatmaps */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* LeetCode Complete Graph */}
-          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  LeetCode Progress & Heatmap
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {analytics?.leetcode
-                    ? `@${analytics.leetcode.username} · ${analytics.leetcode.totalSolved} total solved`
-                    : loadingAnalytics
-                    ? 'Loading LeetCode stats…'
-                    : 'Set your LeetCode username in Settings'}
-                </p>
-              </div>
-              {analytics?.leetcode && (
-                <span className="px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-[#FAF9F7] dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700">
-                  {analytics.leetcode.totalSolved} Solved
-                </span>
-              )}
-            </div>
-
-            {analytics?.leetcode && (
-              <>
-                {/* Easy / Medium / Hard Bars */}
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    {
-                      label: 'Easy',
-                      solved: analytics.leetcode.easySolved,
-                      total: analytics.leetcode.easyTotal,
-                      barClass: 'bg-emerald-500',
-                      textClass: 'text-emerald-600 dark:text-emerald-400',
-                    },
-                    {
-                      label: 'Medium',
-                      solved: analytics.leetcode.mediumSolved,
-                      total: analytics.leetcode.mediumTotal,
-                      barClass: 'bg-amber-500',
-                      textClass: 'text-amber-600 dark:text-amber-400',
-                    },
-                    {
-                      label: 'Hard',
-                      solved: analytics.leetcode.hardSolved,
-                      total: analytics.leetcode.hardTotal,
-                      barClass: 'bg-rose-500',
-                      textClass: 'text-rose-600 dark:text-rose-400',
-                    },
-                  ].map((d) => {
-                    const pct = Math.min(
-                      100,
-                      Math.round((d.solved / Math.max(1, d.total)) * 100)
-                    );
-                    return (
-                      <div
-                        key={d.label}
-                        className="p-2.5 rounded-xl bg-[#FAF9F7] dark:bg-zinc-950/60 border border-stone-200/80 dark:border-zinc-800 space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className={`font-semibold ${d.textClass}`}>
-                            {d.label}
-                          </span>
-                          <span className="font-mono-num text-zinc-700 dark:text-zinc-300 font-medium">
-                            {d.solved}
-                            <span className="text-zinc-400">/{d.total}</span>
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${d.barClass}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Submission Heatmap */}
-                <div className="pt-1">
-                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
-                    Submission Heatmap (Last 6 Months)
-                  </div>
-                  <ContributionHeatmap
-                    days={analytics.leetcode.heatmap}
-                    unitLabel="submissions"
-                  />
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* GitHub Contribution Heatmap */}
-          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  GitHub Contribution Heatmap
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {analytics?.github
-                    ? `@${analytics.github.username} · ${analytics.github.totalContributions} contributions (last year)`
-                    : loadingAnalytics
-                    ? 'Loading GitHub contributions…'
-                    : 'Set your GitHub username in Settings'}
-                </p>
-              </div>
-              {analytics?.github && (
-                <span className="px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
-                  {analytics.github.totalContributions} Total
-                </span>
-              )}
-            </div>
-
-            {analytics?.github ? (
-              <div className="pt-2">
-                <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
-                  Daily Activity (Last 6 Months)
-                </div>
-                <ContributionHeatmap
-                  days={analytics.github.heatmap}
-                  unitLabel="contributions"
+                <HabitGoalConfigurator
+                  habit={leetcode}
+                  title="LeetCode"
+                  unitSingular="problem"
+                  unitPlural="problems"
+                  progressBarClass="bg-amber-500"
+                  onRefreshAll={onRefreshAll}
+                  onBanner={setBanner}
                 />
               </div>
-            ) : (
-              <div className="py-10 text-center text-xs text-zinc-400">
-                Configure your GitHub username in Settings to view your green contribution graph.
+            )}
+
+            <div className="lg:rounded-2xl lg:border lg:border-stone-200 lg:dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    LeetCode Progress & Heatmap
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {analytics?.leetcode
+                      ? `@${analytics.leetcode.username} · ${analytics.leetcode.totalSolved} total solved`
+                      : loadingAnalytics
+                      ? 'Loading LeetCode stats…'
+                      : 'Set your LeetCode username in Settings'}
+                  </p>
+                </div>
+                {analytics?.leetcode && (
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-[#FAF9F7] dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700">
+                    {analytics.leetcode.totalSolved} Solved
+                  </span>
+                )}
+              </div>
+
+              {analytics?.leetcode ? (
+                <>
+                  <div className="grid grid-cols-3 gap-3">
+                    {[
+                      {
+                        label: 'Easy',
+                        solved: analytics.leetcode.easySolved,
+                        total: analytics.leetcode.easyTotal,
+                        barClass: 'bg-emerald-500',
+                        textClass: 'text-emerald-600 dark:text-emerald-400',
+                      },
+                      {
+                        label: 'Medium',
+                        solved: analytics.leetcode.mediumSolved,
+                        total: analytics.leetcode.mediumTotal,
+                        barClass: 'bg-amber-500',
+                        textClass: 'text-amber-600 dark:text-amber-400',
+                      },
+                      {
+                        label: 'Hard',
+                        solved: analytics.leetcode.hardSolved,
+                        total: analytics.leetcode.hardTotal,
+                        barClass: 'bg-rose-500',
+                        textClass: 'text-rose-600 dark:text-rose-400',
+                      },
+                    ].map((d) => {
+                      const pct = Math.min(
+                        100,
+                        Math.round((d.solved / Math.max(1, d.total)) * 100)
+                      );
+                      return (
+                        <div
+                          key={d.label}
+                          className="p-2.5 rounded-xl bg-[#FAF9F7] dark:bg-zinc-950/60 border border-stone-200/80 dark:border-zinc-800 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className={`font-semibold ${d.textClass}`}>
+                              {d.label}
+                            </span>
+                            <span className="font-mono-num text-zinc-700 dark:text-zinc-300 font-medium">
+                              {d.solved}
+                              <span className="text-zinc-400">/{d.total}</span>
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${d.barClass}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-1">
+                    <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                      Submission Heatmap (Last 6 Months)
+                    </div>
+                    <ContributionHeatmap
+                      days={analytics.leetcode.heatmap}
+                      unitLabel="submissions"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="py-8 text-center text-xs text-zinc-400">
+                  Configure your LeetCode username in Settings to view your submission heatmap.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Column 2: GitHub */}
+          <div className="max-lg:rounded-2xl max-lg:border max-lg:border-stone-200 max-lg:dark:border-zinc-800 max-lg:bg-white max-lg:dark:bg-zinc-900 max-lg:overflow-hidden max-lg:divide-y max-lg:divide-stone-200 max-lg:dark:divide-zinc-800 lg:space-y-4">
+            {github && (
+              <div className="lg:rounded-2xl lg:border lg:border-stone-200 lg:dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 flex items-center justify-center">
+                      <GitBranch className="w-4 h-4 text-emerald-500" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        GitHub Daily Commits
+                      </h3>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {githubUsername ? `@${githubUsername}` : 'Username not set'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20">
+                    {github.streak}d streak
+                  </span>
+                </div>
+
+                <div className="text-xs text-zinc-600 dark:text-zinc-300">
+                  {github.lastDetails}
+                </div>
+
+                {renderHabitStatusRow(github, githubUsername)}
+
+                <HabitGoalConfigurator
+                  habit={github}
+                  title="GitHub"
+                  unitSingular="contribution"
+                  unitPlural="contributions"
+                  progressBarClass="bg-emerald-500"
+                  onRefreshAll={onRefreshAll}
+                  onBanner={setBanner}
+                />
               </div>
             )}
+
+            <div className="lg:rounded-2xl lg:border lg:border-stone-200 lg:dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    GitHub Contribution Heatmap
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {analytics?.github
+                      ? `@${analytics.github.username} · ${analytics.github.totalContributions} contributions (last year)`
+                      : loadingAnalytics
+                      ? 'Loading GitHub contributions…'
+                      : 'Set your GitHub username in Settings'}
+                  </p>
+                </div>
+                {analytics?.github && (
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+                    {analytics.github.totalContributions} Total
+                  </span>
+                )}
+              </div>
+
+              {analytics?.github ? (
+                <div className="pt-2">
+                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                    Daily Activity (Last 6 Months)
+                  </div>
+                  <ContributionHeatmap
+                    days={analytics.github.heatmap}
+                    unitLabel="contributions"
+                  />
+                </div>
+              ) : (
+                <div className="py-10 text-center text-xs text-zinc-400">
+                  Configure your GitHub username in Settings to view your green contribution graph.
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* LeetCode Goal / Milestone Planner */}
-        {leetcode && (
-          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-amber-500" />
-                <div>
-                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    LeetCode Goal & Milestone Planner
-                  </h2>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {leetcode.goalTotalQuestions > 0 && leetcode.goalDays > 0
-                      ? `Milestone: ${leetcode.goalTotalQuestions} problems in ${leetcode.goalDays} days (${leetcode.targetCount}/day avg)`
-                      : `Daily Target: ${leetcode.targetCount} problem(s)/day`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {leetcode.goalTotalQuestions > 0 && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.updateHabit(leetcode.id, {
-                        goalSolvedTotal: leetcode.goalSolvedTotal + 1,
-                      });
-                      await onRefreshAll();
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-700 hover:bg-[#FAF9F7] dark:hover:bg-stone-800 cursor-pointer"
-                  >
-                    +1 Milestone Progress ({leetcode.goalSolvedTotal}/{leetcode.goalTotalQuestions})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setEditingLcGoal((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-700 hover:bg-[#FAF9F7] dark:hover:bg-stone-800 cursor-pointer"
-                >
-                  {editingLcGoal ? 'Close' : 'Configure Goal'}
-                </button>
-              </div>
-            </div>
-
-            {leetcode.goalTotalQuestions > 0 && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                  <span>
-                    Milestone Progress: {leetcode.goalSolvedTotal} /{' '}
-                    {leetcode.goalTotalQuestions} solved
-                  </span>
-                  <span>
-                    {Math.min(
-                      100,
-                      Math.round(
-                        (leetcode.goalSolvedTotal / leetcode.goalTotalQuestions) *
-                          100
-                      )
-                    )}
-                    %
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-amber-500 transition-[width] duration-300"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (leetcode.goalSolvedTotal /
-                            leetcode.goalTotalQuestions) *
-                            100
-                        )
-                      )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {editingLcGoal && (
-              <form
-                onSubmit={handleSaveLcGoal}
-                className="pt-3 border-t border-stone-100 dark:border-zinc-800 space-y-3"
-              >
-                <div className="inline-flex rounded-lg bg-stone-100 dark:bg-zinc-800 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setGoalMode('milestone')}
-                    className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
-                      goalMode === 'milestone'
-                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    Milestone (Questions ÷ Days)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGoalMode('direct')}
-                    className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer ${
-                      goalMode === 'direct'
-                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    Direct Problems / Day
-                  </button>
-                </div>
-
-                {goalMode === 'milestone' ? (
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                        Total Questions to Solve
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={2000}
-                        required
-                        value={totalQs}
-                        onChange={(e) => setTotalQs(Number(e.target.value))}
-                        className="w-36 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                        Days in Hand
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={1000}
-                        required
-                        value={totalDays}
-                        onChange={(e) => setTotalDays(Number(e.target.value))}
-                        className="w-32 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
-                      />
-                    </div>
-                    <div className="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs font-medium">
-                      Avg:{' '}
-                      {Math.max(
-                        1,
-                        Math.ceil(totalQs / Math.max(1, totalDays))
-                      )}{' '}
-                      problems / day
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={savingGoal}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
-                      style={{ backgroundColor: 'var(--accent-color)' }}
-                    >
-                      {savingGoal ? 'Saving...' : 'Save Milestone'}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                        Problems per Day
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={50}
-                        required
-                        value={directPerDay}
-                        onChange={(e) =>
-                          setDirectPerDay(Number(e.target.value))
-                        }
-                        className="w-32 px-3 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={savingGoal}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
-                      style={{ backgroundColor: 'var(--accent-color)' }}
-                    >
-                      {savingGoal ? 'Saving...' : 'Save Daily Target'}
-                    </button>
-                  </div>
-                )}
-              </form>
-            )}
-          </div>
-        )}
-
-        {/* Custom Daily Goals */}
-        <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Custom Daily Goals — Add form + Dedicated Card & Heatmap per Custom Goal */}
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
             <div>
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 Custom Daily Goals
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Track additional coding, reading, or interview prep habits with pre-{habitWarningTime} alarms.
+                Track additional coding, reading, or interview prep habits with dedicated streak cards and heatmaps.
               </p>
             </div>
+
+            <form onSubmit={handleCreateCustom} className="flex flex-wrap gap-2">
+              <label htmlFor="habit-custom-name" className="sr-only">
+                Custom goal name
+              </label>
+              <input
+                id="habit-custom-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Solve 2 System Design case studies"
+                className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
+              />
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={targetCount}
+                onChange={(e) => setTargetCount(Number(e.target.value))}
+                className="w-20 px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
+                title="Daily target count"
+              />
+              <button
+                type="submit"
+                disabled={creating}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-color)' }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Goal
+              </button>
+            </form>
           </div>
 
-          <form onSubmit={handleCreateCustom} className="flex flex-wrap gap-2">
-            <label htmlFor="habit-custom-name" className="sr-only">
-              Custom goal name
-            </label>
-            <input
-              id="habit-custom-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Solve 2 System Design case studies"
-              className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
-            />
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={targetCount}
-              onChange={(e) => setTargetCount(Number(e.target.value))}
-              className="w-20 px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs"
-              title="Daily target count"
-            />
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-color)' }}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Goal
-            </button>
-          </form>
-
-          {customHabits.length === 0 ? (
-            <p className="text-xs text-zinc-400 py-2">
-              No custom goals yet. Add one above!
-            </p>
-          ) : (
-            <div className="space-y-2">
+          {customHabits.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {customHabits.map((h) => {
                 const met = h.currentCount >= h.targetCount;
+                const customDays = buildCustomHeatmapDays(h);
                 return (
                   <div
                     key={h.id}
-                    className="px-3.5 py-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 flex items-center justify-between gap-3"
+                    className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden divide-y divide-stone-200/80 dark:divide-zinc-800"
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                        {h.name}
+                    <div className="p-5 bg-[#FAF9F7] dark:bg-zinc-900/60 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
+                            <Target className="w-4 h-4 text-indigo-500" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                              {h.name}
+                            </h3>
+                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                              Daily Target: {h.targetCount} · Alarm at {h.warningTime}
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20 shrink-0">
+                          {h.streak}d streak
+                        </span>
                       </div>
-                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Progress: {h.currentCount}/{h.targetCount} · Streak: {h.streak}d
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="text-xs font-medium">
+                          {met ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 className="w-4 h-4" />
+                              Goal met ({h.currentCount}/{h.targetCount})
+                            </span>
+                          ) : (
+                            <span className="text-zinc-500 dark:text-zinc-400">
+                              Progress: {h.currentCount}/{h.targetCount}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => handleIncrement(h)}
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                              met
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                : 'border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:bg-stone-50 dark:hover:bg-zinc-800'
+                            }`}
+                          >
+                            {met ? 'Met ✓ (+1)' : '+1 Done'}
+                          </button>
+                          <button
+                            onClick={() => handleToggleAlarm(h)}
+                            className={`p-1.5 rounded-md border text-xs cursor-pointer ${
+                              h.alarmEnabled
+                                ? 'border-amber-200 text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/20'
+                                : 'border-stone-200 text-zinc-400 dark:border-zinc-700'
+                            }`}
+                            title={h.alarmEnabled ? 'Alarm enabled' : 'Alarm muted'}
+                          >
+                            <BellRing className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(h.id)}
+                            className="p-1.5 rounded-md text-zinc-400 hover:text-rose-600 cursor-pointer"
+                            title="Delete goal"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={() => handleIncrement(h)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
-                          met
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                            : 'border border-stone-200 dark:border-zinc-700 hover:bg-[#FAF9F7] dark:hover:bg-stone-800'
-                        }`}
-                      >
-                        {met ? 'Met ✓' : '+1 Done'}
-                      </button>
-                      <button
-                        onClick={() => handleToggleAlarm(h)}
-                        className={`p-1.5 rounded-md border text-xs cursor-pointer ${
-                          h.alarmEnabled
-                            ? 'border-amber-200 text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/20'
-                            : 'border-stone-200 text-zinc-400 dark:border-zinc-700'
-                        }`}
-                        title={
-                          h.alarmEnabled ? 'Alarm enabled' : 'Alarm muted'
-                        }
-                      >
-                        <BellRing className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(h.id)}
-                        className="p-1.5 rounded-md text-zinc-400 hover:text-rose-600 cursor-pointer"
-                        title="Delete goal"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="p-5 space-y-2">
+                      <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        Activity Heatmap (Last 6 Months)
+                      </div>
+                      <ContributionHeatmap days={customDays} unitLabel="completions" />
                     </div>
                   </div>
                 );

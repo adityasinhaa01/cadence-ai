@@ -176,6 +176,7 @@ async function initPostgresDatabase(): Promise<void> {
       last_details TEXT NOT NULL DEFAULT '',
       warning_time TEXT NOT NULL DEFAULT '22:00',
       alarm_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      history_json TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT NOT NULL
     );
 
@@ -218,6 +219,7 @@ async function initPostgresDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_habits_user_id ON habits(user_id);
     CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_user_id ON scraped_jobs(user_id);
+    ALTER TABLE habits ADD COLUMN IF NOT EXISTS history_json TEXT NOT NULL DEFAULT '{}';
   `);
 }
 
@@ -323,6 +325,7 @@ const SQLITE_SCHEMA_SQL = `
       last_details TEXT NOT NULL DEFAULT '',
       warning_time TEXT NOT NULL DEFAULT '22:00',
       alarm_enabled INTEGER NOT NULL DEFAULT 1,
+      history_json TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT NOT NULL
     );
 
@@ -373,6 +376,14 @@ async function initTursoDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_user_id ON scraped_jobs(user_id);
   `);
+
+  const habitColsRes = await libsqlClient.execute(`PRAGMA table_info(habits)`);
+  const hasHistoryJson = habitColsRes.rows.some((r) => r.name === 'history_json');
+  if (!hasHistoryJson) {
+    await libsqlClient.execute(
+      `ALTER TABLE habits ADD COLUMN history_json TEXT NOT NULL DEFAULT '{}'`
+    );
+  }
 }
 
 function initSqliteDatabase(): void {
@@ -422,6 +433,9 @@ function initSqliteDatabase(): void {
   }
   if (!habitCols.some((c) => c.name === 'goal_solved_total')) {
     sqlite.exec(`ALTER TABLE habits ADD COLUMN goal_solved_total INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!habitCols.some((c) => c.name === 'history_json')) {
+    sqlite.exec(`ALTER TABLE habits ADD COLUMN history_json TEXT NOT NULL DEFAULT '{}'`);
   }
 
   const jobCols = sqlite

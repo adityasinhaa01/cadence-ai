@@ -237,6 +237,7 @@ export interface HabitDTO {
   lastDetails: string;
   warningTime: string;
   alarmEnabled: boolean;
+  historyJson?: string;
   updatedAt: string;
 }
 

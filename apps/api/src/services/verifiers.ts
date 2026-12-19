@@ -328,6 +328,35 @@ function isWithinWarningWindow(warningTime: string): boolean {
   return nowMins >= warnMins - 60;
 }
 
+function computeStreakFromHeatmap(days: HeatmapDayDTO[], minTarget: number): number {
+  const byDate = new Map<string, number>();
+  for (const d of days) {
+    byDate.set(d.date, d.count || 0);
+  }
+  const today = todayDateKey();
+  const yesterday = yesterdayDateKey();
+  const startDate =
+    (byDate.get(today) ?? 0) >= minTarget
+      ? today
+      : (byDate.get(yesterday) ?? 0) >= minTarget
+      ? yesterday
+      : null;
+  if (!startDate) return 0;
+
+  let streak = 0;
+  const cursor = new Date(`${startDate}T12:00:00Z`);
+  for (let i = 0; i < 366; i++) {
+    const key = cursor.toISOString().slice(0, 10);
+    if ((byDate.get(key) ?? 0) >= minTarget) {
+      streak += 1;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
 export async function runHabitVerificationAndAlarmCheck(
   targetUserId?: string
 ): Promise<void> {
@@ -371,20 +400,51 @@ export async function runHabitVerificationAndAlarmCheck(
     }
 
     if (h.type === 'leetcode') {
-      const res = await verifyLeetCodeToday(lcUser);
+      const [res, lcAnalytics] = await Promise.all([
+        verifyLeetCodeToday(lcUser),
+        lcUser ? fetchLeetCodeAnalytics(lcUser) : Promise.resolve(null),
+      ]);
       currentCount = res.countToday;
       lastDetails = res.details;
+      if (lcAnalytics) {
+        streak = computeStreakFromHeatmap(lcAnalytics.heatmap, Math.max(1, h.targetCount));
+      } else if (currentCount < h.targetCount && lastVerifiedDate !== today && lastVerifiedDate !== yesterday) {
+        streak = 0;
+      }
     } else if (h.type === 'github') {
-      const res = await verifyGitHubToday(ghUser);
+      const [res, ghAnalytics] = await Promise.all([
+        verifyGitHubToday(ghUser),
+        ghUser ? fetchGitHubAnalytics(ghUser) : Promise.resolve(null),
+      ]);
       currentCount = res.countToday;
       lastDetails = res.details;
+      if (ghAnalytics) {
+        streak = computeStreakFromHeatmap(ghAnalytics.heatmap, Math.max(1, h.targetCount));
+      } else if (currentCount < h.targetCount && lastVerifiedDate !== today && lastVerifiedDate !== yesterday) {
+        streak = 0;
+      }
     }
 
     const met = currentCount >= h.targetCount;
     if (met) {
-      if (lastVerifiedDate !== today) {
-        streak = lastVerifiedDate === yesterday ? streak + 1 : Math.max(1, streak);
-        lastVerifiedDate = today;
+      if (h.type === 'custom' && lastVerifiedDate !== today) {
+        streak = lastVerifiedDate === yesterday ? streak + 1 : 1;
+      }
+      lastVerifiedDate = today;
+    } else if (h.type === 'custom' && lastVerifiedDate !== today && lastVerifiedDate !== yesterday) {
+      streak = 0;
+    }
+
+    let historyJson = h.historyJson || '{}';
+    if (h.type === 'custom') {
+      try {
+        const parsed = JSON.parse(historyJson) as Record<string, number>;
+        if (currentCount > 0 || parsed[today] !== undefined) {
+          parsed[today] = currentCount;
+          historyJson = JSON.stringify(parsed);
+        }
+      } catch {
+        historyJson = JSON.stringify(currentCount > 0 ? { [today]: currentCount } : {});
       }
     }
 
@@ -414,6 +474,7 @@ export async function runHabitVerificationAndAlarmCheck(
         lastVerifiedDate,
         lastStatus,
         lastDetails,
+        historyJson,
         updatedAt: nowIso,
       })
       .where(eq(habits.id, h.id));
