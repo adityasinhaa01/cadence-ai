@@ -647,6 +647,7 @@ export function App() {
         onOpenSettings={() => setSettingsModalOpen(true)}
         onOpenDonate={() => setDonateModalOpen(true)}
         showWebDownload={!isDesktopApp && !isMobileApp}
+        isMobileApp={isMobileApp}
         apiConnected={apiConnected}
         leetcodeStreak={lcStreak}
         githubStreak={ghStreak}

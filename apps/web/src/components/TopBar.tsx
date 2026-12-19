@@ -21,6 +21,7 @@ interface TopBarProps {
   onOpenSettings: () => void;
   onOpenDonate?: () => void;
   showWebDownload?: boolean;
+  isMobileApp?: boolean;
   apiConnected: boolean;
   leetcodeStreak: number;
   githubStreak: number;
@@ -33,6 +34,7 @@ export function TopBar({
   onOpenSettings,
   onOpenDonate,
   showWebDownload = false,
+  isMobileApp = false,
   apiConnected,
   leetcodeStreak,
   githubStreak,
@@ -143,7 +145,7 @@ export function TopBar({
           </a>
         )}
 
-        {onOpenDonate && (
+        {!isMobileApp && onOpenDonate && (
           <button
             type="button"
             onClick={onOpenDonate}
@@ -155,20 +157,22 @@ export function TopBar({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="relative p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-          title={apiConnected ? 'Settings & Profile · Connected' : 'Settings & Profile · Offline'}
-          aria-label="Settings and Profile"
-        >
-          <Settings className="w-4 h-4" />
-          <span
-            className={`absolute bottom-1 right-1 w-2 h-2 rounded-full border border-white dark:border-[#161618] ${
-              apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
-            }`}
-          />
-        </button>
+        {!isMobileApp && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="relative p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+            title={apiConnected ? 'Settings & Profile · Connected' : 'Settings & Profile · Offline'}
+            aria-label="Settings and Profile"
+          >
+            <Settings className="w-4 h-4" />
+            <span
+              className={`absolute bottom-1 right-1 w-2 h-2 rounded-full border border-white dark:border-[#161618] ${
+                apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
+              }`}
+            />
+          </button>
+        )}
       </div>
     </header>
   );
