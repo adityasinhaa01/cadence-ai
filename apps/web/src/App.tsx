@@ -99,7 +99,7 @@ export function App() {
   const [donateModalOpen, setDonateModalOpen] = useState(false);
   const [releasePopup, setReleasePopup] = useState<ReleaseAnnouncementDTO | null>(null);
 
-  const APP_VERSION = '0.1.3';
+  const APP_VERSION = (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.3';
   const isNewerVersion = (announced: string, current: string): boolean => {
     const parse = (v: string) =>
       v
