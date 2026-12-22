@@ -4,7 +4,7 @@
 
 # Cadence
 
-### **Plan exams. Ship code. Land offers.**
+**Plan exams. Ship code. Land offers.**
 
 An all-in-one, AI-powered productivity workspace and placement companion built for computer science students and freshers — available across **Web**, **Linux**, **Windows**, **macOS**, and **Android**.
 
@@ -27,88 +27,109 @@ An all-in-one, AI-powered productivity workspace and placement companion built f
 
 <img src="docs/assets/cadence-tour.gif" alt="Cadence Workspace Tour" width="92%" />
 
+*Animated walkthrough across Calendar, To-Do List, AI Exam Planner, Coding & Habits, Internship CRM, and Job Scraper.*
+
 </div>
 
 ---
 
-## ✨ Why Cadence?
+## Overview
 
-Replace scattered spreadsheets, calendar tabs, habit trackers, and sticky notes with one calm, unified workspace where your **academics**, **daily coding streaks**, and **job/internship pipeline** stay automatically synced.
+Cadence replaces scattered spreadsheets, calendar tabs, habit trackers, and sticky notes with a single workspace where your **academics**, **daily coding streaks**, and **internship/placement pipeline** stay synchronized in real time.
 
-| Platform | Distribution | Key Capabilities |
+### Platform Support
+
+| Platform | Artifacts | Capabilities |
 | :--- | :--- | :--- |
-| 🌐 **Web** | [cadence-ai-plum.vercel.app](https://cadence-ai-plum.vercel.app) | Instant access, always up to date |
-| 🐧 **Linux** | `.AppImage` · `.deb` | Native desktop window, system tray, OS notifications |
-| 🪟 **Windows** | `.exe` | Native installer, desktop alarms, auto-update alerts |
-| 🍎 **macOS** | `.dmg` | Native desktop build, OS notification center |
-| 🤖 **Android** | `.apk` | Mobile-first drawer, bottom dock, native local alarms |
+| **Web** | [cadence-ai-plum.vercel.app](https://cadence-ai-plum.vercel.app) | Instant browser access, always running the latest build |
+| **Linux** | `.AppImage`, `.deb` | Native desktop shell, system tray, OS notifications, update alerts |
+| **Windows** | `.exe` | Native installer, desktop alarms, update alerts |
+| **macOS** | `.dmg` | Native macOS application, OS notification center |
+| **Android** | `.apk` | Mobile drawer, bottom dock, native local alarms, in-place updates |
 
 ---
 
-## 📸 Product Showcase
+## Product Tour & Modules
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/calendar-week.png" alt="24-Hour Week Calendar" />
-      <br />
-      <sub><b>Full 24-Hour Calendar & Multi-Day Events</b> — Day, Week, Month & Pipeline views</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/coding-habits.png" alt="Coding & Habit Tracker" />
-      <br />
-      <sub><b>Verified Coding & Habit Alarms</b> — Live LeetCode & GitHub heatmaps + custom goals</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/assets/calendar-month.png" alt="Month View" />
-      <br />
-      <sub><b>Month Overview</b> — Spans multi-day study & exam blocks cleanly across dates</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/assets/calendar-day.png" alt="Day Focus View" />
-      <br />
-      <sub><b>Day Focus View</b> — Natural-language quick-add & Today Insights sidebar</sub>
-    </td>
-  </tr>
-</table>
+### 1. Minimal Calendar & Scheduling Engine
+
+#### Week View (Full 24-Hour Grid)
+<img src="docs/assets/calendar-week.png" alt="Cadence Calendar Week View" width="100%" />
+
+**About this view:** Displays a complete 24-hour (`12:00 AM – 12:00 AM`) weekly timeline with color-coded calendar categories on the left, live `Today` & module insights on the right, and a natural-language quick-add command bar at the top (e.g., `"OS revision 2 hrs tomorrow evening"`). Overnight and multi-day blocks automatically span from the start time to midnight and continue seamlessly from `12:00 AM` on the following day.
 
 ---
 
-## 🚀 Core Modules
+#### Day View
+<img src="docs/assets/calendar-day.png" alt="Cadence Calendar Day View" width="100%" />
 
-### 📅 1. Minimal Calendar & Task Engine
-- **4 Views:** Switch seamlessly between **Day**, **Week**, **Month**, and **Pipeline** views with a live red `Now` time indicator and dynamic side-by-side layout for overlapping blocks.
-- **Full 24-Hour & Overnight Support:** Displays the complete `00:00 – 24:00` cycle and splits overnight/multi-day events cleanly across every spanned day.
-- **AI Natural-Language Quick-Add:** Type `"OS revision 2 hrs tomorrow evening"` in the command bar to schedule blocks instantly via Gemini.
-
-### ✅ 2. Unified To-Do List
-- Aggregates tasks from **Calendar**, **AI Exam Planner**, **LeetCode/GitHub Habits**, and **Internship CRM** into one place.
-- Supports **start/end dates**, **start/end times**, **detailed task notes**, inline editing, and date-scope filters (`Today` / `Next 7d` / `All`).
-
-### 🎓 3. AI Exam & Syllabus Planner
-- **Three-Date Planning:** Separate **Prep Start Date**, **Syllabus End Date** (finishes all lectures/topics), and **Final Exam Date** (dedicates the remaining days to spaced-repetition & PYQ revision).
-- **Multi-Source Inputs:** Upload **Syllabus PDFs/text**, **PYQs** (boosts high-yield topic weights), **YouTube playlists / notes**, and **Exam Timetables** (maximizes revision on gap days).
-- **1-Click Calendar Sync & Auto-Rebalance:** Register generated `Watch:` and revision blocks straight to your calendar and rebalance missed sessions automatically.
-
-### 🔥 4. Verified Coding & Habit Alarms
-- **Live LeetCode & GitHub Verification:** Queries LeetCode GraphQL and GitHub's live contribution graph directly for accurate daily counts, streaks, and 6-month heatmaps.
-- **Inline Goal & Milestone Planners:** Configure **Daily Targets** or **Milestone Plans** (`Total ÷ Days`) directly inside both LeetCode and GitHub cards.
-- **Custom Daily Goals with Heatmaps:** Every custom habit gets its own dedicated card, streak counter, alarm toggle, and 6-month activity heatmap.
-- **Pre-10 PM Native Alarms:** Fires OS notifications on Desktop, Android, and Web before your configured warning time if daily targets are still pending.
-
-### 💼 5. Internship CRM & Fresher Job Scraper
-- **Kanban Pipeline:** Track applications across `Saved → Applied → OA / Test → Interview → Offer / Rejected` with automatic calendar sync for OA deadlines and interviews.
-- **Resume-Matched Job Scraper:** Aggregates fresher/intern roles via `JobSpy` + public feeds + optional Firecrawl career pages, extracts skills from your resume, and offers 1-click **Save to CRM** and **Schedule Apply**.
-
-### 🛡️ 6. Multi-User Auth, BYOK & Admin Console
-- **Isolated Workspaces:** Per-user authentication, private BYOK keys (`Gemini` & `Firecrawl`), and unified **Settings & Profile** modal (Light/Dark theme, accent colors, profile, and sign out).
-- **Admin Console:** User activity inspector, role management, and manual **Push App Update** broadcasts to notify Desktop & Android users when new releases drop.
+**About this view:** Focuses on a single day's full 24-hour schedule with side-by-side column layout for overlapping blocks, 1-click time-slot creation, and live completion toggles.
 
 ---
 
-## 🏗️ Monorepo Architecture
+#### Month View
+<img src="docs/assets/calendar-month.png" alt="Cadence Calendar Month View" width="100%" />
+
+**About this view:** Provides a bird's-eye monthly overview across all visible calendars. Multi-day study plans, exam blocks, and overnight sessions appear across every date they span, with quick-click scheduling on any day cell.
+
+---
+
+#### Pipeline View
+<img src="docs/assets/calendar-pipeline.png" alt="Cadence Calendar Pipeline View" width="100%" />
+
+**About this view:** Organizes scheduled events and tasks into status-based columns (`Scheduled`, `Completed`, `Missed`) so you can review progress across study sessions, coding alarms, and placement deadlines at a glance.
+
+---
+
+### 2. Unified To-Do List
+
+<img src="docs/assets/todo-list.png" alt="Cadence Unified To-Do List" width="100%" />
+
+**About this view:** Aggregates tasks from **Calendar**, **Exam Planner**, **Coding & Habits**, and **Internship CRM** into one filterable list (`Today`, `Next 7d`, `All`). Create custom tasks with a title, detailed notes, start/end dates, and start/end times, and edit or complete them inline.
+
+---
+
+### 3. AI Exam & Syllabus Planner
+
+<img src="docs/assets/exam-planner.png" alt="Cadence AI Exam Planner" width="100%" />
+
+**About this view:** Uses Google Gemini (with your own BYOK key) and a three-date planning model—**Prep Start Date**, **Syllabus End Date**, and **Final Exam Date**—to build a structured study schedule. Upload syllabus PDFs or text, previous-year questions (PYQs) to boost high-yield topic weights, YouTube playlists/notes, and your exam timetable, then register the generated blocks to your calendar in one click or auto-rebalance missed sessions.
+
+---
+
+### 4. Verified Coding & Habit Alarms
+
+<img src="docs/assets/coding-habits.png" alt="Cadence Coding and Habit Alarms" width="100%" />
+
+**About this view:** Verifies daily **LeetCode** submissions via GraphQL and **GitHub** commits directly from GitHub's live contribution graph. Includes inline **Goal & Milestone Planners** inside both LeetCode and GitHub cards, 6-month contribution heatmaps, dedicated cards and custom heatmaps for personal daily goals, and pre-10:00 PM native OS warning alarms when daily targets are incomplete.
+
+---
+
+### 5. Internship & Placement CRM (Full Kanban Board)
+
+<img src="docs/assets/internship-crm.png" alt="Cadence Internship CRM Full Kanban Board" width="100%" />
+
+**About this view:** Full 6-stage Kanban pipeline (`Saved` → `Applied` → `OA / Test` → `Interview` → `Offer` → `Rejected`) for managing internship and full-time applications. Moving cards or setting OA deadlines and interview times automatically syncs reminders onto your Calendar.
+
+---
+
+### 6. Fresher & Intern Job Scraper
+
+<img src="docs/assets/job-scraper.png" alt="Cadence Job Scraper" width="100%" />
+
+**About this view:** Scrapes fresher and intern software roles from JobSpy, public job feeds, and optional Firecrawl-powered company career pages. Extracts skills from your pasted resume, filters roles strictly against your target keywords, displays matched skills on each card, and provides 1-click **Save to CRM** and **Schedule Apply** actions.
+
+---
+
+### 7. Unified Settings, Profile & BYOK Configuration
+
+<img src="docs/assets/settings-modal.png" alt="Cadence Settings and Profile Modal" width="100%" />
+
+**About this view:** Consolidates account details (name, initials, email, API connection status, and Sign Out), live **Light / Dark** theme switching, accent color presets, personal **Gemini** & **Firecrawl** API keys, LeetCode/GitHub handles, and habit alarm timing into a single modal.
+
+---
+
+## Monorepo Architecture
 
 ```text
 Cadence/
@@ -127,15 +148,15 @@ Cadence/
 
 ---
 
-## 🛠️ Local Setup
+## Local Setup
 
-1. **Clone & configure environment**
+1. **Clone and configure environment**
    ```bash
    git clone https://github.com/adityasinhaa01/cadence-ai.git
    cd cadence-ai
    cp .env.example .env
    ```
-   Optionally configure `TURSO_DATABASE_URL` & `TURSO_AUTH_TOKEN` (defaults to local SQLite `./data/cadence.db` if omitted), plus `GEMINI_API_KEY` in `.env` or inside in-app **Settings**.
+   Optionally configure `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (defaults to local SQLite `./data/cadence.db` if omitted), plus `GEMINI_API_KEY` in `.env` or inside in-app **Settings**.
 
 2. **Install dependencies**
    ```bash
@@ -157,5 +178,5 @@ Cadence/
 ---
 
 <div align="center">
-  <sub>Built with TypeScript, React, Fastify, Drizzle ORM, Turso, Electron & Capacitor.</sub>
+  <sub>Built with TypeScript, React, Fastify, Drizzle ORM, Turso, Electron, and Capacitor.</sub>
 </div>
