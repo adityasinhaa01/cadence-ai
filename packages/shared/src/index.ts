@@ -462,4 +462,56 @@ export interface ReleaseAnnouncementDTO {
   publishedAt: string;
 }
 
+export type MarketExperienceLevel =
+  | 'student_intern'
+  | 'fresher_0_1'
+  | 'junior_1_3'
+  | 'mid_3_5'
+  | 'senior_5_plus';
+
+export interface MarketSkillItemDTO {
+  skill: string;
+  category: string;
+  marketDemand: number;
+  hypeScore: number;
+  userLevel: number;
+  status: 'strong' | 'improve' | 'missing';
+  reason: string;
+}
+
+export interface MarketDomainRadarDTO {
+  domain: string;
+  userScore: number;
+  marketDemand: number;
+}
+
+export interface MarketTechStackTrendDTO {
+  stack: string;
+  demandScore: number;
+  hypeScore: number;
+  rewardScore: number;
+  horizon: 'learn_now' | 'rising_2026' | 'future_bet';
+  whyLearn: string;
+}
+
+export interface MarketAnalysisReportDTO {
+  id: string;
+  generatedAt: string;
+  experienceLevel: MarketExperienceLevel;
+  targetRole: string;
+  readinessScore: number;
+  marketAlignmentScore: number;
+  projectDepthScore: number;
+  summary: string;
+  strongSkills: MarketSkillItemDTO[];
+  skillsToGain: MarketSkillItemDTO[];
+  domainRadar: MarketDomainRadarDTO[];
+  techTrends: MarketTechStackTrendDTO[];
+  futureOfHiring: string[];
+  projectRecommendations: string[];
+  crawledSources: Array<{ title: string; url: string; snippet: string }>;
+  usedFirecrawl: boolean;
+  analyzedBy: 'gemini' | 'local-fallback';
+}
+
 

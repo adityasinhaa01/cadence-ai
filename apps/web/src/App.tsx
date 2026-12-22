@@ -45,6 +45,11 @@ const InternshipCrmView = lazy(() =>
 const JobScraperView = lazy(() =>
   import('./components/JobScraperView').then((m) => ({ default: m.JobScraperView }))
 );
+const MarketAnalysisView = lazy(() =>
+  import('./components/MarketAnalysisView').then((m) => ({
+    default: m.MarketAnalysisView,
+  }))
+);
 const TodoListView = lazy(() =>
   import('./components/TodoListView').then((m) => ({ default: m.TodoListView }))
 );
@@ -747,6 +752,12 @@ export function App() {
             hasFirecrawlKey={Boolean(settings.firecrawlApiKey)}
             onOpenSettings={() => setSettingsModalOpen(true)}
             onRefreshAll={loadAll}
+          />
+        ) : activeModule === 'market' ? (
+          <MarketAnalysisView
+            hasFirecrawlKey={Boolean(settings.firecrawlApiKey)}
+            hasGeminiKey={Boolean(settings.geminiApiKey)}
+            onOpenSettings={() => setSettingsModalOpen(true)}
           />
         ) : activeModule === 'admin' && currentUser.role === 'admin' ? (
           <AdminDashboardView currentUserId={currentUser.id} />

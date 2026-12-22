@@ -13,6 +13,7 @@ import {
   Settings,
   LogOut,
   Heart,
+  TrendingUp,
 } from 'lucide-react';
 import type {
   ApplicationDTO,
@@ -30,6 +31,7 @@ export type ActiveModule =
   | 'habit_alarm'
   | 'crm'
   | 'scraper'
+  | 'market'
   | 'admin';
 
 interface LeftSidebarProps {
@@ -66,6 +68,7 @@ export const MODULES: {
   { id: 'habit_alarm', label: 'Coding & Habits', icon: Terminal },
   { id: 'crm', label: 'Internship CRM', icon: Briefcase },
   { id: 'scraper', label: 'Job Scraper', icon: Search },
+  { id: 'market', label: 'Market Intel', icon: TrendingUp },
 ];
 
 export function LeftSidebar({

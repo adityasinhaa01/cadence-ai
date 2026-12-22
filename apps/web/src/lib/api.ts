@@ -15,6 +15,8 @@ import type {
   ExamTopicStatus,
   HabitAlarmDTO,
   HabitDTO,
+  MarketAnalysisReportDTO,
+  MarketExperienceLevel,
   ReleaseAnnouncementDTO,
   ScrapedJobDTO,
   StudySourceType,
@@ -382,6 +384,32 @@ export const api = {
     request<{ stopped: boolean }>('/jobs/scrape/stop', { method: 'POST' }),
   clearJobs: () =>
     request<{ ok: boolean }>('/jobs', { method: 'DELETE' }),
+
+  getLatestMarketAnalysis: () =>
+    request<{
+      report: MarketAnalysisReportDTO | null;
+      savedInputs: {
+        experienceLevel: MarketExperienceLevel;
+        targetRole: string;
+        resumeText: string;
+        projectsText: string;
+      } | null;
+    }>('/market/latest'),
+  extractMarketResumePdf: (base64Pdf: string) =>
+    request<{ text: string }>('/market/extract-pdf', {
+      method: 'POST',
+      body: JSON.stringify({ base64Pdf }),
+    }),
+  analyzeMarket: (data: {
+    experienceLevel: MarketExperienceLevel;
+    targetRole: string;
+    resumeText: string;
+    projectsText: string;
+  }) =>
+    request<{ report: MarketAnalysisReportDTO }>('/market/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   saveJobToCrm: (id: string) =>
     request<{ application: ApplicationDTO }>(`/jobs/${id}/save-to-crm`, {
       method: 'POST',

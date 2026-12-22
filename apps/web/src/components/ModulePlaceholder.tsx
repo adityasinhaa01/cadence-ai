@@ -1,4 +1,4 @@
-import { GraduationCap, Terminal, Briefcase, Search, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { GraduationCap, Terminal, Briefcase, Search, ShieldCheck, ArrowLeft, TrendingUp } from 'lucide-react';
 import type { ActiveModule } from './LeftSidebar';
 
 interface ModulePlaceholderProps {
@@ -38,6 +38,14 @@ const META = {
     color: 'text-amber-500',
     description:
       'Scrapes open fresher, intern, and new-grad IT roles from public job boards and ATS feeds, filters out senior roles using Gemini, and lets you Save to CRM or Schedule Apply in 1 click.',
+  },
+  market: {
+    title: 'Market & Job Intelligence',
+    milestone: 'Market Intel',
+    icon: TrendingUp,
+    color: 'text-indigo-500',
+    description:
+      'Crawls live web hiring trends with Firecrawl and benchmarks your experience level, resume, and projects against industry demand.',
   },
   admin: {
     title: 'Admin Platform Console',

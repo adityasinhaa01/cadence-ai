@@ -14,6 +14,7 @@ import { examPlanRoutes } from './routes/examPlans.js';
 import { habitRoutes } from './routes/habits.js';
 import { applicationRoutes } from './routes/applications.js';
 import { jobRoutes } from './routes/jobs.js';
+import { marketRoutes } from './routes/market.js';
 import { startHabitCron } from './services/verifiers.js';
 import { startJobSpyBridge } from './services/jobspyProcess.js';
 
@@ -56,6 +57,7 @@ async function main() {
   await app.register(habitRoutes);
   await app.register(applicationRoutes);
   await app.register(jobRoutes);
+  await app.register(marketRoutes);
   startHabitCron();
   startJobSpyBridge();
 
