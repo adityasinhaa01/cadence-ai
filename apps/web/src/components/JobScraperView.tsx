@@ -11,6 +11,7 @@ import {
   Square,
   SlidersHorizontal,
   Tag,
+  Trash2,
 } from 'lucide-react';
 import type { ScrapedJobDTO } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -193,6 +194,15 @@ export function JobScraperView({
     setBanner('Scheduled 45-min Apply block on your Calendar.');
   }
 
+  async function handleClearJobs() {
+    if (jobs.length === 0) return;
+    if (!window.confirm('Clear all fetched jobs from the Job Scraper?')) return;
+    setBanner(null);
+    await api.clearJobs();
+    await onRefreshAll();
+    setBanner('Cleared all fetched jobs.');
+  }
+
   const filtered = jobs.filter((j) => {
     const q = query.trim().toLowerCase();
     if (q) {
@@ -313,6 +323,18 @@ export function JobScraperView({
                 title="Configure Firecrawl API Key & Target Career URLs"
               >
                 {hasFirecrawlKey ? 'Firecrawl ✓' : 'Firecrawl'}
+              </button>
+            )}
+
+            {jobs.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearJobs}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
+                title="Clear all fetched jobs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear
               </button>
             )}
 

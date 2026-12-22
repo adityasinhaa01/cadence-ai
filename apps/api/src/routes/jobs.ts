@@ -81,6 +81,13 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
     return { stopped: true, status };
   });
 
+  app.delete('/api/jobs', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    await db.delete(scrapedJobs).where(eq(scrapedJobs.userId, user.id));
+    return { ok: true };
+  });
+
   app.post('/api/jobs/:id/save-to-crm', async (req, reply) => {
     const user = await requireUser(req, reply);
     if (!user) return;

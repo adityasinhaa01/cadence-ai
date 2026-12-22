@@ -380,6 +380,8 @@ export const api = {
     }>('/jobs/scrape', { method: 'POST' }),
   stopScrape: () =>
     request<{ stopped: boolean }>('/jobs/scrape/stop', { method: 'POST' }),
+  clearJobs: () =>
+    request<{ ok: boolean }>('/jobs', { method: 'DELETE' }),
   saveJobToCrm: (id: string) =>
     request<{ application: ApplicationDTO }>(`/jobs/${id}/save-to-crm`, {
       method: 'POST',
