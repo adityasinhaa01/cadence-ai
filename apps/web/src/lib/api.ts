@@ -410,6 +410,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  clearMarketAnalysis: () =>
+    request<{ ok: boolean }>('/market/latest', { method: 'DELETE' }),
   saveJobToCrm: (id: string) =>
     request<{ application: ApplicationDTO }>(`/jobs/${id}/save-to-crm`, {
       method: 'POST',

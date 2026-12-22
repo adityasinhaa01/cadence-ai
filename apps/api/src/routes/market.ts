@@ -99,4 +99,14 @@ export async function marketRoutes(app: FastifyInstance): Promise<void> {
 
     return { report };
   });
+
+  app.delete('/api/market/latest', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    await upsertUserSettings(user.id, {
+      marketAnalysisInputs: '',
+      marketAnalysisReport: '',
+    });
+    return { ok: true };
+  });
 }

@@ -11,6 +11,7 @@ import {
   Rocket,
   Globe,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import type {
   MarketAnalysisReportDTO,
@@ -398,6 +399,17 @@ export function MarketAnalysisView({
     }
   }
 
+  async function handleClear() {
+    if (!window.confirm('Clear your saved Market Intel evaluation and inputs?')) {
+      return;
+    }
+    setError(null);
+    await api.clearMarketAnalysis();
+    setReport(null);
+    setResumeText('');
+    setProjectsText('');
+  }
+
   return (
     <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-4 sm:p-6 lg:p-8">
       <div className="w-full space-y-6">
@@ -419,6 +431,17 @@ export function MarketAnalysisView({
           </div>
 
           <div className="flex items-center gap-2">
+            {(report || resumeText.trim() || projectsText.trim()) && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
+                title="Clear Market Intel evaluation"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenSettings}
