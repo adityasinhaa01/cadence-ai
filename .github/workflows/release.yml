@@ -56,7 +56,11 @@ jobs:
         run: |
           RAW_TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VERSION="${RAW_TAG#v}"
+          IFS='.' read -r MAJ MIN PAT <<< "${VERSION%%-*}"
+          VERSION_CODE=$(( ${MAJ:-0} * 10000 + ${MIN:-0} * 100 + ${PAT:-0} ))
+          if [ "$VERSION_CODE" -lt 1 ]; then VERSION_CODE=1; fi
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 
       - name: Build mobile web bundle & sync Capacitor
         env:
@@ -70,12 +74,28 @@ jobs:
           pnpm --filter @cadence/mobile sync
 
       - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CADENCE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CADENCE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          CADENCE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd apps/mobile/android
           chmod +x gradlew
-          ./gradlew assembleDebug
           mkdir -p ../../../release-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk "../../../release-artifacts/Cadence-${APP_VERSION}-Android.apk"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            export CADENCE_KEYSTORE_PATH="$(pwd)/release.keystore"
+            ./gradlew assembleRelease \
+              -PCADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}" \
+              -PCADENCE_VERSION_NAME="${APP_VERSION}"
+            cp app/build/outputs/apk/release/app-release.apk "../../../release-artifacts/Cadence-${APP_VERSION}-Android.apk"
+          else
+            ./gradlew assembleDebug \
+              -PCADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}" \
+              -PCADENCE_VERSION_NAME="${APP_VERSION}"
+            cp app/build/outputs/apk/debug/app-debug.apk "../../../release-artifacts/Cadence-${APP_VERSION}-Android.apk"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
