@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, like } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
   AiContextPayloadDTO,
@@ -44,10 +44,17 @@ const RenameConversationSchema = z.object({
   title: z.string().trim().min(1).max(120),
 });
 
-// Simple per-user sliding window rate limiter (25 requests / 60s)
+// Simple per-user sliding window rate limiter (25 requests / 60s) with periodic pruning
 const chatRateBucket = new Map<string, number[]>();
 function checkRateLimit(userId: string, limit = 25, windowMs = 60_000): boolean {
   const now = Date.now();
+  if (chatRateBucket.size > 500) {
+    for (const [k, v] of chatRateBucket.entries()) {
+      const active = v.filter((ts) => now - ts < windowMs);
+      if (active.length === 0) chatRateBucket.delete(k);
+      else chatRateBucket.set(k, active);
+    }
+  }
   const prev = (chatRateBucket.get(userId) || []).filter((ts) => now - ts < windowMs);
   if (prev.length >= limit) {
     chatRateBucket.set(userId, prev);
@@ -57,6 +64,9 @@ function checkRateLimit(userId: string, limit = 25, windowMs = 60_000): boolean 
   chatRateBucket.set(userId, prev);
   return true;
 }
+
+const CONFIRMATION_TTL_MS = 24 * 60 * 60 * 1000;
+const confirmationLocks = new Set<string>();
 
 export async function assistantRoutes(app: FastifyInstance) {
   // --- Resume Management ---
@@ -260,9 +270,14 @@ export async function assistantRoutes(app: FastifyInstance) {
     const rows = await db
       .select()
       .from(aiMessages)
-      .where(eq(aiMessages.userId, userId))
+      .where(
+        and(
+          eq(aiMessages.userId, userId),
+          like(aiMessages.pendingActionJson, `%${confirmationId}%`),
+        ),
+      )
       .orderBy(desc(aiMessages.createdAt))
-      .limit(100);
+      .limit(10);
 
     for (const row of rows) {
       if (!row.pendingActionJson) continue;
@@ -283,19 +298,28 @@ export async function assistantRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const user = await requireUser(req, reply);
       if (!user) return;
-      const found = await findUserPendingMessage(user.id, req.params.confirmationId);
-      if (!found) {
-        return reply.status(404).send({ error: 'Confirmation request not found' });
+      const lockKey = `${user.id}:${req.params.confirmationId}`;
+      if (confirmationLocks.has(lockKey)) {
+        return reply.status(409).send({ error: 'Confirmation is already being processed.' });
       }
-      if (found.confirmation.status !== 'pending') {
-        return reply.send({
-          confirmation: found.confirmation,
-          summary: `Action already ${found.confirmation.status}.`,
-          mutatedModules: [],
-        });
-      }
-
+      confirmationLocks.add(lockKey);
       try {
+        const found = await findUserPendingMessage(user.id, req.params.confirmationId);
+        if (!found) {
+          return reply.status(404).send({ error: 'Confirmation request not found' });
+        }
+        if (found.confirmation.status !== 'pending') {
+          return reply.send({
+            confirmation: found.confirmation,
+            summary: `Action already ${found.confirmation.status}.`,
+            mutatedModules: [],
+          });
+        }
+        const ageMs = Date.now() - new Date(found.row.createdAt).getTime();
+        if (ageMs > CONFIRMATION_TTL_MS) {
+          return reply.status(410).send({ error: 'Confirmation request has expired. Please ask Cadence AI again.' });
+        }
+
         const execResult = await executeConfirmedAction(user.id, found.confirmation);
         const updated: AiPendingConfirmationDTO = {
           ...found.confirmation,
@@ -319,6 +343,8 @@ export async function assistantRoutes(app: FastifyInstance) {
         return reply.status(400).send({
           error: err instanceof Error ? err.message : 'Failed to execute confirmed action',
         });
+      } finally {
+        confirmationLocks.delete(lockKey);
       }
     },
   );
@@ -350,29 +376,38 @@ export async function assistantRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const user = await requireUser(req, reply);
       if (!user) return;
-      const found = await findUserPendingMessage(user.id, req.params.confirmationId);
-      if (!found) {
-        return reply.status(404).send({ error: 'Confirmation request not found' });
+      const lockKey = `undo:${user.id}:${req.params.confirmationId}`;
+      if (confirmationLocks.has(lockKey)) {
+        return reply.status(409).send({ error: 'Undo is already being processed.' });
       }
-      if (found.confirmation.status !== 'confirmed') {
-        return reply.status(400).send({ error: 'Only confirmed actions can be undone' });
+      confirmationLocks.add(lockKey);
+      try {
+        const found = await findUserPendingMessage(user.id, req.params.confirmationId);
+        if (!found) {
+          return reply.status(404).send({ error: 'Confirmation request not found' });
+        }
+        if (found.confirmation.status !== 'confirmed') {
+          return reply.status(400).send({ error: 'Only confirmed actions can be undone' });
+        }
+
+        const undoResult = await undoConfirmedAction(user.id, found.confirmation);
+        const updated: AiPendingConfirmationDTO = {
+          ...found.confirmation,
+          status: 'undone',
+        };
+        await db
+          .update(aiMessages)
+          .set({ pendingActionJson: JSON.stringify(updated) })
+          .where(and(eq(aiMessages.id, found.row.id), eq(aiMessages.userId, user.id)));
+
+        return reply.send({
+          confirmation: updated,
+          summary: undoResult.summary,
+          mutatedModules: undoResult.mutatedModules,
+        });
+      } finally {
+        confirmationLocks.delete(lockKey);
       }
-
-      const undoResult = await undoConfirmedAction(user.id, found.confirmation);
-      const updated: AiPendingConfirmationDTO = {
-        ...found.confirmation,
-        status: 'undone',
-      };
-      await db
-        .update(aiMessages)
-        .set({ pendingActionJson: JSON.stringify(updated) })
-        .where(and(eq(aiMessages.id, found.row.id), eq(aiMessages.userId, user.id)));
-
-      return reply.send({
-        confirmation: updated,
-        summary: undoResult.summary,
-        mutatedModules: undoResult.mutatedModules,
-      });
     },
   );
 }

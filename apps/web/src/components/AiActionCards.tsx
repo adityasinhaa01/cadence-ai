@@ -193,7 +193,7 @@ export function AiActionCards({
                           {isSaved ? 'Saved' : 'Save CRM'}
                         </button>
                       )}
-                      {typeof item.url === 'string' && item.url && (
+                      {typeof item.url === 'string' && /^https?:\/\//i.test(item.url) && (
                         <a
                           href={item.url}
                           target="_blank"

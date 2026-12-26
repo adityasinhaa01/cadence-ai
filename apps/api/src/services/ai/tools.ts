@@ -45,7 +45,56 @@ export interface ToolResult {
 export interface RegisteredTool {
   declaration: AiToolDeclaration;
   statusLabel: string;
+  readOnly?: boolean;
   execute: (args: Record<string, unknown>, ctx: ToolExecutionContext) => Promise<ToolResult>;
+}
+
+function getLocalDateKey(date: Date, timezone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // fallback to UTC
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+function zonedDateTimeToUtcMs(dateStr: string, hour: number, minute: number, timezone: string): number {
+  const approxUtc = Date.UTC(
+    Number(dateStr.slice(0, 4)),
+    Number(dateStr.slice(5, 7)) - 1,
+    Number(dateStr.slice(8, 10)),
+    hour,
+    minute,
+    0,
+  );
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    const parts = fmt.formatToParts(new Date(approxUtc));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value || 0);
+    const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
+    const offsetMs = asUtc - approxUtc;
+    return approxUtc - offsetMs;
+  } catch {
+    return approxUtc;
+  }
 }
 
 export function sanitizeUntrustedData(raw: string, maxLen = 4000): string {
@@ -77,10 +126,11 @@ function detectConflicts(evts: CalendarEventDTO[]): Array<{
 function computeFreeSlotsForDay(
   dayIsoDate: string,
   dayEvents: CalendarEventDTO[],
-  minMinutes: number
+  minMinutes: number,
+  timezone = 'Asia/Kolkata'
 ): Array<{ startTime: string; endTime: string; durationMinutes: number }> {
-  const dayStart = new Date(`${dayIsoDate}T06:00:00.000Z`).getTime();
-  const dayEnd = new Date(`${dayIsoDate}T23:00:00.000Z`).getTime();
+  const dayStart = zonedDateTimeToUtcMs(dayIsoDate, 6, 0, timezone);
+  const dayEnd = zonedDateTimeToUtcMs(dayIsoDate, 23, 0, timezone);
   const busy = dayEvents
     .map((e) => ({
       start: Math.max(dayStart, new Date(e.startTime).getTime()),
@@ -139,6 +189,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       },
     },
     statusLabel: 'Checking your calendar...',
+    readOnly: true,
     execute: async (args, ctx) => {
       const schema = z.object({
         startDate: z.string().optional(),
@@ -210,7 +261,10 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
           totalHours: Number((totalMinutes / 60).toFixed(2)),
           hoursByCalendar,
           conflicts,
-          events: filtered.slice(0, 40),
+          events: filtered.slice(0, 40).map((e) => ({
+            ...e,
+            description: e.description ? sanitizeUntrustedData(e.description, 500) : '',
+          })),
         },
         cards: filtered.length > 0 ? [card] : [],
       };
@@ -231,6 +285,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       },
     },
     statusLabel: 'Finding free time slots...',
+    readOnly: true,
     execute: async (args, ctx) => {
       const schema = z.object({
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -241,12 +296,17 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
         .select()
         .from(events)
         .where(eq(events.userId, ctx.userId));
-      const dayStart = new Date(`${date}T00:00:00.000Z`).getTime();
-      const dayEnd = new Date(`${date}T23:59:59.999Z`).getTime();
+      const dayStart = zonedDateTimeToUtcMs(date, 0, 0, ctx.timezone);
+      const dayEnd = zonedDateTimeToUtcMs(date, 23, 59, ctx.timezone) + 59_999;
       const overlapping = allEvents.filter(
         (e) => new Date(e.endTime).getTime() > dayStart && new Date(e.startTime).getTime() < dayEnd
       );
-      const slots = computeFreeSlotsForDay(date, overlapping as unknown as CalendarEventDTO[], minMinutes);
+      const slots = computeFreeSlotsForDay(
+        date,
+        overlapping as unknown as CalendarEventDTO[],
+        minMinutes,
+        ctx.timezone
+      );
       return {
         ok: true,
         summary: `Found ${slots.length} free slot(s) of >= ${minMinutes}m on ${date}.`,
@@ -282,11 +342,30 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       const rawArr = Array.isArray(args.events) ? args.events : [];
 
       const created: Array<Record<string, unknown>> = [];
+      const skippedErrors: string[] = [];
       const now = new Date().toISOString();
+      const existingEvents = await db.select().from(events).where(eq(events.userId, ctx.userId));
+      const existingKeys = new Set(
+        existingEvents.map((e) => `${e.title.toLowerCase()}|${e.startTime}|${e.endTime}`)
+      );
 
       if (nl) {
         const parsed = await parseQuickAddBatchWithGemini(nl, now, ctx.userId);
         for (const item of parsed) {
+          const sMs = new Date(item.startTime).getTime();
+          const eMs = new Date(item.endTime).getTime();
+          if (Number.isNaN(sMs) || Number.isNaN(eMs) || eMs <= sMs) {
+            skippedErrors.push(`Invalid time range for "${item.title}"`);
+            continue;
+          }
+          const sIso = new Date(sMs).toISOString();
+          const eIso = new Date(eMs).toISOString();
+          const dupKey = `${item.title.toLowerCase()}|${sIso}|${eIso}`;
+          if (existingKeys.has(dupKey)) {
+            skippedErrors.push(`Duplicate skipped: "${item.title}"`);
+            continue;
+          }
+          existingKeys.add(dupKey);
           const calId = await resolveUserCalendarId(ctx.userId, 'exam');
           const row = {
             id: `evt-${crypto.randomUUID().slice(0, 8)}`,
@@ -294,8 +373,8 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
             calendarId: calId,
             title: item.title,
             description: item.description || 'Created via Cadence AI',
-            startTime: item.startTime,
-            endTime: item.endTime,
+            startTime: sIso,
+            endTime: eIso,
             allDay: false,
             status: 'scheduled',
             sourceModule: item.sourceModule || 'calendar',
@@ -313,12 +392,26 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
           const obj = typeof rawItem === 'string' ? JSON.parse(rawItem) : rawItem;
           const valid = z
             .object({
-              title: z.string().min(1),
+              title: z.string().trim().min(1),
               startTime: z.string().min(1),
               endTime: z.string().min(1),
               description: z.string().optional(),
             })
             .parse(obj);
+          const sMs = new Date(valid.startTime).getTime();
+          const eMs = new Date(valid.endTime).getTime();
+          if (Number.isNaN(sMs) || Number.isNaN(eMs) || eMs <= sMs) {
+            skippedErrors.push(`Invalid or zero/negative duration for "${valid.title}"`);
+            continue;
+          }
+          const sIso = new Date(sMs).toISOString();
+          const eIso = new Date(eMs).toISOString();
+          const dupKey = `${valid.title.toLowerCase()}|${sIso}|${eIso}`;
+          if (existingKeys.has(dupKey)) {
+            skippedErrors.push(`Duplicate skipped: "${valid.title}"`);
+            continue;
+          }
+          existingKeys.add(dupKey);
           const calId = await resolveUserCalendarId(ctx.userId, 'personal');
           const row = {
             id: `evt-${crypto.randomUUID().slice(0, 8)}`,
@@ -326,8 +419,8 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
             calendarId: calId,
             title: valid.title,
             description: valid.description || 'Created via Cadence AI',
-            startTime: new Date(valid.startTime).toISOString(),
-            endTime: new Date(valid.endTime).toISOString(),
+            startTime: sIso,
+            endTime: eIso,
             allDay: false,
             status: 'scheduled',
             sourceModule: 'calendar',
@@ -338,14 +431,17 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
           await db.insert(events).values(row);
           created.push(row);
         } catch {
-          // skip malformed item
+          skippedErrors.push('Malformed event entry skipped');
         }
       }
 
       return {
         ok: created.length > 0,
-        summary: `Created ${created.length} event(s) on your calendar.`,
-        data: { createdCount: created.length, events: created },
+        summary:
+          created.length > 0
+            ? `Created ${created.length} event(s) on your calendar.${skippedErrors.length ? ` (${skippedErrors.length} skipped)` : ''}`
+            : skippedErrors[0] || 'No valid events were provided to create.',
+        data: { createdCount: created.length, skippedErrors, events: created },
         mutatedModules: created.length > 0 ? ['calendar', 'todo'] : [],
       };
     },
@@ -385,12 +481,18 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
         return { ok: false, summary: 'Event not found.', data: {} };
       }
 
+      const nextStart = parsed.startTime ? new Date(parsed.startTime) : new Date(existing.startTime);
+      const nextEnd = parsed.endTime ? new Date(parsed.endTime) : new Date(existing.endTime);
+      if (Number.isNaN(nextStart.getTime()) || Number.isNaN(nextEnd.getTime()) || nextEnd.getTime() <= nextStart.getTime()) {
+        return { ok: false, summary: 'Invalid start/end time: endTime must be after startTime.', data: {} };
+      }
+
       await db
         .update(events)
         .set({
           ...(parsed.title ? { title: parsed.title } : {}),
-          ...(parsed.startTime ? { startTime: new Date(parsed.startTime).toISOString() } : {}),
-          ...(parsed.endTime ? { endTime: new Date(parsed.endTime).toISOString() } : {}),
+          ...(parsed.startTime ? { startTime: nextStart.toISOString() } : {}),
+          ...(parsed.endTime ? { endTime: nextEnd.toISOString() } : {}),
           ...(parsed.status ? { status: parsed.status } : {}),
           updatedAt: new Date().toISOString(),
         })
@@ -462,6 +564,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       },
     },
     statusLabel: 'Checking your tasks...',
+    readOnly: true,
     execute: async (args, ctx) => {
       const includeCompleted = Boolean(args.includeCompleted);
       const all = await db
@@ -526,6 +629,9 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       const calId = await resolveUserCalendarId(ctx.userId, 'personal');
       const start = parsed.startTime ? new Date(parsed.startTime) : new Date(Date.now() + 3600_000);
       const end = parsed.endTime ? new Date(parsed.endTime) : new Date(start.getTime() + 3600_000);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+        return { ok: false, summary: 'Invalid task start/end time: endTime must be after startTime.', data: {} };
+      }
       const now = new Date().toISOString();
       const row = {
         id: `evt-${crypto.randomUUID().slice(0, 8)}`,
@@ -559,6 +665,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       parameters: { type: 'object', properties: {} },
     },
     statusLabel: 'Checking your exam plans...',
+    readOnly: true,
     execute: async (_args, ctx) => {
       const plans = await db
         .select()
@@ -622,6 +729,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       },
     },
     statusLabel: 'Retrieving LeetCode & GitHub activity...',
+    readOnly: true,
     execute: async (args, ctx) => {
       if (args.refreshLive) {
         await runHabitVerificationAndAlarmCheck(ctx.userId);
@@ -690,6 +798,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       parameters: { type: 'object', properties: {} },
     },
     statusLabel: 'Checking Internship CRM...',
+    readOnly: true,
     execute: async (_args, ctx) => {
       const apps = await db
         .select()
@@ -723,7 +832,15 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       return {
         ok: true,
         summary: `Found ${apps.length} CRM application(s) with ${conversionRate}% response rate.`,
-        data: { total: apps.length, byStage, responseRatePercent: conversionRate, applications: apps },
+        data: {
+          total: apps.length,
+          byStage,
+          responseRatePercent: conversionRate,
+          applications: apps.map((a) => ({
+            ...a,
+            notes: a.notes ? sanitizeUntrustedData(a.notes, 500) : '',
+          })),
+        },
         cards: apps.length > 0 ? [card] : [],
       };
     },
@@ -821,6 +938,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       },
     },
     statusLabel: 'Analyzing available job listings...',
+    readOnly: true,
     execute: async (args, ctx) => {
       const schema = z.object({
         query: z.string().optional(),
@@ -881,6 +999,8 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
           newestScrapedAt,
           jobs: slice.map((j) => ({
             ...j,
+            role: sanitizeUntrustedData(j.role, 200),
+            company: sanitizeUntrustedData(j.company, 120),
             tags: sanitizeUntrustedData(j.tags, 300),
           })),
         },
@@ -952,6 +1072,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       parameters: { type: 'object', properties: {} },
     },
     statusLabel: 'Retrieving Market Intel data...',
+    readOnly: true,
     execute: async (_args, ctx) => {
       const map = await getUserSettingsMap(ctx.userId);
       if (!map.marketAnalysisReport) {
@@ -961,18 +1082,29 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
           data: { hasReport: false },
         };
       }
-      const report = JSON.parse(map.marketAnalysisReport);
+      let report: Record<string, unknown>;
+      try {
+        report = JSON.parse(map.marketAnalysisReport) as Record<string, unknown>;
+      } catch {
+        return {
+          ok: false,
+          summary: 'Saved Market Intel report is corrupted. Please re-run Market Intel.',
+          data: { hasReport: false },
+        };
+      }
+      const crawledSources = Array.isArray(report.crawledSources) ? report.crawledSources : [];
+      const skillsToGain = Array.isArray(report.skillsToGain) ? report.skillsToGain : [];
       const card: AiActionCardDTO = {
         id: `card-${crypto.randomUUID().slice(0, 8)}`,
         type: 'market_summary',
-        title: `Market Intel · ${report.targetRole || 'SDE'}`,
-        subtitle: `Readiness ${report.readinessScore}% · ${report.crawledSources?.length || 0} sources`,
-        items: (report.skillsToGain || []).slice(0, 6),
+        title: `Market Intel · ${String(report.targetRole || 'SDE')}`,
+        subtitle: `Readiness ${String(report.readinessScore ?? 0)}% · ${crawledSources.length} sources`,
+        items: skillsToGain.slice(0, 6) as Array<Record<string, unknown>>,
         action: { label: 'Open Market Intel', module: 'market' },
       };
       return {
         ok: true,
-        summary: `Retrieved Market Intel report (${report.readinessScore}% readiness).`,
+        summary: `Retrieved Market Intel report (${String(report.readinessScore ?? 0)}% readiness).`,
         data: { hasReport: true, report },
         cards: [card],
       };
@@ -986,6 +1118,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       parameters: { type: 'object', properties: {} },
     },
     statusLabel: 'Comparing your resume with requirements...',
+    readOnly: true,
     execute: async (_args, ctx) => {
       const map = await getUserSettingsMap(ctx.userId);
       const resumeText = map.userResumeText || '';
@@ -1019,6 +1152,7 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
       parameters: { type: 'object', properties: {} },
     },
     statusLabel: 'Compiling your daily briefing...',
+    readOnly: true,
     execute: async (_args, ctx) => {
       const [allEvents, allPlans, allHabits, allApps, allJobs] = await Promise.all([
         db.select().from(events).where(eq(events.userId, ctx.userId)).orderBy(asc(events.startTime)),
@@ -1028,10 +1162,12 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
         db.select().from(scrapedJobs).where(eq(scrapedJobs.userId, ctx.userId)).orderBy(desc(scrapedJobs.matchScore)),
       ]);
 
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const todayEvents = allEvents.filter(
-        (e) => e.startTime.slice(0, 10) <= todayStr && e.endTime.slice(0, 10) >= todayStr
-      );
+      const todayStr = getLocalDateKey(new Date(), ctx.timezone);
+      const todayEvents = allEvents.filter((e) => {
+        const sLocal = getLocalDateKey(new Date(e.startTime), ctx.timezone);
+        const eLocal = getLocalDateKey(new Date(e.endTime), ctx.timezone);
+        return sLocal <= todayStr && eLocal >= todayStr;
+      });
       const pendingTasks = allEvents.filter((e) => e.status !== 'completed');
       const incompleteHabits = allHabits.filter((h) => h.currentCount < h.targetCount);
       const upcomingExams = allPlans.map((p) => ({
@@ -1046,15 +1182,14 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
         title: `Daily Briefing · ${todayStr}`,
         subtitle: `${todayEvents.length} events today · ${pendingTasks.length} pending · ${incompleteHabits.length} habits due`,
         items: [
-          ...todayEvents.slice(0, 4).map((e) => ({
-            kind: 'event',
-            title: e.title,
-            time: e.startTime,
-          })),
-          ...incompleteHabits.map((h) => ({
-            kind: 'habit',
-            title: h.name,
-            progress: `${h.currentCount}/${h.targetCount}`,
+          { label: 'Events Today', value: todayEvents.length },
+          { label: 'Pending Tasks', value: pendingTasks.length },
+          { label: 'Upcoming Exams', value: upcomingExams.length },
+          { label: 'Habits Remaining', value: incompleteHabits.length },
+          { label: 'CRM Applications', value: allApps.length },
+          ...todayEvents.slice(0, 3).map((e) => ({
+            label: e.title,
+            value: e.startTime.slice(11, 16) + ' UTC',
           })),
         ],
       };

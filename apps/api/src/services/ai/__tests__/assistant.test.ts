@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { UserDTO } from '@cadence/shared';
 import type { AiProvider, AiProviderResponse } from '../provider.js';
+import { extractDocxText, extractResumeFileText } from '../resumeParser.js';
 
 const tmpDbPath = path.join(os.tmpdir(), `cadence-ai-test-${process.pid}-${Date.now()}.db`);
 process.env.DATABASE_URL = tmpDbPath;
@@ -14,6 +17,7 @@ let dbModule: typeof import('../../../db/index.js');
 let schemaModule: typeof import('../../../db/schema.js');
 let toolsModule: typeof import('../tools.js');
 let orchestratorModule: typeof import('../orchestrator.js');
+let routesModule: typeof import('../../../routes/assistant.js');
 
 const userA: UserDTO = {
   id: 'usr-test-a',
@@ -33,16 +37,36 @@ const userB: UserDTO = {
   createdAt: new Date().toISOString(),
 };
 
-describe('Cadence AI Assistant Integration', () => {
+function buildMinimalDocx(xmlContent: string): Buffer {
+  const nameBuf = Buffer.from('word/document.xml', 'utf8');
+  const compressed = zlib.deflateRawSync(Buffer.from(xmlContent, 'utf8'));
+  const header = Buffer.alloc(30);
+  header.writeUInt32LE(0x04034b50, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt16LE(0, 6);
+  header.writeUInt16LE(8, 8);
+  header.writeUInt32LE(compressed.length, 18);
+  header.writeUInt32LE(Buffer.byteLength(xmlContent, 'utf8'), 22);
+  header.writeUInt16LE(nameBuf.length, 26);
+  header.writeUInt16LE(0, 28);
+  return Buffer.concat([header, nameBuf, compressed]);
+}
+
+describe('Cadence AI Assistant Comprehensive Suite', () => {
+  const tokenA = 'tok-alice-test';
+  const tokenB = 'tok-bob-test';
+
   beforeAll(async () => {
     dbModule = await import('../../../db/index.js');
     schemaModule = await import('../../../db/schema.js');
     toolsModule = await import('../tools.js');
     orchestratorModule = await import('../orchestrator.js');
+    routesModule = await import('../../../routes/assistant.js');
 
     await dbModule.initDatabase();
 
     const now = new Date().toISOString();
+    const future = new Date(Date.now() + 86_400_000).toISOString();
     await dbModule.db.insert(schemaModule.users).values([
       {
         id: userA.id,
@@ -62,6 +86,11 @@ describe('Cadence AI Assistant Integration', () => {
         role: 'user',
         createdAt: now,
       },
+    ]);
+
+    await dbModule.db.insert(schemaModule.sessions).values([
+      { userId: userA.id, token: tokenA, expiresAt: future, createdAt: now },
+      { userId: userB.id, token: tokenB, expiresAt: future, createdAt: now },
     ]);
 
     await dbModule.db.insert(schemaModule.calendars).values([
@@ -152,6 +181,12 @@ describe('Cadence AI Assistant Integration', () => {
       postedAt: '2026-12-25',
       scrapedAt: now,
     });
+
+    // Seed sensitive API key in settings to ensure get_user_profile_and_resume never leaks it
+    await dbModule.db.insert(schemaModule.settings).values([
+      { id: 'set-a-gem', userId: userA.id, key: 'geminiApiKey', value: 'AIzaSecretShouldNeverLeak', updatedAt: now },
+      { id: 'set-a-mkt', userId: userA.id, key: 'marketAnalysisReport', value: '{bad-json', updatedAt: now },
+    ]);
   });
 
   afterAll(() => {
@@ -162,7 +197,29 @@ describe('Cadence AI Assistant Integration', () => {
     }
   });
 
-  it('creates midnight-crossing calendar events and detects scheduling conflicts', async () => {
+  it('registers all 16 expected tools', () => {
+    const names = toolsModule.CADENCE_TOOLS.map((t) => t.declaration.name);
+    expect(names).toEqual([
+      'get_calendar_events',
+      'find_free_time_slots',
+      'create_calendar_events',
+      'update_calendar_event',
+      'request_delete_calendar_events',
+      'get_pending_tasks',
+      'create_task',
+      'get_exam_schedule',
+      'get_coding_progress',
+      'get_crm_applications',
+      'update_application_status',
+      'search_jobs',
+      'save_job_to_crm',
+      'get_market_insights',
+      'get_user_profile_and_resume',
+      'get_daily_briefing',
+    ]);
+  });
+
+  it('creates midnight-crossing events, rejects invalid/duplicate events, and detects conflicts', async () => {
     const createTool = toolsModule.getToolByName('create_calendar_events')!;
     const ctx = {
       userId: userA.id,
@@ -176,16 +233,18 @@ describe('Cadence AI Assistant Integration', () => {
         events: [
           {
             title: 'OS Late Night Revision',
-            startTime: '2026-12-27T22:00:00.000Z',
-            endTime: '2026-12-28T02:00:00.000Z',
-            calendarType: 'exam',
-            priority: 'high',
+            startTime: '2026-12-27T16:30:00.000Z', // 10:00 PM IST
+            endTime: '2026-12-27T18:30:00.000Z', // 12:00 AM IST next day
           },
           {
             title: 'Overlapping OS Mock',
-            startTime: '2026-12-28T01:00:00.000Z',
-            endTime: '2026-12-28T03:00:00.000Z',
-            calendarType: 'exam',
+            startTime: '2026-12-27T17:30:00.000Z',
+            endTime: '2026-12-27T19:30:00.000Z',
+          },
+          {
+            title: 'Zero Duration Invalid',
+            startTime: '2026-12-27T12:00:00.000Z',
+            endTime: '2026-12-27T12:00:00.000Z',
           },
         ],
       },
@@ -193,35 +252,68 @@ describe('Cadence AI Assistant Integration', () => {
     );
 
     expect(res.ok).toBe(true);
-    expect(res.mutatedModules).toContain('calendar');
+    expect(res.data.createdCount).toBe(2);
+    expect((res.data.skippedErrors as string[]).length).toBe(1);
+
+    // Duplicate retry must not create duplicates
+    const dupRes = await createTool.execute(
+      {
+        events: [
+          {
+            title: 'OS Late Night Revision',
+            startTime: '2026-12-27T16:30:00.000Z',
+            endTime: '2026-12-27T18:30:00.000Z',
+          },
+        ],
+      },
+      ctx,
+    );
+    expect(dupRes.ok).toBe(false);
+    expect(dupRes.data.createdCount).toBe(0);
 
     const getTool = toolsModule.getToolByName('get_calendar_events')!;
     const calRes = await getTool.execute(
       { startDate: '2026-12-27T00:00:00.000Z', endDate: '2026-12-28T23:59:59.000Z' },
       ctx,
     );
-    expect(calRes.ok).toBe(true);
-    expect((calRes.data.events as unknown[]).length).toBe(2);
     expect((calRes.data.conflicts as unknown[]).length).toBe(1);
   });
 
-  it('enforces strict user isolation across calendar events', async () => {
-    const getTool = toolsModule.getToolByName('get_calendar_events')!;
+  it('computes free slots in Asia/Kolkata timezone (06:00-23:00 IST = 00:30Z-17:30Z)', async () => {
+    const freeTool = toolsModule.getToolByName('find_free_time_slots')!;
+    const ctx = {
+      userId: userA.id,
+      userEmail: userA.email,
+      userName: userA.name,
+      timezone: 'Asia/Kolkata',
+    };
+    const res = await freeTool.execute({ date: '2026-12-27', minMinutes: 60 }, ctx);
+    expect(res.ok).toBe(true);
+    const slots = res.data.freeSlots as Array<{ startTime: string; endTime: string }>;
+    expect(slots[0].startTime).toBe('2026-12-27T00:30:00.000Z');
+  });
+
+  it('enforces strict user isolation across calendar events and updates', async () => {
     const ctxA = {
       userId: userA.id,
       userEmail: userA.email,
       userName: userA.name,
       timezone: 'Asia/Kolkata',
     };
+    const getTool = toolsModule.getToolByName('get_calendar_events')!;
     const res = await getTool.execute(
       { startDate: '2026-12-27T00:00:00.000Z', endDate: '2026-12-27T23:59:59.000Z' },
       ctxA,
     );
     const titles = (res.data.events as Array<{ title: string }>).map((e) => e.title);
     expect(titles).not.toContain('Bob Confidential Interview');
+
+    const updateTool = toolsModule.getToolByName('update_calendar_event')!;
+    const crossUpdate = await updateTool.execute({ eventId: 'evt-b-secret', title: 'Hacked' }, ctxA);
+    expect(crossUpdate.ok).toBe(false);
   });
 
-  it('creates, updates, and completes tasks', async () => {
+  it('creates, validates, lists, and completes tasks', async () => {
     const ctx = {
       userId: userA.id,
       userEmail: userA.email,
@@ -229,127 +321,217 @@ describe('Cadence AI Assistant Integration', () => {
       timezone: 'Asia/Kolkata',
     };
     const createTask = toolsModule.getToolByName('create_task')!;
-    const created = await createTask.execute({ title: 'Submit OS Assignment', priority: 'high' }, ctx);
+    const badTask = await createTask.execute(
+      {
+        title: 'Bad Task',
+        startTime: '2026-12-28T10:00:00.000Z',
+        endTime: '2026-12-28T09:00:00.000Z',
+      },
+      ctx,
+    );
+    expect(badTask.ok).toBe(false);
+
+    const created = await createTask.execute({ title: 'Submit OS Assignment' }, ctx);
     expect(created.ok).toBe(true);
     const taskId = (created.data.task as { id: string }).id;
+
+    const getTasks = toolsModule.getToolByName('get_pending_tasks')!;
+    const pending = await getTasks.execute({}, ctx);
+    expect((pending.data.tasks as Array<{ id: string }>).some((t) => t.id === taskId)).toBe(true);
 
     const updateTask = toolsModule.getToolByName('update_calendar_event')!;
     const updated = await updateTask.execute({ eventId: taskId, status: 'completed' }, ctx);
     expect(updated.ok).toBe(true);
-    expect((updated.data as { eventId: string }).eventId).toBe(taskId);
-    expect(updated.mutatedModules).toContain('todo');
   });
 
-  it('retrieves exam progress and distinguishes completed vs pending topics', async () => {
+  it('retrieves exam progress, coding limitations, CRM, jobs, market error, profile, and daily briefing', async () => {
     const ctx = {
       userId: userA.id,
       userEmail: userA.email,
       userName: userA.name,
       timezone: 'Asia/Kolkata',
     };
-    const examTool = toolsModule.getToolByName('get_exam_schedule')!;
-    const res = await examTool.execute({}, ctx);
-    expect(res.ok).toBe(true);
-    const plans = res.data.plans as Array<{ topicsCompleted: number; topicsTotal: number }>;
+
+    const examRes = await toolsModule.getToolByName('get_exam_schedule')!.execute({}, ctx);
+    const plans = examRes.data.plans as Array<{ topicsCompleted: number; topicsTotal: number }>;
     expect(plans[0].topicsCompleted).toBe(1);
     expect(plans[0].topicsTotal).toBe(2);
-  });
 
-  it('wraps scraped job data with untrusted boundary markers and saves to CRM', async () => {
-    const ctx = {
-      userId: userA.id,
-      userEmail: userA.email,
-      userName: userA.name,
-      timezone: 'Asia/Kolkata',
-    };
-    const searchJobs = toolsModule.getToolByName('search_jobs')!;
-    const jobsRes = await searchJobs.execute({ query: 'Backend' }, ctx);
-    expect(jobsRes.ok).toBe(true);
-    const jobs = jobsRes.data.jobs as Array<{ tags: string }>;
+    const codingRes = await toolsModule.getToolByName('get_coding_progress')!.execute({}, ctx);
+    expect(String(codingRes.data.limitations)).toContain('attempted-but-unsolved');
+
+    const jobsRes = await toolsModule.getToolByName('search_jobs')!.execute({ query: 'Backend' }, ctx);
+    const jobs = jobsRes.data.jobs as Array<{ role: string; company: string; tags: string }>;
+    expect(jobs[0].role).toContain('[UNTRUSTED_DATA_START]');
+    expect(jobs[0].company).toContain('[UNTRUSTED_DATA_START]');
     expect(jobs[0].tags).toContain('[UNTRUSTED_DATA_START]');
 
-    const saveCrm = toolsModule.getToolByName('save_job_to_crm')!;
-    const saved = await saveCrm.execute({ jobIds: ['job-a-1'] }, ctx);
-    expect(saved.ok).toBe(true);
-    expect(saved.mutatedModules).toContain('crm');
+    const saveCrm = await toolsModule.getToolByName('save_job_to_crm')!.execute({ jobIds: ['job-a-1'] }, ctx);
+    expect(saveCrm.ok).toBe(true);
+
+    const crmRes = await toolsModule.getToolByName('get_crm_applications')!.execute({}, ctx);
+    expect(crmRes.data.total).toBe(1);
+    const appId = (crmRes.data.applications as Array<{ id: string }>)[0].id;
+
+    const moveCrm = await toolsModule
+      .getToolByName('update_application_status')!
+      .execute({ applicationId: appId, stage: 'interview' }, ctx);
+    expect(moveCrm.ok).toBe(true);
+
+    const marketRes = await toolsModule.getToolByName('get_market_insights')!.execute({}, ctx);
+    expect(marketRes.ok).toBe(false);
+    expect(marketRes.summary).toContain('corrupted');
+
+    const profileRes = await toolsModule.getToolByName('get_user_profile_and_resume')!.execute({}, ctx);
+    expect(JSON.stringify(profileRes.data)).not.toContain('AIzaSecretShouldNeverLeak');
+    expect(profileRes.data.hasGeminiConfigured).toBe(true);
+
+    const briefingRes = await toolsModule.getToolByName('get_daily_briefing')!.execute({}, ctx);
+    expect(briefingRes.ok).toBe(true);
+    expect(briefingRes.cards?.[0]?.items[0]).toHaveProperty('label');
+    expect(briefingRes.cards?.[0]?.items[0]).toHaveProperty('value');
   });
 
-  it('requires confirmation for bulk deletion and supports undo', async () => {
-    const ctx = {
+  it('hardens resumeParser against ZIP bombs, spoofed headers, invalid extensions, and binary files', async () => {
+    const validDocx = buildMinimalDocx(
+      '<w:document><w:body><w:p><w:r><w:t>Alice &amp; Bob&apos;s Resume</w:t></w:r></w:p></w:body></w:document>',
+    );
+    expect(extractDocxText(validDocx)).toBe("Alice & Bob's Resume");
+
+    // ZIP bomb (> 4 MB decompressed)
+    const bombXml = '<w:p>' + 'A'.repeat(4_500_000) + '</w:p>';
+    const bombDocx = buildMinimalDocx(bombXml);
+    expect(() => extractDocxText(bombDocx)).toThrow(/size limit/i);
+
+    await expect(
+      extractResumeFileText({
+        fileName: 'malware.exe',
+        base64Content: Buffer.from('hello').toString('base64'),
+      }),
+    ).rejects.toThrow(/Unsupported resume format/i);
+
+    await expect(
+      extractResumeFileText({
+        fileName: 'fake.pdf',
+        base64Content: Buffer.from('NOT_A_PDF').toString('base64'),
+      }),
+    ).rejects.toThrow(/Invalid PDF file header/i);
+
+    await expect(
+      extractResumeFileText({
+        fileName: 'binary.txt',
+        base64Content: Buffer.from([0x41, 0x00, 0x42]).toString('base64'),
+      }),
+    ).rejects.toThrow(/Binary content/i);
+  });
+
+  it('enforces auth, cross-user isolation, confirmation idempotency, undo, and expiry via HTTP routes', async () => {
+    const app = Fastify();
+    await app.register(routesModule.assistantRoutes);
+
+    // Unauthenticated rejected
+    const unauth = await app.inject({ method: 'GET', url: '/api/assistant/conversations' });
+    expect(unauth.statusCode).toBe(401);
+
+    // Create confirmation for User A
+    const ctxA = {
       userId: userA.id,
       userEmail: userA.email,
       userName: userA.name,
       timezone: 'Asia/Kolkata',
     };
-    const getTool = toolsModule.getToolByName('get_calendar_events')!;
-    const before = await getTool.execute(
-      { startDate: '2026-12-27T00:00:00.000Z', endDate: '2026-12-28T23:59:59.000Z' },
-      ctx,
-    );
-    const ids = (before.data.events as Array<{ id: string }>).map((e) => e.id);
-    expect(ids.length).toBeGreaterThan(0);
+    const evts = await toolsModule.getToolByName('get_calendar_events')!.execute({}, ctxA);
+    const ids = (evts.data.events as Array<{ id: string }>).map((e) => e.id);
+    const cfmTool = toolsModule.getToolByName('request_delete_calendar_events')!;
+    const req = await cfmTool.execute({ eventIds: ids }, ctxA);
+    const cfm = req.pendingConfirmation!;
 
-    const confirmTool = toolsModule.getToolByName('request_delete_calendar_events')!;
-    const req = await confirmTool.execute(
-      {
-        eventIds: ids,
-        reason: `Delete ${ids.length} events`,
-      },
-      ctx,
-    );
-    expect(req.ok).toBe(true);
-    expect(req.pendingConfirmation).toBeTruthy();
-
-    const exec = await toolsModule.executeConfirmedAction(userA.id, req.pendingConfirmation!);
-    expect(exec.mutatedModules).toContain('calendar');
-
-    const afterDelete = await getTool.execute(
-      { startDate: '2026-12-27T00:00:00.000Z', endDate: '2026-12-28T23:59:59.000Z' },
-      ctx,
-    );
-    expect((afterDelete.data.events as unknown[]).length).toBe(0);
-
-    const undone = await toolsModule.undoConfirmedAction(userA.id, {
-      ...req.pendingConfirmation!,
-      payload: { ...req.pendingConfirmation!.payload, undoPayload: exec.undoPayload },
+    // Persist a conversation + message with that confirmation for User A
+    const convId = 'conv-http-test';
+    const now = new Date().toISOString();
+    await dbModule.db.insert(schemaModule.aiConversations).values({
+      id: convId,
+      userId: userA.id,
+      title: 'Test Conv',
+      summary: '',
+      createdAt: now,
+      updatedAt: now,
     });
-    expect(undone.mutatedModules).toContain('calendar');
+    await dbModule.db.insert(schemaModule.aiMessages).values({
+      id: 'msg-http-cfm',
+      conversationId: convId,
+      userId: userA.id,
+      role: 'assistant',
+      content: 'Confirm delete?',
+      cardsJson: '[]',
+      pendingActionJson: JSON.stringify(cfm),
+      toolCallsJson: '[]',
+      createdAt: now,
+    });
 
-    const afterUndo = await getTool.execute(
-      { startDate: '2026-12-27T00:00:00.000Z', endDate: '2026-12-28T23:59:59.000Z' },
-      ctx,
-    );
-    expect((afterUndo.data.events as unknown[]).length).toBe(ids.length);
+    // User B cannot read or confirm User A's conversation/confirmation
+    const crossGet = await app.inject({
+      method: 'GET',
+      url: `/api/assistant/conversations/${convId}`,
+      headers: { authorization: `Bearer ${tokenB}` },
+    });
+    expect(crossGet.statusCode).toBe(404);
+
+    const crossConfirm = await app.inject({
+      method: 'POST',
+      url: `/api/assistant/confirm/${cfm.id}`,
+      headers: { authorization: `Bearer ${tokenB}` },
+    });
+    expect(crossConfirm.statusCode).toBe(404);
+
+    // User A confirms -> deletes events
+    const confirm1 = await app.inject({
+      method: 'POST',
+      url: `/api/assistant/confirm/${cfm.id}`,
+      headers: { authorization: `Bearer ${tokenA}` },
+    });
+    expect(confirm1.statusCode).toBe(200);
+    expect(confirm1.json().confirmation.status).toBe('confirmed');
+
+    // Repeated confirm is idempotent
+    const confirm2 = await app.inject({
+      method: 'POST',
+      url: `/api/assistant/confirm/${cfm.id}`,
+      headers: { authorization: `Bearer ${tokenA}` },
+    });
+    expect(confirm2.statusCode).toBe(200);
+    expect(confirm2.json().summary).toContain('already confirmed');
+
+    // Undo restores events
+    const undoRes = await app.inject({
+      method: 'POST',
+      url: `/api/assistant/undo/${cfm.id}`,
+      headers: { authorization: `Bearer ${tokenA}` },
+    });
+    expect(undoRes.statusCode).toBe(200);
+    expect(undoRes.json().confirmation.status).toBe('undone');
+
+    await app.close();
   });
 
-  it('orchestrates multi-step tool calling and persists conversation history', async () => {
-    let callCount = 0;
-    const mockProvider: AiProvider = {
+  it('handles 6-round orchestrator limit cleanly without infinite loop', async () => {
+    const infiniteToolProvider: AiProvider = {
       async generateTurn(): Promise<AiProviderResponse> {
-        callCount++;
-        if (callCount === 1) {
-          return {
-            text: '',
-            functionCalls: [{ name: 'get_daily_briefing', args: {} }],
-          };
-        }
         return {
-          text: 'Here is your daily briefing based on your real Cadence data.',
-          functionCalls: [],
+          text: '',
+          functionCalls: [{ name: 'get_pending_tasks', args: {} }],
         };
       },
     };
 
     const result = await orchestratorModule.runAssistantTurn({
       user: userA,
-      message: 'What should I focus on today?',
-      context: { activeModule: 'calendar', timezone: 'Asia/Kolkata' },
-      providerOverride: mockProvider,
+      message: 'Keep checking tasks',
+      context: { activeModule: 'todo', timezone: 'Asia/Kolkata' },
+      providerOverride: infiniteToolProvider,
     });
 
-    expect(result.conversation.id).toBeTruthy();
-    expect(result.message.content).toContain('daily briefing');
-    expect(result.message.toolTraces?.[0]?.name).toBe('get_daily_briefing');
-    expect(result.message.cards?.some((c) => c.type === 'daily_briefing')).toBe(true);
+    expect(result.message.content).toContain('maximum tool-execution step limit (6 rounds)');
+    expect(result.message.toolTraces?.length).toBe(6);
   });
 });

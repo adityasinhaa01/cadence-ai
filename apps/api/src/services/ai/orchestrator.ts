@@ -326,7 +326,7 @@ export async function runAssistantTurn(params: {
       })),
     });
 
-    // Execute independent tool calls concurrently
+    // Execute read-only tool calls concurrently, and write/mutating tool calls sequentially to prevent races
     const firstTool = getToolByName(turnResp.functionCalls[0].name);
     onEvent?.({
       type: 'status',
@@ -334,16 +334,36 @@ export async function runAssistantTurn(params: {
       tool: turnResp.functionCalls[0].name,
     });
 
-    const results = await Promise.all(
-      turnResp.functionCalls.map(async (fc) => {
-        const tool = getToolByName(fc.name);
+    const readCalls = turnResp.functionCalls
+      .map((fc, idx) => ({ fc, idx, tool: getToolByName(fc.name) }))
+      .filter((item) => item.tool?.readOnly);
+    const writeCalls = turnResp.functionCalls
+      .map((fc, idx) => ({ fc, idx, tool: getToolByName(fc.name) }))
+      .filter((item) => !item.tool?.readOnly);
+
+    const orderedResults: Array<{ fc: { name: string; args: Record<string, unknown> }; res: Awaited<ReturnType<typeof executeToolWithTimeout>> }> = new Array(
+      turnResp.functionCalls.length,
+    );
+
+    await Promise.all(
+      readCalls.map(async ({ fc, idx, tool }) => {
         if (tool) {
           onEvent?.({ type: 'status', label: tool.statusLabel, tool: fc.name });
         }
         const res = await executeToolWithTimeout(fc.name, fc.args, toolCtx);
-        return { fc, res };
+        orderedResults[idx] = { fc, res };
       }),
     );
+
+    for (const { fc, idx, tool } of writeCalls) {
+      if (tool) {
+        onEvent?.({ type: 'status', label: tool.statusLabel, tool: fc.name });
+      }
+      const res = await executeToolWithTimeout(fc.name, fc.args, toolCtx);
+      orderedResults[idx] = { fc, res };
+    }
+
+    const results = orderedResults;
 
     const functionResponseParts: Array<{
       functionResponse: { name: string; response: Record<string, unknown> };
@@ -385,7 +405,7 @@ export async function runAssistantTurn(params: {
   if (!finalAnswer) {
     finalAnswer =
       collectedTraces.length > 0
-        ? collectedTraces.map((t) => `- **${t.name}**: ${t.summary}`).join('\n')
+        ? `Reached the maximum tool-execution step limit (${MAX_ROUNDS} rounds). Here is what was completed so far:\n\n${collectedTraces.map((t) => `- **${t.name}**: ${t.summary}`).join('\n')}`
         : 'I completed the requested check, but no additional details were returned.';
   }
 

@@ -81,6 +81,7 @@ export function AiAssistant({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pushedHistoryRef = useRef(false);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -109,16 +110,35 @@ export function AiAssistant({
 
   useEffect(() => {
     if (mode !== 'mobile' || !isOpen) return;
-    const stateTag = { cadenceAiOpen: true };
-    window.history.pushState(stateTag, '');
+    if (!pushedHistoryRef.current) {
+      window.history.pushState({ cadenceAiOpen: true }, '');
+      pushedHistoryRef.current = true;
+    }
 
     const onPopState = () => {
+      pushedHistoryRef.current = false;
       onOpenChange(false);
     };
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('popstate', onPopState);
+      if (pushedHistoryRef.current && window.history.state?.cadenceAiOpen) {
+        pushedHistoryRef.current = false;
+        window.history.back();
+      }
     };
+  }, [mode, isOpen, onOpenChange]);
+
+  // Desktop Escape key to minimize/close assistant panel
+  useEffect(() => {
+    if (mode !== 'desktop' || !isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [mode, isOpen, onOpenChange]);
 
   useEffect(() => {
@@ -133,6 +153,10 @@ export function AiAssistant({
   }, [input]);
 
   const handleSelectConversation = async (id: string) => {
+    abortRef.current?.abort();
+    setIsStreaming(false);
+    setStatusLabel(null);
+    setStreamingText('');
     setShowHistory(false);
     setErrorMsg(null);
     try {
@@ -245,6 +269,18 @@ export function AiAssistant({
     abortRef.current?.abort();
     setIsStreaming(false);
     setStatusLabel(null);
+    setStreamingText('');
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `stopped-${Date.now()}`,
+        conversationId: activeConvId || 'pending',
+        role: 'assistant',
+        content:
+          '_Generation stopped. Any tool actions already committed to your workspace remain saved._',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
   };
 
   const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
