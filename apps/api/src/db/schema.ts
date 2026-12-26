@@ -172,6 +172,29 @@ const sqliteScrapedJobs = sqliteTable('scraped_jobs', {
   scrapedAt: text('scraped_at').notNull(),
 });
 
+const sqliteAiConversations = sqliteTable('ai_conversations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  title: text('title').notNull().default('New Conversation'),
+  summary: text('summary').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteAiMessages = sqliteTable('ai_messages', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => sqliteAiConversations.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().default('legacy-local'),
+  role: text('role').notNull(),
+  content: text('content').notNull(),
+  cardsJson: text('cards_json').notNull().default('[]'),
+  pendingActionJson: text('pending_action_json').notNull().default(''),
+  toolCallsJson: text('tool_calls_json').notNull().default('[]'),
+  createdAt: text('created_at').notNull(),
+});
+
 // ── PostgreSQL Table Definitions (Neon / Render production) ─────────────────
 
 const pgUsers = pgTable('users', {
@@ -318,6 +341,29 @@ const pgScrapedJobs = pgTable('scraped_jobs', {
   scrapedAt: pgText('scraped_at').notNull(),
 });
 
+const pgAiConversations = pgTable('ai_conversations', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  title: pgText('title').notNull().default('New Conversation'),
+  summary: pgText('summary').notNull().default(''),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgAiMessages = pgTable('ai_messages', {
+  id: pgText('id').primaryKey(),
+  conversationId: pgText('conversation_id')
+    .notNull()
+    .references(() => pgAiConversations.id, { onDelete: 'cascade' }),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  role: pgText('role').notNull(),
+  content: pgText('content').notNull(),
+  cardsJson: pgText('cards_json').notNull().default('[]'),
+  pendingActionJson: pgText('pending_action_json').notNull().default(''),
+  toolCallsJson: pgText('tool_calls_json').notNull().default('[]'),
+  createdAt: pgText('created_at').notNull(),
+});
+
 // Unified runtime exports (typed against SQLite schema shape for Drizzle compatibility)
 export const users = (isPostgres ? pgUsers : sqliteUsers) as unknown as typeof sqliteUsers;
 export const sessions = (isPostgres ? pgSessions : sqliteSessions) as unknown as typeof sqliteSessions;
@@ -329,3 +375,5 @@ export const examTopics = (isPostgres ? pgExamTopics : sqliteExamTopics) as unkn
 export const habits = (isPostgres ? pgHabits : sqliteHabits) as unknown as typeof sqliteHabits;
 export const applications = (isPostgres ? pgApplications : sqliteApplications) as unknown as typeof sqliteApplications;
 export const scrapedJobs = (isPostgres ? pgScrapedJobs : sqliteScrapedJobs) as unknown as typeof sqliteScrapedJobs;
+export const aiConversations = (isPostgres ? pgAiConversations : sqliteAiConversations) as unknown as typeof sqliteAiConversations;
+export const aiMessages = (isPostgres ? pgAiMessages : sqliteAiMessages) as unknown as typeof sqliteAiMessages;

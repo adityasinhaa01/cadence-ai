@@ -1,5 +1,5 @@
-import { useState, FormEvent } from 'react';
-import { X, Bell, Sun, Moon, LogOut } from 'lucide-react';
+import React, { useEffect, useState, FormEvent } from 'react';
+import { X, Bell, Sun, Moon, LogOut, FileText, Upload, Trash2 } from 'lucide-react';
 import {
   ACCENT_COLORS,
   type AccentPreset,
@@ -7,6 +7,7 @@ import {
   type ThemeMode,
   type UserDTO,
 } from '@cadence/shared';
+import { api } from '../lib/api';
 
 interface SettingsModalProps {
   settings: AppSettingsDTO;
@@ -38,6 +39,48 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [form, setForm] = useState<AppSettingsDTO>(settings);
   const [saving, setSaving] = useState(false);
+  const [resumeFileName, setResumeFileName] = useState<string | null>(null);
+  const [resumeBusy, setResumeBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .getResume()
+      .then((res) => setResumeFileName(res.resume?.fileName || null))
+      .catch(() => {});
+  }, []);
+
+  const handleResumeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setResumeBusy(true);
+    try {
+      const base64Content = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => {
+          const s = String(r.result || '');
+          const idx = s.indexOf(',');
+          resolve(idx >= 0 ? s.slice(idx + 1) : s);
+        };
+        r.onerror = () => reject(new Error('Failed to read file'));
+        r.readAsDataURL(file);
+      });
+      const res = await api.uploadResume({ fileName: file.name, base64Content });
+      setResumeFileName(res.resume.fileName);
+    } finally {
+      setResumeBusy(false);
+    }
+  };
+
+  const handleDeleteResume = async () => {
+    setResumeBusy(true);
+    try {
+      await api.deleteResume();
+      setResumeFileName(null);
+    } finally {
+      setResumeBusy(false);
+    }
+  };
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -343,6 +386,47 @@ export function SettingsModal({
                   }
                   className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
                 />
+              </div>
+            </div>
+          </div>
+
+          <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
+          {/* Resume for Cadence AI */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Resume (PDF, DOCX, TXT)
+            </h4>
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className="text-xs text-slate-700 dark:text-slate-300 truncate">
+                  {resumeFileName || 'No resume uploaded'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                  <Upload className="w-3 h-3" />
+                  <span>{resumeBusy ? 'Uploading...' : resumeFileName ? 'Replace' : 'Upload'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md"
+                    disabled={resumeBusy}
+                    onChange={handleResumeFile}
+                    className="hidden"
+                  />
+                </label>
+                {resumeFileName && (
+                  <button
+                    type="button"
+                    disabled={resumeBusy}
+                    onClick={handleDeleteResume}
+                    className="p-1 rounded-md text-slate-400 hover:text-rose-500 cursor-pointer"
+                    title="Remove resume"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           </div>

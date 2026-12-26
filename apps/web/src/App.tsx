@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
-import { Sparkles, Download, X, Layers, Briefcase, Search, TrendingUp } from 'lucide-react';
+import { Sparkles, Download, X, Layers, Briefcase, Search, TrendingUp, Code2 } from 'lucide-react';
 import {
   ACCENT_COLORS,
   type AppSettingsDTO,
@@ -33,6 +33,7 @@ import { DonateModal } from './components/DonateModal';
 import { CadenceLogo } from './components/CadenceLogo';
 import { ModulePlaceholder } from './components/ModulePlaceholder';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AiAssistant } from './components/AiAssistant';
 
 const ExamPlannerView = lazy(() =>
   import('./components/ExamPlannerView').then((m) => ({ default: m.ExamPlannerView }))
@@ -95,6 +96,7 @@ export function App() {
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
 
   const [eventModalState, setEventModalState] = useState<{
     open: boolean;
@@ -836,6 +838,7 @@ export function App() {
           />
           <div className="md:hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 w-64 rounded-2xl border border-stone-200/90 dark:border-zinc-700/80 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-1 animate-cadence-pop">
             {[
+              { id: 'habit_alarm' as ActiveModule, label: 'Coding & Habits', desc: 'LeetCode, GitHub & streaks', icon: Code2 },
               { id: 'crm' as ActiveModule, label: 'CRM', desc: 'Internship pipeline', icon: Briefcase },
               { id: 'scraper' as ActiveModule, label: 'Jobs', desc: 'Role scraper', icon: Search },
               { id: 'market' as ActiveModule, label: 'Market Intel', desc: 'Trends & skill gap', icon: TrendingUp },
@@ -871,13 +874,11 @@ export function App() {
         </>
       )}
 
-      {/* Mobile Floating Pill Dock */}
-      <nav className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] rounded-full border border-stone-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-xl shadow-lg shadow-black/15 dark:shadow-black/50 px-2 py-1.5 flex items-center gap-1 overflow-x-auto">
-        {MODULES.filter(
-          (m) => m.id !== 'crm' && m.id !== 'scraper' && m.id !== 'market'
-        ).map((m) => {
+      {/* Mobile Floating Pill Dock (symmetrical: Calendar, To-Do, [AI], Exam, Workspace) */}
+      <nav className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-20px)] rounded-full border border-stone-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-xl shadow-lg shadow-black/15 dark:shadow-black/50 px-2 py-1 flex items-center gap-1">
+        {MODULES.filter((m) => m.id === 'calendar' || m.id === 'todo').map((m) => {
           const Icon = m.icon;
-          const active = activeModule === m.id && !workspaceMenuOpen;
+          const active = activeModule === m.id && !workspaceMenuOpen && !aiAssistantOpen;
           return (
             <button
               key={m.id}
@@ -885,8 +886,9 @@ export function App() {
               onClick={() => {
                 setActiveModule(m.id);
                 setWorkspaceMenuOpen(false);
+                setAiAssistantOpen(false);
               }}
-              className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
                 active
                   ? 'text-zinc-900 dark:text-zinc-100 bg-stone-200/80 dark:bg-zinc-800 shadow-2xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -896,7 +898,51 @@ export function App() {
                 className="w-4 h-4"
                 style={active ? { color: 'var(--accent-color)' } : undefined}
               />
-              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[56px]">
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[52px]">
+                {m.label.split(' ')[0]}
+              </span>
+            </button>
+          );
+        })}
+
+        {/* Prominent Central AI Assistant Button */}
+        <button
+          type="button"
+          onClick={() => {
+            setWorkspaceMenuOpen(false);
+            setAiAssistantOpen(true);
+          }}
+          aria-label="Open Cadence AI Assistant"
+          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full text-white shadow-md border border-white/20 transition-transform active:scale-95 cursor-pointer shrink-0"
+          style={{ backgroundColor: 'var(--accent-color)' }}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span className="text-[9.5px] font-semibold leading-none mt-0.5">AI</span>
+        </button>
+
+        {MODULES.filter((m) => m.id === 'exam_planner').map((m) => {
+          const Icon = m.icon;
+          const active = activeModule === m.id && !workspaceMenuOpen && !aiAssistantOpen;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                setActiveModule(m.id);
+                setWorkspaceMenuOpen(false);
+                setAiAssistantOpen(false);
+              }}
+              className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
+                active
+                  ? 'text-zinc-900 dark:text-zinc-100 bg-stone-200/80 dark:bg-zinc-800 shadow-2xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Icon
+                className="w-4 h-4"
+                style={active ? { color: 'var(--accent-color)' } : undefined}
+              />
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[52px]">
                 {m.label.split(' ')[0]}
               </span>
             </button>
@@ -906,8 +952,9 @@ export function App() {
         <button
           type="button"
           onClick={() => setWorkspaceMenuOpen((v) => !v)}
-          className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-full min-w-[56px] transition cursor-pointer ${
+          className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
             workspaceMenuOpen ||
+            activeModule === 'habit_alarm' ||
             activeModule === 'crm' ||
             activeModule === 'scraper' ||
             activeModule === 'market'
@@ -919,6 +966,7 @@ export function App() {
             className="w-4 h-4"
             style={
               workspaceMenuOpen ||
+              activeModule === 'habit_alarm' ||
               activeModule === 'crm' ||
               activeModule === 'scraper' ||
               activeModule === 'market'
@@ -926,11 +974,45 @@ export function App() {
                 : undefined
             }
           />
-          <span className="text-[10px] font-medium mt-0.5 truncate max-w-[60px]">
+          <span className="text-[10px] font-medium mt-0.5 truncate max-w-[56px]">
             Workspace
           </span>
         </button>
       </nav>
+
+      {/* Application-Wide AI Assistant (Desktop bottom-right floating + Mobile full-screen sheet) */}
+      {!isMobileApp && (
+        <AiAssistant
+          mode="desktop"
+          isOpen={aiAssistantOpen}
+          onOpenChange={setAiAssistantOpen}
+          context={{
+            activeModule,
+            selectedDate: anchorDate.toISOString().slice(0, 10),
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+          }}
+          onNavigateModule={(mod) => setActiveModule(mod as ActiveModule)}
+          onRefreshModules={() => {
+            void loadAll();
+          }}
+        />
+      )}
+      <div className="md:hidden">
+        <AiAssistant
+          mode="mobile"
+          isOpen={aiAssistantOpen}
+          onOpenChange={setAiAssistantOpen}
+          context={{
+            activeModule,
+            selectedDate: anchorDate.toISOString().slice(0, 10),
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+          }}
+          onNavigateModule={(mod) => setActiveModule(mod as ActiveModule)}
+          onRefreshModules={() => {
+            void loadAll();
+          }}
+        />
+      </div>
 
       {eventModalState.open && (
         <EventModal

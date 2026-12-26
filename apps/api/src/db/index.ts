@@ -220,6 +220,30 @@ async function initPostgresDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_user_id ON scraped_jobs(user_id);
     ALTER TABLE habits ADD COLUMN IF NOT EXISTS history_json TEXT NOT NULL DEFAULT '{}';
+
+    CREATE TABLE IF NOT EXISTS ai_conversations (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      title TEXT NOT NULL DEFAULT 'New Conversation',
+      summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      cards_json TEXT NOT NULL DEFAULT '[]',
+      pending_action_json TEXT NOT NULL DEFAULT '',
+      tool_calls_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_conv_user_id ON ai_conversations(user_id);
+    CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_id ON ai_messages(conversation_id);
   `);
 }
 
@@ -361,6 +385,30 @@ const SQLITE_SCHEMA_SQL = `
       posted_at TEXT NOT NULL DEFAULT '',
       scraped_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS ai_conversations (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      title TEXT NOT NULL DEFAULT 'New Conversation',
+      summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      cards_json TEXT NOT NULL DEFAULT '[]',
+      pending_action_json TEXT NOT NULL DEFAULT '',
+      tool_calls_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_conv_user_id ON ai_conversations(user_id);
+    CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_id ON ai_messages(conversation_id);
 `;
 
 async function initTursoDatabase(): Promise<void> {

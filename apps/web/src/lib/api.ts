@@ -1,6 +1,10 @@
 import type {
   AdminOverviewDTO,
   AdminUserDetailDTO,
+  AiContextPayloadDTO,
+  AiConversationDTO,
+  AiMessageDTO,
+  AiPendingConfirmationDTO,
   ApplicationDTO,
   ApplicationStage,
   AppSettingsDTO,
@@ -21,6 +25,7 @@ import type {
   ScrapedJobDTO,
   StudySourceType,
   UserDTO,
+  UserResumeDTO,
   UserRole,
 } from '@cadence/shared';
 
@@ -442,4 +447,132 @@ export const api = {
     request<{ ok: boolean }>('/admin/release/announce', {
       method: 'DELETE',
     }),
+
+  // --- Resume & AI Assistant ---
+  getResume: () => request<{ resume: UserResumeDTO | null }>('/resume'),
+  uploadResume: (data: { fileName: string; base64Content?: string; rawText?: string }) =>
+    request<{ resume: UserResumeDTO }>('/resume/upload', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  deleteResume: () => request<{ ok: boolean }>('/resume', { method: 'DELETE' }),
+
+  getAssistantConversations: () =>
+    request<{ conversations: AiConversationDTO[] }>('/assistant/conversations'),
+  getAssistantConversation: (id: string) =>
+    request<{ conversation: AiConversationDTO; messages: AiMessageDTO[] }>(
+      `/assistant/conversations/${id}`
+    ),
+  renameAssistantConversation: (id: string, title: string) =>
+    request<{ conversation: AiConversationDTO }>(`/assistant/conversations/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    }),
+  deleteAssistantConversation: (id: string) =>
+    request<{ ok: boolean }>(`/assistant/conversations/${id}`, { method: 'DELETE' }),
+
+  confirmAssistantAction: (confirmationId: string) =>
+    request<{
+      confirmation: AiPendingConfirmationDTO;
+      summary: string;
+      mutatedModules: string[];
+    }>(`/assistant/confirm/${confirmationId}`, { method: 'POST' }),
+  cancelAssistantAction: (confirmationId: string) =>
+    request<{ confirmation: AiPendingConfirmationDTO }>(
+      `/assistant/cancel/${confirmationId}`,
+      { method: 'POST' }
+    ),
+  undoAssistantAction: (confirmationId: string) =>
+    request<{
+      confirmation: AiPendingConfirmationDTO;
+      summary: string;
+      mutatedModules: string[];
+    }>(`/assistant/undo/${confirmationId}`, { method: 'POST' }),
 };
+
+export type AssistantStreamEvent =
+  | { type: 'meta'; conversationId: string; title: string }
+  | { type: 'status'; label: string; tool?: string }
+  | { type: 'delta'; text: string }
+  | {
+      type: 'done';
+      conversation: AiConversationDTO;
+      message: AiMessageDTO;
+      mutatedModules: string[];
+    }
+  | { type: 'error'; error: string };
+
+export async function streamAssistantChat(params: {
+  conversationId?: string;
+  message: string;
+  context?: AiContextPayloadDTO;
+  signal?: AbortSignal;
+  onEvent: (ev: AssistantStreamEvent) => void;
+}): Promise<void> {
+  const token = getAuthToken();
+  const res = await fetch(`${getApiBase()}/assistant/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    credentials: 'include',
+    signal: params.signal,
+    body: JSON.stringify({
+      conversationId: params.conversationId,
+      message: params.message,
+      context: params.context,
+    }),
+  });
+
+  if (res.status === 401) {
+    setAuthToken(null);
+    unauthorizedHandler?.();
+    throw new Error('Unauthorized');
+  }
+
+  if (!res.ok) {
+    let errMsg = `Request failed (${res.status})`;
+    try {
+      const json = (await res.json()) as { error?: string };
+      if (json?.error) errMsg = json.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(errMsg);
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error('Streaming response body unavailable');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let idx = buffer.indexOf('\n\n');
+    while (idx !== -1) {
+      const rawBlock = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 2);
+      if (rawBlock) {
+        for (const line of rawBlock.split('\n')) {
+          if (line.startsWith('data:')) {
+            const jsonStr = line.slice(5).trim();
+            if (jsonStr) {
+              try {
+                const parsed = JSON.parse(jsonStr) as AssistantStreamEvent;
+                params.onEvent(parsed);
+              } catch {
+                // ignore malformed chunk
+              }
+            }
+          }
+        }
+      }
+      idx = buffer.indexOf('\n\n');
+    }
+  }
+}

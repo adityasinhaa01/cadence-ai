@@ -514,4 +514,79 @@ export interface MarketAnalysisReportDTO {
   analyzedBy: 'gemini' | 'local-fallback';
 }
 
+export type AiActionCardType =
+  | 'calendar_events'
+  | 'task_list'
+  | 'exam_summary'
+  | 'coding_stats'
+  | 'crm_summary'
+  | 'job_list'
+  | 'market_summary'
+  | 'resume_review'
+  | 'daily_briefing'
+  | 'confirmation_preview';
+
+export interface AiActionCardDTO {
+  id: string;
+  type: AiActionCardType;
+  title: string;
+  subtitle?: string;
+  items: Array<Record<string, unknown>>;
+  action?: {
+    label: string;
+    module?: string;
+  };
+}
+
+export interface AiPendingConfirmationDTO {
+  id: string;
+  actionType: string;
+  summary: string;
+  previewItems: string[];
+  payload: Record<string, unknown>;
+  status: 'pending' | 'confirmed' | 'cancelled' | 'undone';
+}
+
+export interface AiToolCallTraceDTO {
+  name: string;
+  status: 'ok' | 'error';
+  summary: string;
+}
+
+export interface AiMessageDTO {
+  id: string;
+  conversationId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  cards?: AiActionCardDTO[];
+  pendingConfirmation?: AiPendingConfirmationDTO | null;
+  toolTraces?: AiToolCallTraceDTO[];
+  createdAt: string;
+}
+
+export interface AiConversationDTO {
+  id: string;
+  title: string;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiContextPayloadDTO {
+  activeModule: string;
+  selectedDate?: string;
+  selectedRangeStart?: string;
+  selectedRangeEnd?: string;
+  selectedEventId?: string;
+  selectedJobId?: string;
+  selectedApplicationId?: string;
+  timezone?: string;
+}
+
+export interface UserResumeDTO {
+  fileName: string;
+  rawText: string;
+  updatedAt: string;
+}
+
 
