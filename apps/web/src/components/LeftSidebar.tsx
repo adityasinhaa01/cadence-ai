@@ -14,6 +14,7 @@ import {
   LogOut,
   Heart,
   TrendingUp,
+  Trash2,
 } from 'lucide-react';
 import type {
   ApplicationDTO,
@@ -46,6 +47,7 @@ interface LeftSidebarProps {
   applications: ApplicationDTO[];
   jobs: ScrapedJobDTO[];
   onToggleCalendar: (cal: CalendarDTO) => void;
+  onDeleteCalendar?: (cal: CalendarDTO) => void;
   onOpenNewCalendar: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
@@ -83,6 +85,7 @@ export function LeftSidebar({
   applications,
   jobs,
   onToggleCalendar,
+  onDeleteCalendar,
   onOpenNewCalendar,
   mobileOpen = false,
   onCloseMobile,
@@ -202,30 +205,54 @@ export function LeftSidebar({
           </button>
         </div>
 
-        {calendars.map((cal) => (
-          <button
-            key={cal.id}
-            onClick={() => onToggleCalendar(cal)}
-            className="w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left hover:bg-stone-200/50 dark:hover:bg-zinc-800/50 transition cursor-pointer"
-          >
-            <span
-              className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 transition"
-              style={{
-                backgroundColor: cal.isVisible ? cal.color : 'transparent',
-                border: `1.5px solid ${cal.color}`,
-              }}
+        {calendars.map((cal) => {
+          const isDefault =
+            cal.name === 'Exam Study & Revision' ||
+            cal.name === 'LeetCode & GitHub Habits' ||
+            cal.name === 'Internship Deadlines & OAs' ||
+            cal.name === 'Job Scraper Recommendations' ||
+            cal.name === 'Personal & Tasks';
+          return (
+            <div
+              key={cal.id}
+              className="group flex items-center gap-1 rounded-md hover:bg-stone-200/50 dark:hover:bg-zinc-800/50 transition"
             >
-              {cal.isVisible && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
-            </span>
-            <span
-              className={`text-[13px] text-zinc-700 dark:text-zinc-300 truncate ${
-                cal.isVisible ? '' : 'opacity-50 line-through'
-              }`}
-            >
-              {cal.name}
-            </span>
-          </button>
-        ))}
+              <button
+                type="button"
+                onClick={() => onToggleCalendar(cal)}
+                className="flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 transition"
+                  style={{
+                    backgroundColor: cal.isVisible ? cal.color : 'transparent',
+                    border: `1.5px solid ${cal.color}`,
+                  }}
+                >
+                  {cal.isVisible && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
+                </span>
+                <span
+                  className={`text-[13px] text-zinc-700 dark:text-zinc-300 truncate ${
+                    cal.isVisible ? '' : 'opacity-50 line-through'
+                  }`}
+                >
+                  {cal.name}
+                </span>
+              </button>
+              {!isDefault && onDeleteCalendar && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteCalendar(cal)}
+                  className="p-1 mr-1 rounded text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer shrink-0"
+                  title={`Delete "${cal.name}"`}
+                  aria-label={`Delete calendar ${cal.name}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {isMobileDrawer && (

@@ -695,6 +695,10 @@ export function App() {
           applications={applications}
           jobs={jobs}
           onToggleCalendar={handleToggleCalendar}
+          onDeleteCalendar={async (cal) => {
+            await api.deleteCalendar(cal.id);
+            await loadAll();
+          }}
           onOpenNewCalendar={() => setCalendarModalOpen(true)}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
