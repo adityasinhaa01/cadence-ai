@@ -913,11 +913,10 @@ export function App() {
             setAiAssistantOpen(true);
           }}
           aria-label="Open Cadence AI Assistant"
-          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full text-white shadow-md border border-white/20 transition-transform active:scale-95 cursor-pointer shrink-0"
-          style={{ backgroundColor: 'var(--accent-color)' }}
+          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full bg-black text-white shadow-md border-2 border-emerald-500 hover:border-emerald-400 transition-transform active:scale-95 cursor-pointer shrink-0"
         >
-          <Sparkles className="w-4 h-4" />
-          <span className="text-[9.5px] font-semibold leading-none mt-0.5">AI</span>
+          <Sparkles className="w-4 h-4 text-emerald-400" />
+          <span className="text-[9.5px] font-semibold leading-none mt-0.5 text-white">AI</span>
         </button>
 
         {MODULES.filter((m) => m.id === 'exam_planner').map((m) => {

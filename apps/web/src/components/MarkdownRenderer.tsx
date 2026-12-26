@@ -3,7 +3,6 @@ import { Check, Copy } from 'lucide-react';
 
 function renderInline(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  // Match **bold**, `code`, *italic*, or [label](https://...)
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -16,7 +15,7 @@ function renderInline(text: string): React.ReactNode[] {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       nodes.push(
-        <strong key={`b-${keyIdx++}`} className="font-semibold text-[var(--text-primary)]">
+        <strong key={`b-${keyIdx++}`} className="font-semibold text-zinc-900 dark:text-zinc-100">
           {token.slice(2, -2)}
         </strong>,
       );
@@ -24,7 +23,7 @@ function renderInline(text: string): React.ReactNode[] {
       nodes.push(
         <code
           key={`c-${keyIdx++}`}
-          className="px-1.5 py-0.5 rounded bg-[var(--surface-hover)] border border-[var(--border)] font-mono text-[11.5px] text-[var(--text-primary)]"
+          className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 border border-stone-200 dark:border-zinc-700 font-mono text-[11.5px] text-zinc-900 dark:text-zinc-100"
         >
           {token.slice(1, -1)}
         </code>,
@@ -44,7 +43,8 @@ function renderInline(text: string): React.ReactNode[] {
             href={m[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[var(--accent)] underline underline-offset-2 hover:opacity-80"
+            className="underline underline-offset-2 hover:opacity-80"
+            style={{ color: 'var(--accent-color)' }}
           >
             {m[1]}
           </a>,
@@ -76,19 +76,19 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   };
 
   return (
-    <div className="my-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--border)] bg-[var(--surface-elevated)] text-[11px] text-[var(--text-muted)] font-mono">
+    <div className="my-2 rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#111113] overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-stone-200 dark:border-zinc-800 bg-stone-100/80 dark:bg-zinc-900 text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
         <span>{lang || 'code'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 text-[11px] hover:text-[var(--text-primary)] transition-colors"
+          className="inline-flex items-center gap-1 text-[11px] hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
         >
-          {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+          {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="p-3 overflow-x-auto text-[12px] leading-relaxed font-mono text-[var(--text-primary)]">
+      <pre className="p-3 overflow-x-auto text-[12px] leading-relaxed font-mono text-zinc-800 dark:text-zinc-200">
         <code>{code}</code>
       </pre>
     </div>
@@ -103,7 +103,6 @@ export function MarkdownRenderer({ content }: { content: string }) {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Fenced code block
     if (line.trim().startsWith('```')) {
       const lang = line.trim().slice(3).trim();
       const codeLines: string[] = [];
@@ -117,7 +116,6 @@ export function MarkdownRenderer({ content }: { content: string }) {
       continue;
     }
 
-    // Markdown table
     if (
       line.includes('|') &&
       i + 1 < lines.length &&
@@ -142,13 +140,13 @@ export function MarkdownRenderer({ content }: { content: string }) {
       elements.push(
         <div
           key={`tbl-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+          className="my-2 overflow-x-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#18181b]"
         >
           <table className="w-full text-left border-collapse text-[12px]">
             <thead>
-              <tr className="border-b border-[var(--border)] bg-[var(--surface-elevated)]">
+              <tr className="border-b border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-900/80">
                 {headers.map((h, idx) => (
-                  <th key={idx} className="px-2.5 py-1.5 font-semibold text-[var(--text-primary)]">
+                  <th key={idx} className="px-2.5 py-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
                     {renderInline(h)}
                   </th>
                 ))}
@@ -156,9 +154,9 @@ export function MarkdownRenderer({ content }: { content: string }) {
             </thead>
             <tbody>
               {rows.map((r, rIdx) => (
-                <tr key={rIdx} className="border-b last:border-b-0 border-[var(--border)]">
+                <tr key={rIdx} className="border-b last:border-b-0 border-stone-200/80 dark:border-zinc-800/80">
                   {headers.map((_, cIdx) => (
-                    <td key={cIdx} className="px-2.5 py-1.5 text-[var(--text-secondary)]">
+                    <td key={cIdx} className="px-2.5 py-1.5 text-zinc-700 dark:text-zinc-300">
                       {renderInline(r[cIdx] ?? '')}
                     </td>
                   ))}
@@ -171,17 +169,16 @@ export function MarkdownRenderer({ content }: { content: string }) {
       continue;
     }
 
-    // Headings
     const headingMatch = /^(#{1,3})\s+(.*)$/.exec(line);
     if (headingMatch) {
       const level = headingMatch[1].length;
       const text = headingMatch[2];
       const cls =
         level === 1
-          ? 'text-[14px] font-bold text-[var(--text-primary)] mt-2.5 mb-1'
+          ? 'text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mt-2.5 mb-1'
           : level === 2
-            ? 'text-[13px] font-semibold text-[var(--text-primary)] mt-2 mb-1'
-            : 'text-[12.5px] font-semibold text-[var(--text-primary)] mt-1.5 mb-0.5';
+            ? 'text-[13px] font-semibold text-zinc-900 dark:text-zinc-100 mt-2 mb-1'
+            : 'text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100 mt-1.5 mb-0.5';
       elements.push(
         <div key={`h-${i}`} className={cls}>
           {renderInline(text)}
@@ -191,7 +188,6 @@ export function MarkdownRenderer({ content }: { content: string }) {
       continue;
     }
 
-    // Unordered list
     if (/^\s*[-*]\s+/.test(line)) {
       const listItems: string[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
@@ -199,7 +195,7 @@ export function MarkdownRenderer({ content }: { content: string }) {
         i++;
       }
       elements.push(
-        <ul key={`ul-${i}`} className="my-1.5 pl-4 space-y-1 list-disc text-[var(--text-secondary)]">
+        <ul key={`ul-${i}`} className="my-1.5 pl-4 space-y-1 list-disc text-zinc-700 dark:text-zinc-300">
           {listItems.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -210,7 +206,6 @@ export function MarkdownRenderer({ content }: { content: string }) {
       continue;
     }
 
-    // Ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const listItems: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -218,7 +213,7 @@ export function MarkdownRenderer({ content }: { content: string }) {
         i++;
       }
       elements.push(
-        <ol key={`ol-${i}`} className="my-1.5 pl-4 space-y-1 list-decimal text-[var(--text-secondary)]">
+        <ol key={`ol-${i}`} className="my-1.5 pl-4 space-y-1 list-decimal text-zinc-700 dark:text-zinc-300">
           {listItems.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -229,15 +224,13 @@ export function MarkdownRenderer({ content }: { content: string }) {
       continue;
     }
 
-    // Blank line
     if (line.trim() === '') {
       i++;
       continue;
     }
 
-    // Paragraph
     elements.push(
-      <p key={`p-${i}`} className="my-1 leading-relaxed text-[var(--text-secondary)]">
+      <p key={`p-${i}`} className="my-1 leading-relaxed text-zinc-700 dark:text-zinc-300">
         {renderInline(line)}
       </p>,
     );
