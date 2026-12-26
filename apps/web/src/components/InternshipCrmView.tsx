@@ -29,6 +29,7 @@ export function InternshipCrmView({
   onRefreshAll,
 }: InternshipCrmViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [mobileStage, setMobileStage] = useState<ApplicationStage>('saved');
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
   const [location, setLocation] = useState('Remote');
@@ -79,6 +80,74 @@ export function InternshipCrmView({
     await onRefreshAll();
   }
 
+  const renderApplicationCard = (app: ApplicationDTO) => (
+    <div
+      key={app.id}
+      className="p-3 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-950/60 space-y-2"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+            {app.company}
+          </div>
+          <div className="text-[11px] text-zinc-600 dark:text-zinc-300 truncate">
+            {app.role}
+          </div>
+        </div>
+        <button
+          onClick={() => handleDelete(app.id)}
+          className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer shrink-0"
+          title="Delete"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div className="text-[10px] text-zinc-400 flex items-center justify-between">
+        <span>{app.location}</span>
+        {app.jobUrl && (
+          <a
+            href={app.jobUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-0.5 text-indigo-500 hover:underline"
+          >
+            Link <ExternalLink className="w-2.5 h-2.5" />
+          </a>
+        )}
+      </div>
+
+      {(app.oaDeadline || app.interviewTime) && (
+        <div className="text-[10px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
+          <Calendar className="w-3 h-3" />
+          <span>
+            {app.interviewTime
+              ? `Interview: ${new Date(app.interviewTime).toLocaleDateString()}`
+              : `OA: ${new Date(app.oaDeadline!).toLocaleDateString()}`}
+          </span>
+        </div>
+      )}
+
+      <select
+        value={app.stage}
+        onChange={(e) =>
+          handleStageChange(app, e.target.value as ApplicationStage)
+        }
+        className="w-full px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] text-zinc-700 dark:text-zinc-300"
+      >
+        {STAGES.map((s) => (
+          <option key={s.id} value={s.id}>
+            Stage: {s.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  const activeMobileStage =
+    STAGES.find((s) => s.id === mobileStage) || STAGES[0];
+  const mobileStageApps = applications.filter((a) => a.stage === mobileStage);
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-[#111113]">
       {/* Header */}
@@ -108,8 +177,43 @@ export function InternshipCrmView({
         </button>
       </div>
 
-      {/* Kanban Pipeline */}
-      <div className="flex-1 overflow-x-auto p-5 bg-[#FAF9F7] dark:bg-[#111113]">
+      {/* Mobile Stage Dropdown View */}
+      <div className="md:hidden flex-1 flex flex-col overflow-hidden p-4 bg-[#FAF9F7] dark:bg-[#111113] space-y-3">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span
+            className="w-2 h-6 rounded-full shrink-0"
+            style={{ backgroundColor: activeMobileStage.color }}
+          />
+          <select
+            aria-label="Filter CRM stage"
+            value={mobileStage}
+            onChange={(e) => setMobileStage(e.target.value as ApplicationStage)}
+            className="flex-1 px-3 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
+          >
+            {STAGES.map((st) => {
+              const count = applications.filter((a) => a.stage === st.id).length;
+              return (
+                <option key={st.id} value={st.id}>
+                  {st.label} ({count})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-2.5 pb-24">
+          {mobileStageApps.length === 0 ? (
+            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-zinc-400 text-center py-10">
+              No applications in {activeMobileStage.label}
+            </div>
+          ) : (
+            mobileStageApps.map((app) => renderApplicationCard(app))
+          )}
+        </div>
+      </div>
+
+      {/* Desktop Kanban Pipeline */}
+      <div className="hidden md:block flex-1 overflow-x-auto p-5 bg-[#FAF9F7] dark:bg-[#111113]">
         <div className="flex gap-4 h-full min-w-max">
           {STAGES.map((st) => {
             const items = applications.filter((a) => a.stage === st.id);
@@ -139,76 +243,7 @@ export function InternshipCrmView({
                       No applications
                     </div>
                   ) : (
-                    items.map((app) => (
-                      <div
-                        key={app.id}
-                        className="p-3 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-950/60 space-y-2"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                              {app.company}
-                            </div>
-                            <div className="text-[11px] text-zinc-600 dark:text-zinc-300 truncate">
-                              {app.role}
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => handleDelete(app.id)}
-                            className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer shrink-0"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <div className="text-[10px] text-zinc-400 flex items-center justify-between">
-                          <span>{app.location}</span>
-                          {app.jobUrl && (
-                            <a
-                              href={app.jobUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-0.5 text-indigo-500 hover:underline"
-                            >
-                              Link <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
-                        </div>
-
-                        {(app.oaDeadline || app.interviewTime) && (
-                          <div className="text-[10px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-                            <Calendar className="w-3 h-3" />
-                            <span>
-                              {app.interviewTime
-                                ? `Interview: ${new Date(
-                                    app.interviewTime
-                                  ).toLocaleDateString()}`
-                                : `OA: ${new Date(
-                                    app.oaDeadline!
-                                  ).toLocaleDateString()}`}
-                            </span>
-                          </div>
-                        )}
-
-                        <select
-                          value={app.stage}
-                          onChange={(e) =>
-                            handleStageChange(
-                              app,
-                              e.target.value as ApplicationStage
-                            )
-                          }
-                          className="w-full px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] text-zinc-700 dark:text-zinc-300"
-                        >
-                          {STAGES.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              Stage: {s.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))
+                    items.map((app) => renderApplicationCard(app))
                   )}
                 </div>
               </div>
