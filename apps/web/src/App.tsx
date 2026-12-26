@@ -93,7 +93,26 @@ export function App() {
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
 
   const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('cadence_right_collapsed');
+      if (saved !== null) return saved === 'true';
+    } catch {
+      // ignore
+    }
+    return true;
+  });
+  const toggleRightPanel = () => {
+    setRightCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('cadence_right_collapsed', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
@@ -666,7 +685,7 @@ export function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#FAF9F7] dark:bg-[#111113] text-zinc-900 dark:text-zinc-100">
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
       <TopBar
         onQuickAdd={handleQuickAdd}
         onOpenNewEvent={() =>
@@ -674,6 +693,12 @@ export function App() {
         }
         onOpenSettings={() => setSettingsModalOpen(true)}
         onOpenDonate={() => setDonateModalOpen(true)}
+        onSignOut={handleSignOut}
+        onToggleRightPanel={toggleRightPanel}
+        rightPanelOpen={!rightCollapsed}
+        onOpenCodingNotifications={() => setActiveModule('habit_alarm')}
+        hasHabitWarning={habits.some((h) => h.lastStatus === 'warning')}
+        currentUser={currentUser}
         showWebDownload={!isDesktopApp && !isMobileApp}
         isMobileApp={isMobileApp}
         apiConnected={apiConnected}
@@ -690,10 +715,6 @@ export function App() {
           onSelectModule={setActiveModule}
           isAdmin={currentUser.role === 'admin'}
           calendars={calendars}
-          examPlans={examPlans}
-          habits={habits}
-          applications={applications}
-          jobs={jobs}
           onToggleCalendar={handleToggleCalendar}
           onDeleteCalendar={async (cal) => {
             await api.deleteCalendar(cal.id);
@@ -809,7 +830,7 @@ export function App() {
 
         <RightSidebar
           collapsed={rightCollapsed}
-          onToggleCollapse={() => setRightCollapsed((c) => !c)}
+          onToggleCollapse={toggleRightPanel}
           events={events}
           examPlans={examPlans}
           habits={habits}
@@ -917,9 +938,10 @@ export function App() {
             setAiAssistantOpen(true);
           }}
           aria-label="Open Cadence AI Assistant"
-          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full bg-black text-white shadow-md border-2 border-emerald-500 hover:border-emerald-400 transition-transform active:scale-95 cursor-pointer shrink-0"
+          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full text-white shadow-md border border-black/10 dark:border-white/15 transition-transform active:scale-95 cursor-pointer shrink-0"
+          style={{ backgroundColor: 'var(--accent-color)' }}
         >
-          <Sparkles className="w-4 h-4 text-emerald-400" />
+          <Sparkles className="w-4 h-4 text-white" />
           <span className="text-[9.5px] font-semibold leading-none mt-0.5 text-white">AI</span>
         </button>
 

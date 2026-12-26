@@ -37,17 +37,7 @@ export function RightSidebar({
   onNavigateModule,
 }: RightSidebarProps) {
   if (collapsed) {
-    return (
-      <aside className="hidden lg:flex w-10 shrink-0 border-l border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex-col items-center py-3">
-        <button
-          onClick={onToggleCollapse}
-          className="p-1.5 rounded-md text-zinc-500 hover:bg-stone-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-          title="Open Today panel"
-        >
-          <PanelRightOpen className="w-4 h-4" />
-        </button>
-      </aside>
-    );
+    return null;
   }
 
   const today = new Date();
@@ -62,10 +52,10 @@ export function RightSidebar({
     habits.length > 0 && habits.every((h) => h.currentCount >= h.targetCount);
 
   return (
-    <aside className="hidden lg:flex w-72 shrink-0 border-l border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] flex-col overflow-y-auto">
-      <div className="px-4 py-3 flex items-center justify-between border-b border-stone-200/80 dark:border-zinc-800">
+    <aside className="hidden lg:flex w-72 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex-col overflow-y-auto">
+      <div className="px-4 py-3 flex items-center justify-between border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
             Today
           </h2>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">

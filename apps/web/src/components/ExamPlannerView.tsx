@@ -16,6 +16,7 @@ import {
   ChevronUp,
   Plus,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import type {
   ExamPlanDTO,
@@ -72,6 +73,7 @@ export function ExamPlannerView({
   const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(
     null
   );
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   async function handlePdfUpload(
@@ -212,22 +214,22 @@ export function ExamPlannerView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-4 sm:p-6 lg:p-8">
-      <div className="w-full space-y-6">
+    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)] p-4 sm:p-6">
+      <div className="w-full max-w-6xl mx-auto space-y-5">
         {/* Clean Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[var(--border-subtle)]">
           <div>
             <div className="flex items-center gap-2">
               <GraduationCap
                 className="w-5 h-5"
                 style={{ color: 'var(--accent-color)' }}
               />
-              <h1 className="text-[18px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                Exam & Syllabus Planner
+              <h1 className="text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
+                Exam Planner
               </h1>
             </div>
-            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Plan syllabus completion, lecture schedules, and gap-day revisions.
+            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+              Track exam dates, syllabus completion, and scheduled revision blocks.
             </p>
           </div>
 
@@ -235,14 +237,14 @@ export function ExamPlannerView({
             {!hasGeminiKey && (
               <button
                 onClick={onOpenSettings}
-                className="px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-md text-[12px] font-medium text-amber-700 bg-amber-50 border border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20 cursor-pointer"
               >
                 Add Gemini Key
               </button>
             )}
             <button
               onClick={onOpenCalendar}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
             >
               <CalendarIcon className="w-3.5 h-3.5" />
               Calendar
@@ -252,7 +254,7 @@ export function ExamPlannerView({
                 setStep(1);
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium text-white hover:opacity-90 cursor-pointer"
               style={{ backgroundColor: 'var(--accent-color)' }}
             >
               <Plus className="w-4 h-4" />
@@ -262,19 +264,19 @@ export function ExamPlannerView({
         </div>
 
         {statusBanner && (
-          <div className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[#FAF9F7] dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200">
+          <div className="px-4 py-2.5 rounded-lg text-[12.5px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
             {statusBanner}
           </div>
         )}
 
         {/* Active Plans */}
         {plans.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-[#FAF9F7]/60 dark:bg-zinc-900/30 p-12 text-center space-y-3">
-            <GraduationCap className="w-8 h-8 text-zinc-400 mx-auto" />
-            <div className="text-[14px] font-medium text-zinc-800 dark:text-zinc-200">
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center space-y-3">
+            <GraduationCap className="w-8 h-8 text-[var(--text-muted)] mx-auto" />
+            <div className="text-[14px] font-medium text-[var(--text-primary)]">
               No exam plans yet
             </div>
-            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+            <p className="text-[13px] text-[var(--text-muted)] max-w-md mx-auto">
               Create a plan with your syllabus, PYQs, YouTube playlist, and exam datesheet to generate a conflict-free timetable.
             </p>
             <button
@@ -282,218 +284,283 @@ export function ExamPlannerView({
                 setStep(1);
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
               style={{ backgroundColor: 'var(--accent-color)' }}
             >
               <Plus className="w-4 h-4" />
               Create First Exam Plan
             </button>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {plans.map((plan) => {
-              const completedCount = plan.topics.filter(
-                (t) => t.status === 'completed'
-              ).length;
-              const totalCount = plan.topics.length;
-              const pct =
-                totalCount > 0
-                  ? Math.round((completedCount / totalCount) * 100)
-                  : 0;
-              const daysLeft = Math.max(
-                0,
-                Math.ceil(
-                  (new Date(plan.examDate).getTime() - Date.now()) / 86400_000
-                )
-              );
+        ) : (() => {
+          const activePlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+          const completedCount = activePlan.topics.filter(
+            (t) => t.status === 'completed'
+          ).length;
+          const totalCount = activePlan.topics.length;
+          const pct =
+            totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+          const daysLeft = Math.max(
+            0,
+            Math.ceil(
+              (new Date(activePlan.examDate).getTime() - Date.now()) / 86400_000
+            )
+          );
+          const deadlineAfterExam =
+            Boolean(activePlan.syllabusEndDate) &&
+            activePlan.syllabusEndDate > activePlan.examDate;
 
-              return (
-                <div
-                  key={plan.id}
-                  className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7]/50 dark:bg-zinc-900/60 p-5 space-y-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
-                          {plan.subject}
-                        </h3>
-                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-stone-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
-                          {plan.generatedBy === 'gemini' ? 'Gemini AI' : 'Local'}
-                        </span>
-                        {plan.pyqsText && (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                            PYQs Weighted
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Left Panel: Upcoming Examinations */}
+              <div className="lg:col-span-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+                <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] text-[12px] font-semibold text-[var(--text-secondary)]">
+                  Examinations ({plans.length})
+                </div>
+                <div className="divide-y divide-[var(--border-subtle)]">
+                  {plans.map((p) => {
+                    const done = p.topics.filter((t) => t.status === 'completed').length;
+                    const tot = p.topics.length;
+                    const pPct = tot > 0 ? Math.round((done / tot) * 100) : 0;
+                    const dLeft = Math.max(
+                      0,
+                      Math.ceil((new Date(p.examDate).getTime() - Date.now()) / 86400_000)
+                    );
+                    const selected = p.id === activePlan.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelectedPlanId(p.id)}
+                        className={`w-full px-3.5 py-3 text-left transition cursor-pointer ${
+                          selected
+                            ? 'bg-[var(--bg-elevated)]'
+                            : 'hover:bg-[var(--bg-app)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                            {p.subject}
                           </span>
-                        )}
-                      </div>
-                      <div className="text-[12px] text-zinc-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-3 font-mono-num">
-                        <span>Exam: {plan.examDate} ({daysLeft}d left)</span>
-                        {plan.syllabusEndDate && (
-                          <span>Syllabus by: {plan.syllabusEndDate}</span>
-                        )}
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {plan.dailyHours}h/day
-                        </span>
-                      </div>
-                    </div>
+                          <span className="text-[11px] font-mono-num text-[var(--text-muted)] shrink-0">
+                            {dLeft}d left
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 mt-1 text-[11px] text-[var(--text-muted)] font-mono-num">
+                          <span>Exam: {p.examDate}</span>
+                          <span>{pPct}%</span>
+                        </div>
+                        <div className="mt-1.5 w-full h-1 rounded-full bg-[var(--border-subtle)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${pPct}%`,
+                              backgroundColor: 'var(--accent-color)',
+                            }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                    <div className="flex items-center gap-2">
-                      {!plan.isRegisteredToCalendar ? (
-                        <button
-                          onClick={() => handleRegisterPlan(plan.id)}
-                          disabled={registeringId === plan.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white hover:opacity-90 cursor-pointer disabled:opacity-50"
-                          style={{ backgroundColor: 'var(--accent-color)' }}
-                        >
-                          <CalendarPlus className="w-3.5 h-3.5" />
-                          {registeringId === plan.id
-                            ? 'Registering…'
-                            : 'Register to Calendar'}
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[12px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          On Calendar
+              {/* Main Panel: Selected Examination Detail */}
+              <div className="lg:col-span-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+                        {activePlan.subject}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+                        {activePlan.generatedBy === 'gemini' ? 'Gemini AI' : 'Local'}
+                      </span>
+                      {activePlan.pyqsText && (
+                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                          PYQs Weighted
                         </span>
                       )}
-                      <button
-                        onClick={() => handleRebalance(plan.id)}
-                        disabled={rebalancingId === plan.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-stone-50 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
-                      >
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${
-                            rebalancingId === plan.id ? 'animate-spin' : ''
-                          }`}
-                        />
-                        Rebalance
-                      </button>
-                      <button
-                        onClick={() => handleDeletePlan(plan.id)}
-                        className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
-                        title="Delete exam plan"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
-                  </div>
-
-                  {/* Progress */}
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-[12px] text-zinc-500 dark:text-zinc-400 font-mono-num">
-                      <span>
-                        {completedCount} / {totalCount} topics mastered
+                    <div className="text-[12px] text-[var(--text-muted)] mt-1 flex flex-wrap items-center gap-3 font-mono-num">
+                      <span>Exam: {activePlan.examDate} ({daysLeft}d left)</span>
+                      {activePlan.syllabusEndDate && (
+                        <span>Prep deadline: {activePlan.syllabusEndDate}</span>
+                      )}
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {activePlan.dailyHours}h/day
                       </span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-stone-200/80 dark:bg-zinc-800 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-[width] duration-300"
-                        style={{
-                          width: `${pct}%`,
-                          backgroundColor: 'var(--accent-color)',
-                        }}
-                      />
                     </div>
                   </div>
 
-                  {/* Topics */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
-                    {plan.topics.map((topic) => (
+                  <div className="flex items-center gap-1.5">
+                    {!activePlan.isRegisteredToCalendar ? (
+                      <button
+                        onClick={() => handleRegisterPlan(activePlan.id)}
+                        disabled={registeringId === activePlan.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-white hover:opacity-90 cursor-pointer disabled:opacity-50"
+                        style={{ backgroundColor: 'var(--accent-color)' }}
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        {registeringId === activePlan.id
+                          ? 'Registering…'
+                          : 'Register to Calendar'}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        On Calendar
+                      </span>
+                    )}
+                    <button
+                      onClick={() => handleRebalance(activePlan.id)}
+                      disabled={rebalancingId === activePlan.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${
+                          rebalancingId === activePlan.id ? 'animate-spin' : ''
+                        }`}
+                      />
+                      Rebalance
+                    </button>
+                    <button
+                      onClick={() => handleDeletePlan(activePlan.id)}
+                      className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      title="Delete exam plan"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {deadlineAfterExam && (
+                  <div className="px-3 py-2 rounded-md border border-amber-500/30 bg-amber-500/10 text-[12px] text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      Warning: Syllabus completion deadline ({activePlan.syllabusEndDate}) falls after the exam date ({activePlan.examDate}).
+                    </span>
+                  </div>
+                )}
+
+                {/* Overall Progress */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[12px] text-[var(--text-secondary)] font-mono-num">
+                    <span>
+                      {completedCount} / {totalCount} topics mastered
+                    </span>
+                    <span>{pct}%</span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: 'var(--accent-color)',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Topic Checklist */}
+                <div className="space-y-1.5">
+                  <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
+                    Syllabus Topics
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-1">
+                    {activePlan.topics.map((topic) => (
                       <button
                         key={topic.id}
                         onClick={() => handleToggleTopic(topic)}
-                        className="text-left px-3 py-2 rounded-lg border border-stone-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 hover:border-stone-300 dark:hover:border-zinc-700 flex items-center justify-between gap-2 transition cursor-pointer"
+                        className="text-left px-3 py-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] flex items-center justify-between gap-2 transition cursor-pointer"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           {topic.status === 'completed' ? (
                             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                           ) : (
-                            <Circle className="w-4 h-4 text-zinc-300 dark:text-zinc-600 shrink-0" />
+                            <Circle className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                           )}
                           <span
-                            className={`text-[12px] truncate ${
+                            className={`text-[12.5px] truncate ${
                               topic.status === 'completed'
-                                ? 'line-through text-zinc-400'
-                                : 'text-zinc-800 dark:text-zinc-200 font-medium'
+                                ? 'line-through text-[var(--text-muted)]'
+                                : 'text-[var(--text-primary)] font-medium'
                             }`}
                           >
                             {topic.title}
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono-num text-zinc-400 shrink-0">
+                        <span className="text-[11px] font-mono-num text-[var(--text-muted)] shrink-0">
                           W{topic.weight}
                         </span>
                       </button>
                     ))}
                   </div>
+                </div>
 
-                  {/* Collapsible Schedule Preview */}
-                  {plan.plannedBlocks && plan.plannedBlocks.length > 0 && (
-                    <div className="pt-2 border-t border-stone-200/80 dark:border-zinc-800">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedScheduleId(
-                            expandedScheduleId === plan.id ? null : plan.id
-                          )
-                        }
-                        className="w-full flex items-center justify-between text-[12px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 py-1 cursor-pointer"
-                      >
-                        <span>
-                          Generated Timetable ({plan.plannedBlocks.length} blocks)
-                        </span>
-                        {expandedScheduleId === plan.id ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                      </button>
+                {/* Expandable Timetable */}
+                {activePlan.plannedBlocks && activePlan.plannedBlocks.length > 0 && (
+                  <div className="pt-2 border-t border-[var(--border-subtle)]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedScheduleId(
+                          expandedScheduleId === activePlan.id ? null : activePlan.id
+                        )
+                      }
+                      className="w-full flex items-center justify-between text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] py-1 cursor-pointer"
+                    >
+                      <span>
+                        Generated Timetable ({activePlan.plannedBlocks.length} sessions)
+                      </span>
+                      {expandedScheduleId === activePlan.id ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
 
-                      {expandedScheduleId === plan.id && (
-                        <div className="mt-2 space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                          {plan.plannedBlocks.map((blk, idx) => (
-                            <div
-                              key={`${blk.startTime}-${idx}`}
-                              className="px-3 py-2 rounded-lg bg-white dark:bg-zinc-950/70 border border-stone-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 text-[12px]"
-                            >
-                              <div className="min-w-0">
-                                <div className="font-medium text-zinc-800 dark:text-zinc-200 truncate">
-                                  {blk.title}
-                                </div>
-                                {blk.description && (
-                                  <div className="text-[11px] text-zinc-400 truncate">
-                                    {blk.description}
-                                  </div>
-                                )}
+                    {expandedScheduleId === activePlan.id && (
+                      <div className="mt-2 space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        {activePlan.plannedBlocks.map((blk, idx) => (
+                          <div
+                            key={`${blk.startTime}-${idx}`}
+                            className="px-3 py-2 rounded-md bg-[var(--bg-app)] border border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[12px]"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-medium text-[var(--text-primary)] truncate">
+                                {blk.title}
                               </div>
-                              <div className="shrink-0 text-right text-[11px] font-mono-num text-zinc-500">
-                                <div>
-                                  {new Date(blk.startTime).toLocaleDateString(
-                                    'en-US',
-                                    { month: 'short', day: 'numeric' }
-                                  )}
+                              {blk.description && (
+                                <div className="text-[11px] text-[var(--text-muted)] truncate">
+                                  {blk.description}
                                 </div>
-                                <div>
-                                  {new Date(blk.startTime).toLocaleTimeString(
-                                    'en-US',
-                                    { hour: 'numeric', minute: '2-digit' }
-                                  )}
-                                </div>
+                              )}
+                            </div>
+                            <div className="shrink-0 text-right text-[11px] font-mono-num text-[var(--text-secondary)]">
+                              <div>
+                                {new Date(blk.startTime).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                              </div>
+                              <div>
+                                {new Date(blk.startTime).toLocaleTimeString('en-US', {
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                })}
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Stepped Creation Modal */}

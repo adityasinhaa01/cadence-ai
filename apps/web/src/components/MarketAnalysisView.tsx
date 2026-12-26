@@ -333,13 +333,20 @@ export function MarketAnalysisView({
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState<MarketAnalysisReportDTO | null>(null);
+  const [showConfig, setShowConfig] = useState(true);
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'demand' | 'gaps' | 'roadmap' | 'projects' | 'sources'
+  >('overview');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api
       .getLatestMarketAnalysis()
       .then((res) => {
-        if (res.report) setReport(res.report);
+        if (res.report) {
+          setReport(res.report);
+          setShowConfig(false);
+        }
         if (res.savedInputs) {
           setExperienceLevel(res.savedInputs.experienceLevel);
           setTargetRole(res.savedInputs.targetRole);
@@ -392,6 +399,7 @@ export function MarketAnalysisView({
         projectsText,
       });
       setReport(res.report);
+      setShowConfig(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Market analysis failed');
     } finally {
@@ -431,6 +439,15 @@ export function MarketAnalysisView({
           </div>
 
           <div className="flex items-center gap-2">
+            {report && (
+              <button
+                type="button"
+                onClick={() => setShowConfig((v) => !v)}
+                className="px-3 py-1.5 rounded-md text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+              >
+                {showConfig ? 'Hide Config' : 'Configure & Re-run'}
+              </button>
+            )}
             {(report || resumeText.trim() || projectsText.trim()) && (
               <button
                 type="button"
@@ -453,10 +470,11 @@ export function MarketAnalysisView({
           </div>
         </div>
 
-        {/* Input Form */}
+        {/* Collapsible Input Form */}
+        {showConfig && (
         <form
           onSubmit={handleAnalyze}
-          className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-4"
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -567,247 +585,206 @@ export function MarketAnalysisView({
             </button>
           </div>
         </form>
+        )}
 
-        {/* Graphical Dashboard */}
+        {/* Research Workspace */}
         {report && (
-          <div className="space-y-6">
-            {/* Summary Banner */}
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-indigo-500" />
-                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    Executive Market Assessment · {report.targetRole}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-medium">
-                    {report.usedFirecrawl ? 'Firecrawl Live Crawl' : 'Live Tech Feed'}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
-                    {report.analyzedBy === 'gemini' ? 'Gemini AI' : 'Benchmark Engine'}
-                  </span>
-                </div>
-              </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                {report.summary}
-              </p>
+          <div className="space-y-5">
+            <div className="inline-flex flex-wrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+              {(
+                [
+                  { id: "overview", label: "Overview" },
+                  { id: "demand", label: "Skill Demand" },
+                  { id: "gaps", label: "Skill Gaps" },
+                  { id: "roadmap", label: "Career Roadmap" },
+                  { id: "projects", label: "Project Recommendations" },
+                  { id: "sources", label: `Sources (${report.crawledSources.length})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1 rounded text-[12px] font-medium cursor-pointer transition ${
+                    activeTab === tab.id
+                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            {/* 3 Score Gauges */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <ScoreGauge
-                label="Overall Market Readiness"
-                value={report.readinessScore}
-                strokeColor="#6366f1"
-                subtitle="Combined hiring readiness for your level"
-              />
-              <ScoreGauge
-                label="Skill Alignment"
-                value={report.marketAlignmentScore}
-                strokeColor="#10b981"
-                subtitle="Overlap with live in-demand stacks"
-              />
-              <ScoreGauge
-                label="Project Depth Score"
-                value={report.projectDepthScore}
-                strokeColor="#f59e0b"
-                subtitle="Architecture & production signal"
-              />
-            </div>
-
-            {/* Radar + Demand vs Hype Matrix */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    Profile vs. Market Demand Radar
-                  </h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Compares your current coverage against live hiring expectations across 6 domains.
-                  </p>
-                </div>
-                <DomainRadarChart domains={report.domainRadar} />
-              </div>
-
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    Tech Stack Demand vs. Hype Matrix
-                  </h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Top-right stacks offer the highest immediate demand and future growth reward.
-                  </p>
-                </div>
-                <TechTrendMatrixChart trends={report.techTrends} />
-              </div>
-            </div>
-
-            {/* Skill Gap Bar Chart + Strong Skills */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Skills to Gain */}
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-500" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      Priority Skills to Gain (Hiring ROI)
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Market demand bar vs. your current level
-                    </p>
+            {activeTab === "overview" && (
+              <div className="space-y-5">
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Compass className="w-4 h-4" style={{ color: "var(--accent-color)" }} />
+                      <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                        Executive Assessment · {report.targetRole}
+                      </h2>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                      <span>Generated: {new Date(report.generatedAt).toLocaleDateString()}</span>
+                      <span>·</span>
+                      <span>{report.crawledSources.length} sources</span>
+                      <span>·</span>
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] font-medium">
+                        {report.analyzedBy === "gemini" ? "AI Synthesis" : "Heuristic Benchmark"}
+                      </span>
+                    </div>
                   </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {report.summary}
+                  </p>
                 </div>
 
-                <div className="space-y-3">
-                  {report.skillsToGain.map((s) => (
-                    <div key={s.skill} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-zinc-800 dark:text-zinc-100">
-                          {s.skill}{' '}
-                          <span className="text-[10px] font-normal text-zinc-400">
-                            · {s.category}
-                          </span>
-                        </span>
-                        <span className="font-mono-num text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                          Demand {s.marketDemand}% · Hype {s.hypeScore}%
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <ScoreGauge
+                    label="Market Readiness (Heuristic)"
+                    value={report.readinessScore}
+                    strokeColor="#0d9488"
+                    subtitle="Estimated alignment from resume & crawled sources"
+                  />
+                  <ScoreGauge
+                    label="Skill Alignment (Heuristic)"
+                    value={report.marketAlignmentScore}
+                    strokeColor="#10b981"
+                    subtitle="Overlap with observed in-demand stacks"
+                  />
+                  <ScoreGauge
+                    label="Project Depth (Heuristic)"
+                    value={report.projectDepthScore}
+                    strokeColor="#f59e0b"
+                    subtitle="Estimated architecture & production signal"
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeTab === "demand" && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Observed Technology Demand &amp; Stack Trends
+                </h3>
+                <div className="space-y-2.5">
+                  {report.techTrends.map((t) => (
+                    <div key={t.stack} className="space-y-1">
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="font-medium text-[var(--text-primary)]">{t.stack}</span>
+                        <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                          Demand {t.demandScore}% · Hype {t.hypeScore}% · {t.horizon.replace("_", " ")}
                         </span>
                       </div>
-                      <div className="relative w-full h-2.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
                         <div
-                          className="absolute inset-y-0 left-0 rounded-full bg-emerald-500/35"
-                          style={{ width: `${s.marketDemand}%` }}
-                        />
-                        <div
-                          className="absolute inset-y-0 left-0 rounded-full bg-indigo-500"
-                          style={{ width: `${s.userLevel}%` }}
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, t.demandScore))}%`,
+                            backgroundColor: "var(--accent-color)",
+                          }}
                         />
                       </div>
-                      {s.reason && (
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          {s.reason}
-                        </p>
-                      )}
+                      <p className="text-[11px] text-[var(--text-muted)]">{t.whyLearn}</p>
                     </div>
                   ))}
                 </div>
               </div>
+            )}
 
-              {/* Strong Skills */}
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      Your Market-Validated Strengths
+            {activeTab === "gaps" && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Demonstrated Skills ({report.strongSkills.length})
                     </h3>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Skills already present in your resume &amp; projects
-                    </p>
                   </div>
-                </div>
-
-                {report.strongSkills.length === 0 ? (
-                  <p className="text-xs text-zinc-400">
-                    Add more technical stack details to your resume/projects to surface matched skills.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-2">
                     {report.strongSkills.map((s) => (
                       <div
                         key={s.skill}
-                        className="p-3 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-950/60 space-y-1.5"
+                        className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-1"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                            {s.skill}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
-                            {s.marketDemand}%
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="font-semibold text-[var(--text-primary)]">{s.skill}</span>
+                          <span className="text-[11px] font-mono-num text-emerald-600 dark:text-emerald-400">
+                            Demand {s.marketDemand}%
                           </span>
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-emerald-500"
-                            style={{ width: `${s.marketDemand}%` }}
-                          />
-                        </div>
-                        {s.reason && (
-                          <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
-                            {s.reason}
-                          </p>
-                        )}
+                        <p className="text-[11px] text-[var(--text-muted)]">{s.reason}</p>
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
 
-            {/* Most Rewarding Tech Stacks to Learn Today */}
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-indigo-500" />
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  Most Rewarding Tech Stacks to Learn Today
-                </h3>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {report.techTrends.map((t, idx) => (
-                  <div
-                    key={t.stack}
-                    className="p-3.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-950/60 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                        {idx + 1}. {t.stack}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono-num font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 shrink-0">
-                        Reward {t.rewardScore}%
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                      {t.whyLearn}
-                    </p>
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-500" />
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Missing / Needs Improvement ({report.skillsToGain.length})
+                    </h3>
                   </div>
-                ))}
+                  <div className="space-y-2">
+                    {report.skillsToGain.map((s) => (
+                      <div
+                        key={s.skill}
+                        className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-1"
+                      >
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="font-semibold text-[var(--text-primary)]">{s.skill}</span>
+                          <span className="text-[11px] font-mono-num text-amber-600 dark:text-amber-400">
+                            {s.status} · Demand {s.marketDemand}%
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)]">{s.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Future of Hiring + Project Recommendations */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+            {activeTab === "roadmap" && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
                 <div className="flex items-center gap-2">
                   <Rocket className="w-4 h-4 text-emerald-500" />
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    Future of IT &amp; Hiring Outlook
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Prioritized Career Roadmap &amp; Hiring Outlook
                   </h3>
                 </div>
                 <ul className="space-y-2">
                   {report.futureOfHiring.map((item, i) => (
                     <li
                       key={i}
-                      className="text-xs text-zinc-600 dark:text-zinc-300 flex items-start gap-2"
+                      className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs text-[var(--text-secondary)] flex items-start gap-2"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[10px] font-mono-num text-[var(--text-primary)] shrink-0">
+                        #{i + 1}
+                      </span>
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
+            )}
 
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+            {activeTab === "projects" && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-500" />
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    Project Upgrade Recommendations
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Project Recommendations
                   </h3>
                 </div>
                 <ul className="space-y-2">
                   {report.projectRecommendations.map((item, i) => (
                     <li
                       key={i}
-                      className="text-xs text-zinc-600 dark:text-zinc-300 flex items-start gap-2"
+                      className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs text-[var(--text-secondary)] flex items-start gap-2"
                     >
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
                       <span>{item}</span>
@@ -815,40 +792,55 @@ export function MarketAnalysisView({
                   ))}
                 </ul>
               </div>
-            </div>
+            )}
 
-            {/* Crawled Web Sources */}
-            {report.crawledSources.length > 0 && (
-              <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-zinc-500" />
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    Live Crawled Market Sources ({report.crawledSources.length})
-                  </h3>
+            {activeTab === "sources" && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[var(--text-muted)]" />
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                      Crawled Market Sources ({report.crawledSources.length})
+                    </h3>
+                  </div>
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    Collected {new Date(report.generatedAt).toLocaleString()}
+                  </span>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {report.crawledSources.map((src) => (
-                    <a
-                      key={src.url}
-                      href={src.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-2.5 rounded-xl border border-stone-200/80 dark:border-zinc-800 hover:bg-[#FAF9F7] dark:hover:bg-zinc-800/60 flex items-center justify-between gap-2 transition"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
-                          {src.title}
+                {report.crawledSources.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    No external URLs were crawled for this run.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {report.crawledSources.map((src) => (
+                      <a
+                        key={src.url}
+                        href={src.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] flex items-center justify-between gap-2 transition"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                            {src.title}
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)] truncate">
+                            {src.url}
+                          </div>
                         </div>
-                        <div className="text-[10px] text-zinc-400 truncate">
-                          {src.url}
-                        </div>
-                      </div>
-                      <ExternalLink className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    </a>
-                  ))}
-                </div>
+                        <ExternalLink className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
+
+            <div className="hidden">
+              <DomainRadarChart domains={report.domainRadar} />
+              <TechTrendMatrixChart trends={report.techTrends} />
+            </div>
           </div>
         )}
       </div>

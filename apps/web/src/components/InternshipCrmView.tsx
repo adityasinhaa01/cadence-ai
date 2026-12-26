@@ -6,6 +6,9 @@ import {
   Calendar,
   Trash2,
   X,
+  Search,
+  LayoutGrid,
+  Table2,
 } from 'lucide-react';
 import type { ApplicationDTO, ApplicationStage } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -29,6 +32,10 @@ export function InternshipCrmView({
   onRefreshAll,
 }: InternshipCrmViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stageFilter, setStageFilter] = useState<'all' | ApplicationStage>('all');
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
   const [mobileStage, setMobileStage] = useState<ApplicationStage>('saved');
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
@@ -144,41 +151,109 @@ export function InternshipCrmView({
     </div>
   );
 
+  const filteredApps = applications.filter((a) => {
+    if (stageFilter !== 'all' && a.stage !== stageFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (
+      q &&
+      !a.company.toLowerCase().includes(q) &&
+      !a.role.toLowerCase().includes(q) &&
+      !a.location.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const selectedApp = applications.find((a) => a.id === selectedAppId) || null;
   const activeMobileStage =
     STAGES.find((s) => s.id === mobileStage) || STAGES[0];
-  const mobileStageApps = applications.filter((a) => a.stage === mobileStage);
+  const mobileStageApps = filteredApps.filter((a) => a.stage === mobileStage);
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-[#111113]">
+    <div className="flex-1 flex flex-col overflow-hidden bg-[var(--bg-app)]">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-stone-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className="px-4 sm:px-6 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <div className="flex items-center gap-2">
             <Briefcase
               className="w-5 h-5"
               style={{ color: 'var(--accent-color)' }}
             />
-            <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-              Internship & Placement CRM
+            <h1 className="text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
+              Internship CRM
             </h1>
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Track applications across stages. OA deadlines & interviews auto-sync to your calendar.
+          <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+            Track applications across stages. OA deadlines &amp; interviews sync to your calendar.
           </p>
         </div>
 
-        <button
-          onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 cursor-pointer"
-          style={{ backgroundColor: 'var(--accent-color)' }}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add Application
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-48 sm:w-56">
+            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search company or role…"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value as 'all' | ApplicationStage)}
+            className="hidden md:block px-2.5 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12.5px] text-[var(--text-primary)]"
+          >
+            <option value="all">All Stages</option>
+            {STAGES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="hidden md:inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer ${
+                viewMode === 'kanban'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Kanban
+            </button>
+          </div>
+
+          <button
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium text-white hover:opacity-90 cursor-pointer"
+            style={{ backgroundColor: 'var(--accent-color)' }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Application
+          </button>
+        </div>
       </div>
 
       {/* Mobile Stage Dropdown View */}
-      <div className="md:hidden flex-1 flex flex-col overflow-hidden p-4 bg-[#FAF9F7] dark:bg-[#111113] space-y-3">
+      <div className="md:hidden flex-1 flex flex-col overflow-hidden p-4 space-y-3">
         <div className="flex items-center gap-2.5 shrink-0">
           <span
             className="w-2 h-6 rounded-full shrink-0"
@@ -188,10 +263,10 @@ export function InternshipCrmView({
             aria-label="Filter CRM stage"
             value={mobileStage}
             onChange={(e) => setMobileStage(e.target.value as ApplicationStage)}
-            className="flex-1 px-3 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
+            className="flex-1 px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)]"
           >
             {STAGES.map((st) => {
-              const count = applications.filter((a) => a.stage === st.id).length;
+              const count = filteredApps.filter((a) => a.stage === st.id).length;
               return (
                 <option key={st.id} value={st.id}>
                   {st.label} ({count})
@@ -203,7 +278,7 @@ export function InternshipCrmView({
 
         <div className="flex-1 overflow-y-auto space-y-2.5 pb-24">
           {mobileStageApps.length === 0 ? (
-            <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-zinc-400 text-center py-10">
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] text-center py-10">
               No applications in {activeMobileStage.label}
             </div>
           ) : (
@@ -212,27 +287,124 @@ export function InternshipCrmView({
         </div>
       </div>
 
-      {/* Desktop Kanban Pipeline */}
-      <div className="hidden md:block flex-1 overflow-x-auto p-5 bg-[#FAF9F7] dark:bg-[#111113]">
-        <div className="flex gap-4 h-full min-w-max">
+      {/* Desktop Workspace: Table or Kanban + Detail Drawer */}
+      <div className="hidden md:flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex-1 overflow-auto p-5">
+          {viewMode === 'table' ? (
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+              <table className="w-full text-left border-collapse text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-app)] text-[11.5px] font-medium text-[var(--text-muted)]">
+                    <th className="px-4 py-2.5">Company</th>
+                    <th className="px-4 py-2.5">Role</th>
+                    <th className="px-4 py-2.5">Location</th>
+                    <th className="px-4 py-2.5">Stage</th>
+                    <th className="px-4 py-2.5">Next Deadline</th>
+                    <th className="px-4 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {filteredApps.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-[var(--text-muted)]">
+                        No applications match the current filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredApps.map((app) => {
+                      const st = STAGES.find((s) => s.id === app.stage) || STAGES[0];
+                      const nextDeadline = app.interviewTime || app.oaDeadline;
+                      return (
+                        <tr
+                          key={app.id}
+                          onClick={() => setSelectedAppId(app.id)}
+                          className={`cursor-pointer transition hover:bg-[var(--bg-app)]/70 ${
+                            selectedAppId === app.id ? 'bg-[var(--bg-elevated)]/60' : ''
+                          }`}
+                        >
+                          <td className="px-4 py-2.5 font-semibold text-[var(--text-primary)]">
+                            {app.company}
+                          </td>
+                          <td className="px-4 py-2.5 text-[var(--text-secondary)]">
+                            {app.role}
+                          </td>
+                          <td className="px-4 py-2.5 text-[var(--text-muted)]">
+                            {app.location}
+                          </td>
+                          <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={app.stage}
+                              onChange={(e) =>
+                                handleStageChange(app, e.target.value as ApplicationStage)
+                              }
+                              className="px-2 py-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[11.5px] font-medium"
+                              style={{ color: st.color }}
+                            >
+                              {STAGES.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.label}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono-num text-[11.5px] text-[var(--text-muted)]">
+                            {nextDeadline
+                              ? new Date(nextDeadline).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })
+                              : '—'}
+                          </td>
+                          <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1">
+                              {app.jobUrl && (
+                                <a
+                                  href={app.jobUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                  title="Open job link"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(app.id)}
+                                className="p-1 rounded text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                                title="Delete application"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+        <div className="flex gap-3.5 items-start min-w-max">
           {STAGES.map((st) => {
-            const items = applications.filter((a) => a.stage === st.id);
+            const items = filteredApps.filter((a) => a.stage === st.id);
             return (
               <div
                 key={st.id}
-                className="w-72 rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col overflow-hidden"
+                className="w-68 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col max-h-[calc(100vh-170px)] overflow-hidden"
               >
-                <div className="px-3.5 py-2.5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+                <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span
                       className="w-1 h-3.5 rounded-full"
                       style={{ backgroundColor: st.color }}
                     />
-                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
                       {st.label}
                     </span>
                   </div>
-                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-800 text-zinc-500">
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)] font-mono-num">
                     {items.length}
                   </span>
                 </div>
@@ -250,6 +422,107 @@ export function InternshipCrmView({
             );
           })}
         </div>
+          )}
+        </div>
+
+        {/* Application Detail Drawer */}
+        {selectedApp && (
+          <aside className="w-80 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 overflow-y-auto space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                  {selectedApp.company}
+                </h3>
+                <p className="text-[12.5px] text-[var(--text-secondary)]">
+                  {selectedApp.role}
+                </p>
+                <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                  {selectedApp.location}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAppId(null)}
+                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium text-[var(--text-muted)]">
+                Current Stage
+              </label>
+              <select
+                value={selectedApp.stage}
+                onChange={(e) =>
+                  handleStageChange(selectedApp, e.target.value as ApplicationStage)
+                }
+                className="w-full px-2.5 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12.5px] text-[var(--text-primary)]"
+              >
+                {STAGES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2 text-[12px]">
+              {selectedApp.oaDeadline && (
+                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">OA Deadline</span>
+                  <span className="font-mono-num text-[var(--text-primary)]">
+                    {new Date(selectedApp.oaDeadline).toLocaleDateString()}
+                  </span>
+                </div>
+              )}
+              {selectedApp.interviewTime && (
+                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
+                  <span className="text-[var(--text-muted)]">Interview</span>
+                  <span className="font-mono-num text-[var(--text-primary)]">
+                    {new Date(selectedApp.interviewTime).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              {selectedApp.notes && (
+                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-1">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">Notes</div>
+                  <p className="text-[12px] text-[var(--text-secondary)] whitespace-pre-wrap">
+                    {selectedApp.notes}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              {selectedApp.jobUrl ? (
+                <a
+                  href={selectedApp.jobUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Open Listing
+                </a>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleDelete(selectedApp.id);
+                  setSelectedAppId(null);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[12px] text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
+              </button>
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* Add Application Modal */}

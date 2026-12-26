@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -172,6 +172,13 @@ export function CalendarGrid({
   onResetCalendar,
 }: CalendarGridProps) {
   const [resetting, setResetting] = useState(false);
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if ((view === 'day' || view === 'week') && gridScrollRef.current) {
+      gridScrollRef.current.scrollTop = 6.5 * HOUR_HEIGHT;
+    }
+  }, [view]);
   const calendarMap = useMemo(() => {
     const m = new Map<string, CalendarDTO>();
     for (const c of calendars) m.set(c.id, c);
@@ -232,13 +239,13 @@ export function CalendarGrid({
     nowMinutes >= START_HOUR * 60 && nowMinutes <= (END_HOUR + 1) * 60;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#111113]">
+    <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-surface)]">
       {/* Toolbar */}
-      <div className="min-h-12 py-1.5 shrink-0 px-3 sm:px-5 border-b border-stone-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <div className="min-h-12 py-1.5 shrink-0 px-3 sm:px-5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => onChangeAnchorDate(new Date())}
-            className="px-2.5 py-1 rounded-md text-[12px] font-medium border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+            className="px-2.5 py-1 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             Today
           </button>
@@ -327,30 +334,33 @@ export function CalendarGrid({
           .join(' ')}`;
 
         return (
-          <div className="flex-1 overflow-auto relative">
+          <div ref={gridScrollRef} className="flex-1 overflow-auto relative">
             <div className="min-w-full w-max flex flex-col">
               {/* Day Headers (sticky top, scrolls horizontally in sync with day columns) */}
               <div
-                className="grid border-b border-stone-200 dark:border-zinc-800 shrink-0 sticky top-0 z-20 bg-white dark:bg-[#111113]"
+                className="grid border-b border-[var(--border-subtle)] shrink-0 sticky top-0 z-20 bg-[var(--bg-surface)]"
                 style={{ gridTemplateColumns }}
               >
-                <div className="sticky left-0 z-30 bg-white dark:bg-[#111113] border-r border-stone-200/70 dark:border-zinc-800/80" />
+                <div className="sticky left-0 z-30 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)]" />
                 {dayLayouts.map(({ day }) => {
                   const isToday = isSameDay(day, today);
                   return (
                     <div
                       key={day.toISOString()}
-                      className="py-2 text-center border-r border-stone-200/70 dark:border-zinc-800/80 last:border-r-0"
+                      className={`py-2 text-center border-r border-[var(--border-subtle)] last:border-r-0 ${
+                        isToday ? 'bg-[var(--bg-app)]/70' : ''
+                      }`}
                     >
-                      <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">
                         {day.toLocaleDateString('en-US', { weekday: 'short' })}
                       </div>
                       <div
                         className={`mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-full text-sm font-semibold ${
                           isToday
-                            ? 'bg-indigo-600 text-white'
-                            : 'text-zinc-800 dark:text-zinc-200'
+                            ? 'text-white'
+                            : 'text-[var(--text-primary)]'
                         }`}
+                        style={isToday ? { backgroundColor: 'var(--accent-color)' } : undefined}
                       >
                         {day.getDate()}
                       </div>
@@ -368,7 +378,7 @@ export function CalendarGrid({
                 }}
               >
                 {/* Time Gutter (sticky left) */}
-                <div className="sticky left-0 z-10 bg-white dark:bg-[#111113] border-r border-stone-200/70 dark:border-zinc-800/80 relative select-none">
+                <div className="sticky left-0 z-10 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] relative select-none">
                     {HOURS.map((hr, idx) => (
                       <div
                         key={hr}
@@ -447,9 +457,9 @@ export function CalendarGrid({
                                   e.stopPropagation();
                                   onClickEvent(evt);
                                 }}
-                                className={`absolute z-10 rounded-md px-2 py-1 text-left overflow-hidden border-l-[3px] shadow-2xs hover:brightness-95 dark:hover:brightness-110 transition cursor-pointer ${
+                                className={`absolute z-10 rounded-md px-2 py-1 text-left flex flex-col items-start justify-start overflow-hidden border-l-[3px] hover:brightness-95 dark:hover:brightness-110 transition cursor-pointer ${
                                   evt.status === 'completed'
-                                    ? 'opacity-65 line-through'
+                                    ? 'opacity-65'
                                     : ''
                                 }`}
                                 style={{
@@ -458,17 +468,26 @@ export function CalendarGrid({
                                   left: `calc(${(lane / totalLanes) * 100}% + 3px)`,
                                   width: `calc(${100 / totalLanes}% - 6px)`,
                                   borderLeftColor: color,
-                                  backgroundColor: hexToRgba(color, 0.13),
+                                  backgroundColor: hexToRgba(color, 0.14),
                                 }}
                               >
-                                <div
-                                  className="text-[10px] font-semibold leading-tight truncate"
-                                  style={{ color }}
-                                >
-                                  {formatTimeShort(evt.startTime)} –{' '}
-                                  {formatTimeShort(evt.endTime)}
+                                <div className="w-full flex items-center justify-between gap-1">
+                                  <div
+                                    className="text-[10px] font-semibold leading-tight truncate"
+                                    style={{ color }}
+                                  >
+                                    {formatTimeShort(evt.startTime)} –{' '}
+                                    {formatTimeShort(evt.endTime)}
+                                  </div>
+                                  {evt.status === 'completed' && (
+                                    <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-500" />
+                                  )}
                                 </div>
-                                <div className="text-[11px] font-medium text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">
+                                <div
+                                  className={`text-[11px] font-medium text-[var(--text-primary)] leading-snug line-clamp-2 ${
+                                    evt.status === 'completed' ? 'line-through' : ''
+                                  }`}
+                                >
                                   {evt.title}
                                 </div>
                               </button>

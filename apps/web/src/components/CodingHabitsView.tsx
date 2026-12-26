@@ -372,6 +372,7 @@ export function CodingHabitsView({
   const [banner, setBanner] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<CodingAnalyticsDTO | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'leetcode' | 'github' | 'habits'>('overview');
 
   const loadAnalytics = async () => {
     setLoadingAnalytics(true);
@@ -497,29 +498,29 @@ export function CodingHabitsView({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white dark:bg-[#111113] p-4 sm:p-6 lg:p-8">
-      <div className="w-full space-y-6">
+    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)] p-4 sm:p-6">
+      <div className="w-full max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[var(--border-subtle)]">
           <div>
             <div className="flex items-center gap-2">
               <Terminal
                 className="w-5 h-5"
                 style={{ color: 'var(--accent-color)' }}
               />
-              <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-                Verified Coding & Habit Alarms
+              <h1 className="text-[20px] font-semibold tracking-tight text-[var(--text-primary)]">
+                Coding &amp; Habits
               </h1>
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Live LeetCode & GitHub verification with pre-{habitWarningTime} native desktop warning alarms.
+            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+              Live LeetCode &amp; GitHub verification with pre-{habitWarningTime} warning alarms.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={handleTestAlarm}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-800 hover:bg-[#FAF9F7] dark:hover:bg-stone-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
             >
               <BellRing className="w-3.5 h-3.5 text-amber-500" />
               Test Native Alarm
@@ -527,7 +528,7 @@ export function CodingHabitsView({
             <button
               onClick={handleVerifyNow}
               disabled={verifying}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
               style={{ backgroundColor: 'var(--accent-color)' }}
             >
               <RefreshCw
@@ -538,16 +539,81 @@ export function CodingHabitsView({
           </div>
         </div>
 
+        {/* 4 Internal Views */}
+        <div className="inline-flex flex-wrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+          {(
+            [
+              { id: 'overview', label: 'Overview' },
+              { id: 'leetcode', label: 'LeetCode' },
+              { id: 'github', label: 'GitHub' },
+              { id: 'habits', label: 'Habits' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-1 rounded text-[12.5px] font-medium cursor-pointer transition ${
+                activeTab === t.id
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Overview Compact Metrics */}
+        {activeTab === 'overview' && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+              <div className="text-[11px] font-medium text-[var(--text-muted)]">LeetCode Solved</div>
+              <div className="text-[20px] font-semibold font-mono-num text-[var(--text-primary)] mt-1">
+                {analytics?.leetcode ? analytics.leetcode.totalSolved : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                {leetcodeUsername ? `@${leetcodeUsername}` : 'Not configured'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+              <div className="text-[11px] font-medium text-[var(--text-muted)]">GitHub (Last Year)</div>
+              <div className="text-[20px] font-semibold font-mono-num text-[var(--text-primary)] mt-1">
+                {analytics?.github ? analytics.github.totalContributions : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                {githubUsername ? `@${githubUsername}` : 'Not configured'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+              <div className="text-[11px] font-medium text-[var(--text-muted)]">Current Streaks</div>
+              <div className="text-[20px] font-semibold font-mono-num text-[var(--text-primary)] mt-1">
+                {leetcode?.streak ?? 0}d / {github?.streak ?? 0}d
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">LeetCode / GitHub</div>
+            </div>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+              <div className="text-[11px] font-medium text-[var(--text-muted)]">Daily Goals Met</div>
+              <div className="text-[20px] font-semibold font-mono-num text-[var(--text-primary)] mt-1">
+                {habits.filter((h) => h.currentCount >= h.targetCount).length}/{habits.length}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Today&apos;s habits</div>
+            </div>
+          </div>
+        )}
+
         {banner && (
           <div className="px-4 py-2.5 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/20">
             {banner}
           </div>
         )}
 
-        {/* Platform Columns: On mobile each platform's Streak + Details/Heatmap are merged into one card (LeetCode first, then GitHub). On desktop they sit in 2 columns. */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* Platform Columns: filtered by activeTab */}
+        {(activeTab === 'overview' || activeTab === 'leetcode' || activeTab === 'github') && (
+        <div className={`grid grid-cols-1 ${activeTab === 'overview' ? 'lg:grid-cols-2' : ''} gap-4 items-start`}>
           {/* Column 1: LeetCode */}
-          <div className="max-lg:rounded-2xl max-lg:border max-lg:border-stone-200 max-lg:dark:border-zinc-800 max-lg:bg-white max-lg:dark:bg-zinc-900 max-lg:overflow-hidden max-lg:divide-y max-lg:divide-stone-200 max-lg:dark:divide-zinc-800 lg:space-y-4">
+          {(activeTab === 'overview' || activeTab === 'leetcode') && (
+          <div className="max-lg:rounded-lg max-lg:border max-lg:border-[var(--border-subtle)] max-lg:bg-[var(--bg-surface)] max-lg:overflow-hidden max-lg:divide-y max-lg:divide-[var(--border-subtle)] lg:space-y-4">
             {leetcode && (
               <div className="lg:rounded-2xl lg:border lg:border-stone-200 lg:dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -681,9 +747,11 @@ export function CodingHabitsView({
               )}
             </div>
           </div>
+          )}
 
           {/* Column 2: GitHub */}
-          <div className="max-lg:rounded-2xl max-lg:border max-lg:border-stone-200 max-lg:dark:border-zinc-800 max-lg:bg-white max-lg:dark:bg-zinc-900 max-lg:overflow-hidden max-lg:divide-y max-lg:divide-stone-200 max-lg:dark:divide-zinc-800 lg:space-y-4">
+          {(activeTab === 'overview' || activeTab === 'github') && (
+          <div className="max-lg:rounded-lg max-lg:border max-lg:border-[var(--border-subtle)] max-lg:bg-[var(--bg-surface)] max-lg:overflow-hidden max-lg:divide-y max-lg:divide-[var(--border-subtle)] lg:space-y-4">
             {github && (
               <div className="lg:rounded-2xl lg:border lg:border-stone-200 lg:dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 p-5 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -762,9 +830,12 @@ export function CodingHabitsView({
               )}
             </div>
           </div>
+          )}
         </div>
+        )}
 
         {/* Custom Daily Goals — Add form + Dedicated Card & Heatmap per Custom Goal */}
+        {(activeTab === 'overview' || activeTab === 'habits') && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
             <div>
@@ -900,6 +971,7 @@ export function CodingHabitsView({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

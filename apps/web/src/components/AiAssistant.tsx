@@ -63,7 +63,7 @@ export function AiAssistant({
   onNavigateModule,
   onRefreshModules,
 }: AiAssistantProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [sizeMode, setSizeMode] = useState<'compact' | 'expanded' | 'fullscreen'>('compact');
   const [showHistory, setShowHistory] = useState(false);
   const [conversations, setConversations] = useState<AiConversationDTO[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | undefined>(undefined);
@@ -309,18 +309,19 @@ export function AiAssistant({
     );
   };
 
-  // Desktop floating Cadence AI button: black background, white text, green border around
+  // Desktop floating Cadence AI button (clean, restrained, no neon/glow)
   if (mode === 'desktop' && !isOpen) {
     return (
       <button
         type="button"
         onClick={() => onOpenChange(true)}
         aria-label="Open Cadence AI Assistant"
-        className="hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-4 py-2.5 rounded-full bg-black text-white border-2 border-emerald-500 hover:border-emerald-400 shadow-lg shadow-black/25 active:scale-95 transition-all cursor-pointer"
+        className="hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-3.5 py-2 rounded-lg text-white shadow-md border border-black/10 dark:border-white/10 hover:opacity-95 transition cursor-pointer"
+        style={{ backgroundColor: 'var(--accent-color)' }}
       >
-        <Sparkles className="w-4 h-4 text-emerald-400" />
+        <Sparkles className="w-4 h-4 text-white" />
         <span className="text-[12.5px] font-semibold tracking-tight text-white">Cadence AI</span>
-        {isStreaming && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />}
+        {isStreaming && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}
       </button>
     );
   }
@@ -329,10 +330,12 @@ export function AiAssistant({
 
   const containerClass =
     mode === 'mobile'
-      ? 'fixed inset-0 z-50 flex flex-col bg-[#FAF9F7] dark:bg-[#141416] text-zinc-900 dark:text-zinc-100 animate-cadence-fade-in'
-      : isExpanded
-        ? 'hidden md:flex fixed bottom-5 right-5 z-50 w-[min(780px,calc(100vw-40px))] h-[min(760px,calc(100vh-88px))] flex-col rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] text-zinc-900 dark:text-zinc-100 shadow-2xl shadow-black/20 dark:shadow-black/60 overflow-hidden animate-cadence-pop'
-        : 'hidden md:flex fixed bottom-5 right-5 z-50 w-[410px] h-[580px] max-h-[calc(100vh-88px)] flex-col rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] text-zinc-900 dark:text-zinc-100 shadow-2xl shadow-black/20 dark:shadow-black/60 overflow-hidden animate-cadence-pop';
+      ? 'fixed inset-0 z-50 flex flex-col bg-[var(--bg-app)] text-[var(--text-primary)]'
+      : sizeMode === 'fullscreen'
+        ? 'hidden md:flex fixed inset-3 z-50 flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] shadow-2xl overflow-hidden'
+        : sizeMode === 'expanded'
+          ? 'hidden md:flex fixed bottom-5 right-5 z-50 w-[min(780px,calc(100vw-40px))] h-[min(760px,calc(100vh-88px))] flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] shadow-xl overflow-hidden'
+          : 'hidden md:flex fixed bottom-5 right-5 z-50 w-[410px] h-[580px] max-h-[calc(100vh-88px)] flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] shadow-xl overflow-hidden';
 
   return (
     <div
@@ -346,17 +349,20 @@ export function AiAssistant({
           : undefined
       }
     >
-      {/* Header matching Cadence TopBar */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-stone-200 dark:border-zinc-800 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-xl shrink-0">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-black text-white border border-emerald-500 flex items-center justify-center shrink-0">
-            <Bot className="w-4 h-4 text-emerald-400" />
+          <div
+            className="w-7 h-7 rounded-md text-white flex items-center justify-center shrink-0"
+            style={{ backgroundColor: 'var(--accent-color)' }}
+          >
+            <Bot className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100 leading-tight truncate">
+            <div className="text-[13px] font-semibold text-[var(--text-primary)] leading-tight truncate">
               Cadence AI
             </div>
-            <div className="text-[10.5px] text-zinc-500 dark:text-zinc-400 truncate">
+            <div className="text-[10.5px] text-[var(--text-muted)] truncate">
               {resumeName ? `Resume: ${resumeName}` : `Context: ${context.activeModule}`}
             </div>
           </div>
@@ -397,11 +403,25 @@ export function AiAssistant({
             <>
               <button
                 type="button"
-                onClick={() => setIsExpanded((v) => !v)}
-                title={isExpanded ? 'Restore size' : 'Expand'}
+                onClick={() =>
+                  setSizeMode((m) =>
+                    m === 'compact' ? 'expanded' : m === 'expanded' ? 'fullscreen' : 'compact'
+                  )
+                }
+                title={
+                  sizeMode === 'compact'
+                    ? 'Expand panel'
+                    : sizeMode === 'expanded'
+                      ? 'Full screen'
+                      : 'Restore compact size'
+                }
                 className="p-1.5 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
               >
-                {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                {sizeMode === 'fullscreen' ? (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" />
+                )}
               </button>
               <button
                 type="button"

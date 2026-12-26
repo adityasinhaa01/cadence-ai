@@ -1,4 +1,4 @@
-import { useState, FormEvent } from 'react';
+import { useEffect, useRef, useState, FormEvent } from 'react';
 import {
   Search,
   Flame,
@@ -8,7 +8,12 @@ import {
   Menu,
   Download,
   Heart,
+  PanelRight,
+  ChevronDown,
+  LogOut,
+  Bell,
 } from 'lucide-react';
+import type { UserDTO } from '@cadence/shared';
 import { CadenceLogo } from './CadenceLogo';
 
 const RELEASES_URL =
@@ -20,6 +25,12 @@ interface TopBarProps {
   onOpenNewEvent: () => void;
   onOpenSettings: () => void;
   onOpenDonate?: () => void;
+  onSignOut?: () => void;
+  onToggleRightPanel?: () => void;
+  rightPanelOpen?: boolean;
+  onOpenCodingNotifications?: () => void;
+  hasHabitWarning?: boolean;
+  currentUser?: UserDTO | null;
   showWebDownload?: boolean;
   isMobileApp?: boolean;
   apiConnected: boolean;
@@ -33,6 +44,12 @@ export function TopBar({
   onOpenNewEvent,
   onOpenSettings,
   onOpenDonate,
+  onSignOut,
+  onToggleRightPanel,
+  rightPanelOpen = false,
+  onOpenCodingNotifications,
+  hasHabitWarning = false,
+  currentUser,
   showWebDownload = false,
   isMobileApp = false,
   apiConnected,
@@ -42,11 +59,36 @@ export function TopBar({
 }: TopBarProps) {
   const [quickText, setQuickText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const [quickFeedback, setQuickFeedback] = useState<{
     type: 'ok' | 'err';
     msg: string;
   } | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onClick);
+    return () => window.removeEventListener('mousedown', onClick);
+  }, [accountMenuOpen]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -72,60 +114,66 @@ export function TopBar({
   }
 
   return (
-    <header className="h-12 shrink-0 border-b border-[#E5E0D8] dark:border-zinc-800/90 bg-[#F5F3EE]/90 dark:bg-[#0C0C0E]/90 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-6">
+    <header className="h-12 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4">
       {/* Brand + Mobile Menu */}
-      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
         {onToggleMobileNav && (
           <button
             type="button"
             onClick={onToggleMobileNav}
-            className="md:hidden p-1.5 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+            className="md:hidden p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
             aria-label="Open navigation"
           >
             <Menu className="w-4 h-4" />
           </button>
         )}
-        <CadenceLogo className="w-6 h-6 shrink-0" />
-        <span className="font-semibold text-[15px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
+        <CadenceLogo className="w-5 h-5 shrink-0" />
+        <span className="font-semibold text-[14px] tracking-tight text-[var(--text-primary)] truncate">
           Cadence
         </span>
       </div>
 
-      {/* Quiet Quick-Add Command Bar */}
+      {/* Quick Add / Search Command Bar */}
       <div className="hidden md:flex flex-1 max-w-xl relative">
         <form
           onSubmit={handleSubmit}
-          className="w-full flex items-center gap-2.5 bg-[#FAF9F7] dark:bg-zinc-900/90 border border-stone-200/90 dark:border-zinc-800 rounded-lg px-3 py-1.5 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition"
+          className="w-full flex items-center gap-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-md px-2.5 py-1 focus-within:border-[var(--text-muted)] transition"
         >
-          <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
           <label htmlFor="quick-add-input" className="sr-only">
             Quick add calendar event
           </label>
           <input
+            ref={inputRef}
             id="quick-add-input"
             type="text"
             value={quickText}
             onChange={(e) => setQuickText(e.target.value)}
-            placeholder='Add an event or paste a full study schedule…'
-            className="w-full bg-transparent text-[13px] rounded text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400/50"
+            placeholder="Add an event or paste a full study schedule…"
+            className="w-full bg-transparent text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             disabled={submitting}
           />
-          {quickText.trim() && (
+          {quickText.trim() ? (
             <button
               type="submit"
               disabled={submitting}
-              className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 cursor-pointer shrink-0"
+              className="text-[11px] font-medium px-2 py-0.5 rounded text-white cursor-pointer shrink-0"
+              style={{ backgroundColor: 'var(--accent-color)' }}
             >
               {submitting ? 'Adding…' : 'Add'}
             </button>
+          ) : (
+            <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded">
+              Ctrl K
+            </kbd>
           )}
         </form>
         {quickFeedback && (
           <div
-            className={`absolute left-0 right-0 top-full mt-1.5 z-50 px-3 py-1.5 rounded-lg text-[11px] font-medium shadow-lg border ${
+            className={`absolute left-0 right-0 top-full mt-1.5 z-50 px-3 py-1.5 rounded-md text-[12px] font-medium shadow-sm border ${
               quickFeedback.type === 'ok'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-zinc-900 dark:text-emerald-300 dark:border-emerald-500/30'
-                : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-zinc-900 dark:text-rose-300 dark:border-rose-500/30'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-[#1c1c1c] dark:text-emerald-300 dark:border-emerald-500/30'
+                : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-[#1c1c1c] dark:text-rose-300 dark:border-rose-500/30'
             }`}
           >
             {quickFeedback.msg}
@@ -133,18 +181,17 @@ export function TopBar({
         )}
       </div>
 
-      {/* Right Actions */}
-      <div className="flex items-center gap-2">
-        {/* Compact Mono Streaks */}
+      {/* Right Controls */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <div
-          className="hidden lg:flex items-center gap-3 px-2.5 py-1 rounded-md text-[12px] font-mono-num text-zinc-600 dark:text-zinc-400 border border-stone-200/80 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60"
+          className="hidden lg:flex items-center gap-2.5 px-2.5 py-1 rounded-md text-[12px] font-mono-num text-[var(--text-secondary)] border border-[var(--border-subtle)] bg-[var(--bg-app)]"
           title="LeetCode & GitHub Streaks"
         >
           <span className="inline-flex items-center gap-1">
             <Flame className="w-3.5 h-3.5 text-amber-500" />
             {leetcodeStreak}d
           </span>
-          <span className="text-stone-300 dark:text-zinc-700">|</span>
+          <span className="text-[var(--border-subtle)]">|</span>
           <span className="inline-flex items-center gap-1">
             <GitBranch className="w-3.5 h-3.5 text-emerald-500" />
             {githubStreak}d
@@ -152,54 +199,132 @@ export function TopBar({
         </div>
 
         <button
+          type="button"
           onClick={onOpenNewEvent}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 transition cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[12.5px] font-medium text-white hover:opacity-90 transition cursor-pointer"
           style={{ backgroundColor: 'var(--accent-color)' }}
         >
           <Plus className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">New</span>
         </button>
 
-        {showWebDownload && (
-          <a
-            href={RELEASES_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 text-[12px] font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 transition"
-            title="Download Desktop or Android app"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Download</span>
-          </a>
-        )}
-
-        {!isMobileApp && onOpenDonate && (
+        {onOpenCodingNotifications && (
           <button
             type="button"
-            onClick={onOpenDonate}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[12px] font-medium hover:bg-rose-100/80 dark:hover:bg-rose-500/20 transition cursor-pointer"
-            title="Support Cadence via UPI"
+            onClick={onOpenCodingNotifications}
+            className="hidden sm:inline-flex relative p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            title={hasHabitWarning ? 'Habit goal pending' : 'Coding & Habit status'}
+            aria-label="Notifications and habit status"
           >
-            <Heart className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Donate</span>
+            <Bell className="w-4 h-4" />
+            {hasHabitWarning && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            )}
+          </button>
+        )}
+
+        {onToggleRightPanel && (
+          <button
+            type="button"
+            onClick={onToggleRightPanel}
+            className={`hidden lg:inline-flex p-1.5 rounded-md transition cursor-pointer ${
+              rightPanelOpen
+                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+            }`}
+            title={rightPanelOpen ? 'Hide Today panel' : 'Show Today panel'}
+            aria-label="Toggle Today panel"
+          >
+            <PanelRight className="w-4 h-4" />
           </button>
         )}
 
         {!isMobileApp && (
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="relative p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-            title={apiConnected ? 'Settings & Profile · Connected' : 'Settings & Profile · Offline'}
-            aria-label="Settings and Profile"
-          >
-            <Settings className="w-4 h-4" />
-            <span
-              className={`absolute bottom-1 right-1 w-2 h-2 rounded-full border border-white dark:border-[#161618] ${
-                apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
-              }`}
-            />
-          </button>
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] transition cursor-pointer"
+              aria-label="Account and Settings menu"
+            >
+              <span className="relative w-5 h-5 rounded-full bg-zinc-900 dark:bg-zinc-200 text-white dark:text-zinc-900 text-[10px] font-semibold flex items-center justify-center">
+                {currentUser?.initials || 'U'}
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[var(--bg-surface)] ${
+                    apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+              </span>
+              <ChevronDown className="w-3 h-3 text-[var(--text-muted)]" />
+            </button>
+
+            {accountMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 w-52 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-lg py-1 z-50">
+                {currentUser && (
+                  <div className="px-3 py-2 border-b border-[var(--border-subtle)]">
+                    <div className="text-[12.5px] font-semibold text-[var(--text-primary)] truncate">
+                      {currentUser.name}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] truncate">
+                      {currentUser.email}
+                    </div>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full px-3 py-1.5 text-left text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Settings &amp; Profile</span>
+                </button>
+                {showWebDownload && (
+                  <a
+                    href={RELEASES_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="w-full px-3 py-1.5 text-left text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Apps</span>
+                  </a>
+                )}
+                {onOpenDonate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onOpenDonate();
+                    }}
+                    className="w-full px-3 py-1.5 text-left text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Heart className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Support Cadence</span>
+                  </button>
+                )}
+                {onSignOut && (
+                  <>
+                    <div className="my-1 h-px bg-[var(--border-subtle)]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onSignOut();
+                      }}
+                      className="w-full px-3 py-1.5 text-left text-[12.5px] text-rose-600 dark:text-rose-400 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
     </header>
