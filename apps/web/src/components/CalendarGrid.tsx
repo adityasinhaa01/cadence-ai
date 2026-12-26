@@ -16,6 +16,17 @@ import {
   isSameDay,
   startOfWeek,
 } from '../lib/dateUtils';
+import {
+  computeHourHeightPx,
+  computeSmartScrollTop,
+  computeVisibleHourRange,
+  formatHourShort,
+  loadCalendarPreferences,
+  saveCalendarPreferences,
+  type CalendarDensity,
+  type CalendarPreferences,
+  type CalendarTimeRangeMode,
+} from '../lib/calendarViewport';
 
 export type CalendarViewMode = 'day' | 'week' | 'month' | 'pipeline';
 
@@ -26,6 +37,8 @@ interface CalendarGridProps {
   onChangeAnchorDate: (d: Date) => void;
   events: CalendarEventDTO[];
   calendars: CalendarDTO[];
+  calendarPrefs?: CalendarPreferences;
+  onChangeCalendarPrefs?: (prefs: CalendarPreferences) => void;
   onClickSlot: (startIso: string) => void;
   onClickEvent: (event: CalendarEventDTO) => void;
   onToggleEventStatus: (event: CalendarEventDTO) => void;
@@ -166,18 +179,40 @@ export function CalendarGrid({
   onChangeAnchorDate,
   events,
   calendars,
+  calendarPrefs: externalPrefs,
+  onChangeCalendarPrefs,
   onClickSlot,
   onClickEvent,
   onToggleEventStatus,
   onResetCalendar,
 }: CalendarGridProps) {
   const [resetting, setResetting] = useState(false);
+  const [internalPrefs, setInternalPrefs] = useState<CalendarPreferences>(() =>
+    loadCalendarPreferences()
+  );
+  const prefs = externalPrefs || internalPrefs;
+  const updatePrefs = (patch: Partial<CalendarPreferences>) => {
+    const next = { ...prefs, ...patch };
+    saveCalendarPreferences(next);
+    if (onChangeCalendarPrefs) onChangeCalendarPrefs(next);
+    else setInternalPrefs(next);
+  };
+
+  const [expandedNight, setExpandedNight] = useState(false);
+  const [availableHeightPx, setAvailableHeightPx] = useState(620);
+  const [todayClickNonce, setTodayClickNonce] = useState(0);
+  const lastScrolledNavKeyRef = useRef<string>('');
   const gridScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if ((view === 'day' || view === 'week') && gridScrollRef.current) {
-      gridScrollRef.current.scrollTop = 6.5 * HOUR_HEIGHT;
-    }
+    const el = gridScrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver((entries) => {
+      const h = entries[0]?.contentRect.height;
+      if (h && h > 100) setAvailableHeightPx(Math.floor(h - 64));
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
   }, [view]);
   const calendarMap = useMemo(() => {
     const m = new Map<string, CalendarDTO>();
@@ -201,6 +236,74 @@ export function CalendarGrid({
   );
 
   const today = new Date();
+  const displayDays = useMemo(
+    () => (view === 'day' ? [anchorDate] : weekDays),
+    [view, anchorDate, weekDays]
+  );
+
+  const { startHour, endHour, earliestEventMins, hasCollapsedMorning } = useMemo(
+    () =>
+      computeVisibleHourRange({
+        days: displayDays,
+        events: visibleEvents,
+        prefs,
+        expandedNight,
+      }),
+    [displayDays, visibleEvents, prefs, expandedNight]
+  );
+
+  const visibleHours = useMemo(
+    () => Array.from({ length: Math.max(1, endHour - startHour) }, (_, i) => startHour + i),
+    [startHour, endHour]
+  );
+
+  const hourHeight = useMemo(
+    () =>
+      computeHourHeightPx({
+        density: prefs.density,
+        availableHeightPx,
+        visibleHourCount: visibleHours.length,
+      }),
+    [prefs.density, availableHeightPx, visibleHours.length]
+  );
+
+  const nowMinutes = today.getHours() * 60 + today.getMinutes();
+  const nowTop = ((nowMinutes - startHour * 60) / 60) * hourHeight;
+  const showNowLine =
+    nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
+
+  // Smart Auto-Scroll only on view/date navigation or explicit Today click (never on ordinary re-renders)
+  const navKey = `${view}|${anchorDate.toISOString().slice(0, 10)}|${prefs.timeRangeMode}|${todayClickNonce}`;
+  useEffect(() => {
+    if (view !== 'day' && view !== 'week') return;
+    if (!prefs.smartAutoScroll && todayClickNonce === 0) return;
+    if (lastScrolledNavKeyRef.current === navKey) return;
+    lastScrolledNavKeyRef.current = navKey;
+
+    const el = gridScrollRef.current;
+    if (!el) return;
+    const targetTop = computeSmartScrollTop({
+      earliestEventMins,
+      activeStartHour: prefs.activeStartHour,
+      activeEndHour: prefs.activeEndHour,
+      startHour,
+      hourHeight,
+      isTodayClick: todayClickNonce > 0,
+      nowMinutes,
+    });
+    el.scrollTop = targetTop;
+  }, [
+    navKey,
+    view,
+    prefs.smartAutoScroll,
+    prefs.activeStartHour,
+    prefs.activeEndHour,
+    earliestEventMins,
+    startHour,
+    hourHeight,
+    todayClickNonce,
+    nowMinutes,
+  ]);
 
   function navigate(dir: -1 | 1) {
     if (view === 'day') {
@@ -232,11 +335,7 @@ export function CalendarGrid({
     return formatWeekRange(monday);
   }, [view, anchorDate, monday]);
 
-  // Now line offset in px
-  const nowMinutes = today.getHours() * 60 + today.getMinutes();
-  const nowTop = ((nowMinutes - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-  const showNowLine =
-    nowMinutes >= START_HOUR * 60 && nowMinutes <= (END_HOUR + 1) * 60;
+  // Now line moved above with dynamic startHour/hourHeight
 
   return (
     <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-surface)]">
@@ -244,7 +343,10 @@ export function CalendarGrid({
       <div className="min-h-12 py-1.5 shrink-0 px-3 sm:px-5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <button
-            onClick={() => onChangeAnchorDate(new Date())}
+            onClick={() => {
+              onChangeAnchorDate(new Date());
+              setTodayClickNonce((n) => n + 1);
+            }}
             className="px-2.5 py-1 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             Today
@@ -295,7 +397,39 @@ export function CalendarGrid({
             </span>
           </button>
 
-          <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
+          <div className="flex items-center gap-1.5">
+            {(view === 'day' || view === 'week') && (
+              <>
+                <select
+                  aria-label="Calendar time range"
+                  value={prefs.timeRangeMode}
+                  onChange={(e) => {
+                    setExpandedNight(false);
+                    updatePrefs({ timeRangeMode: e.target.value as CalendarTimeRangeMode });
+                  }}
+                  className="px-2 py-1 rounded-md text-[11.5px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] cursor-pointer"
+                >
+                  <option value="smart">Smart View</option>
+                  <option value="active">Active Hours</option>
+                  <option value="full">Full Day</option>
+                </select>
+                <select
+                  aria-label="Calendar density"
+                  value={prefs.density}
+                  onChange={(e) =>
+                    updatePrefs({ density: e.target.value as CalendarDensity })
+                  }
+                  className="hidden sm:block px-2 py-1 rounded-md text-[11.5px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] cursor-pointer"
+                >
+                  <option value="compact">Compact</option>
+                  <option value="normal">Normal</option>
+                  <option value="comfortable">Comfortable</option>
+                  <option value="fit">Fit to Screen</option>
+                </select>
+              </>
+            )}
+
+            <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
             {(['day', 'week', 'month', 'pipeline'] as CalendarViewMode[]).map(
               (v) => (
                 <button
@@ -311,13 +445,13 @@ export function CalendarGrid({
                 </button>
               )
             )}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Week or Day Time-Grid */}
       {(view === 'week' || view === 'day') && (() => {
-        const displayDays = view === 'day' ? [anchorDate] : weekDays;
         const dayLayouts = displayDays.map((day) => {
           const dayEvts = visibleEvents.filter(
             (e) => getEventMinutesForDay(e, day) !== null
@@ -369,21 +503,41 @@ export function CalendarGrid({
                 })}
               </div>
 
+              {/* Inactive Nighttime Hours Banner (Collapsible) */}
+              {hasCollapsedMorning && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedNight(true)}
+                  className="w-full px-3 py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/80 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <span>12 AM – {formatHourShort(startHour)} · Inactive hours (click to expand)</span>
+                </button>
+              )}
+              {expandedNight && prefs.timeRangeMode !== 'full' && prefs.activeStartHour > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedNight(false)}
+                  className="w-full px-3 py-1 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition"
+                >
+                  <span>Collapse 12 AM – {formatHourShort(prefs.activeStartHour)} inactive hours</span>
+                </button>
+              )}
+
               {/* Time Grid */}
               <div
                 className="grid relative"
                 style={{
                   gridTemplateColumns,
-                  height: `${HOURS.length * HOUR_HEIGHT}px`,
+                  height: `${visibleHours.length * hourHeight}px`,
                 }}
               >
                 {/* Time Gutter (sticky left) */}
                 <div className="sticky left-0 z-10 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] relative select-none">
-                    {HOURS.map((hr, idx) => (
+                    {visibleHours.map((hr, idx) => (
                       <div
                         key={hr}
                         className="absolute right-2 text-[10px] font-medium text-zinc-400 dark:text-zinc-500 -translate-y-2"
-                        style={{ top: `${idx * HOUR_HEIGHT}px` }}
+                        style={{ top: `${idx * hourHeight}px` }}
                       >
                         {idx > 0 ? formatHourLabel(hr) : ''}
                       </div>
@@ -400,7 +554,7 @@ export function CalendarGrid({
                         className="relative border-r border-stone-200/70 dark:border-zinc-800/80 last:border-r-0"
                       >
                         {/* Hour Slots */}
-                        {HOURS.map((hr, idx) => (
+                        {visibleHours.map((hr, idx) => (
                           <button
                             key={hr}
                             type="button"
@@ -412,8 +566,8 @@ export function CalendarGrid({
                             }}
                             className="block w-full border-b border-stone-100 dark:border-zinc-800/60 hover:bg-stone-50/80 dark:hover:bg-zinc-900/50 transition-colors cursor-pointer"
                             style={{
-                              height: `${HOUR_HEIGHT}px`,
-                              top: `${idx * HOUR_HEIGHT}px`,
+                              height: `${hourHeight}px`,
+                              top: `${idx * hourHeight}px`,
                             }}
                           />
                         ))}
@@ -437,14 +591,14 @@ export function CalendarGrid({
                           ({ event: evt, lane, totalLanes, startMins, endMins }) => {
                             const clampedStart = Math.max(
                               startMins,
-                              START_HOUR * 60
+                              startHour * 60
                             );
                             const topPx =
-                              ((clampedStart - START_HOUR * 60) / 60) *
-                              HOUR_HEIGHT;
+                              ((clampedStart - startHour * 60) / 60) *
+                              hourHeight;
                             const heightPx = Math.max(
-                              ((endMins - clampedStart) / 60) * HOUR_HEIGHT,
-                              28
+                              ((endMins - clampedStart) / 60) * hourHeight,
+                              26
                             );
 
                             const cal = calendarMap.get(evt.calendarId);
@@ -498,10 +652,10 @@ export function CalendarGrid({
                     );
                   })}
                 </div>
-            </div>
           </div>
-        );
-      })()}
+        </div>
+      );
+    })()}
 
       {/* Month View */}
       {view === 'month' && (

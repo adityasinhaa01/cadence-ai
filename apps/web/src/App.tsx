@@ -26,6 +26,10 @@ import { DesktopAuthScreen } from './components/DesktopAuthScreen';
 import { LeftSidebar, MODULES, type ActiveModule } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
+import {
+  loadCalendarPreferences,
+  type CalendarPreferences,
+} from './lib/calendarViewport';
 import { EventModal } from './components/EventModal';
 import { CalendarModal } from './components/CalendarModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -91,6 +95,9 @@ export function App() {
   const [activeModule, setActiveModule] = useState<ActiveModule>('calendar');
   const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+  const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences>(() =>
+    loadCalendarPreferences()
+  );
 
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState<boolean>(() => {
@@ -755,6 +762,8 @@ export function App() {
             onChangeView={setViewMode}
             anchorDate={anchorDate}
             onChangeAnchorDate={setAnchorDate}
+            calendarPrefs={calendarPrefs}
+            onChangeCalendarPrefs={setCalendarPrefs}
             events={events}
             calendars={calendars}
             onClickSlot={(startIso) =>
@@ -1062,6 +1071,8 @@ export function App() {
           settings={settings}
           currentUser={currentUser}
           apiConnected={apiConnected}
+          calendarPrefs={calendarPrefs}
+          onSaveCalendarPrefs={setCalendarPrefs}
           onClose={() => setSettingsModalOpen(false)}
           onSave={handleSaveSettings}
           onSignOut={handleSignOut}

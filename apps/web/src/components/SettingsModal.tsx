@@ -8,11 +8,20 @@ import {
   type UserDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
+import {
+  formatHourShort,
+  loadCalendarPreferences,
+  saveCalendarPreferences,
+  type CalendarDensity,
+  type CalendarPreferences,
+} from '../lib/calendarViewport';
 
 interface SettingsModalProps {
   settings: AppSettingsDTO;
   currentUser: UserDTO;
   apiConnected: boolean;
+  calendarPrefs?: CalendarPreferences;
+  onSaveCalendarPrefs?: (prefs: CalendarPreferences) => void;
   onClose: () => void;
   onSave: (data: Partial<AppSettingsDTO>) => Promise<void>;
   onSignOut: () => void;
@@ -33,11 +42,16 @@ export function SettingsModal({
   settings,
   currentUser,
   apiConnected,
+  calendarPrefs: externalCalPrefs,
+  onSaveCalendarPrefs,
   onClose,
   onSave,
   onSignOut,
 }: SettingsModalProps) {
   const [form, setForm] = useState<AppSettingsDTO>(settings);
+  const [calForm, setCalForm] = useState<CalendarPreferences>(
+    () => externalCalPrefs || loadCalendarPreferences()
+  );
   const [saving, setSaving] = useState(false);
   const [resumeFileName, setResumeFileName] = useState<string | null>(null);
   const [resumeBusy, setResumeBusy] = useState(false);
@@ -86,6 +100,8 @@ export function SettingsModal({
     e.preventDefault();
     setSaving(true);
     try {
+      saveCalendarPreferences(calForm);
+      onSaveCalendarPrefs?.(calForm);
       await onSave(form);
       onClose();
     } finally {
@@ -387,6 +403,111 @@ export function SettingsModal({
                   className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
+            </div>
+          </div>
+
+          <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
+          {/* Calendar Preferences */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Calendar Preferences
+            </h4>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Active Start
+                </label>
+                <select
+                  value={calForm.activeStartHour}
+                  onChange={(e) => {
+                    const nextStart = Number(e.target.value);
+                    setCalForm((prev) => ({
+                      ...prev,
+                      activeStartHour: nextStart,
+                      activeEndHour: Math.max(prev.activeEndHour, nextStart + 1),
+                    }));
+                  }}
+                  className="w-full px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {Array.from({ length: 23 }, (_, h) => (
+                    <option key={h} value={h}>
+                      {formatHourShort(h)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Active End
+                </label>
+                <select
+                  value={calForm.activeEndHour}
+                  onChange={(e) =>
+                    setCalForm((prev) => ({
+                      ...prev,
+                      activeEndHour: Math.max(prev.activeStartHour + 1, Number(e.target.value)),
+                    }))
+                  }
+                  className="w-full px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {Array.from({ length: 24 }, (_, i) => i + 1)
+                    .filter((h) => h > calForm.activeStartHour)
+                    .map((h) => (
+                      <option key={h} value={h}>
+                        {h === 24 ? '12 AM (End)' : formatHourShort(h)}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Density
+                </label>
+                <select
+                  value={calForm.density}
+                  onChange={(e) =>
+                    setCalForm((prev) => ({
+                      ...prev,
+                      density: e.target.value as CalendarDensity,
+                    }))
+                  }
+                  className="w-full px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  <option value="compact">Compact (36px)</option>
+                  <option value="normal">Normal (48px)</option>
+                  <option value="comfortable">Comfortable (64px)</option>
+                  <option value="fit">Fit to Screen</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={calForm.smartAutoScroll}
+                  onChange={(e) =>
+                    setCalForm((prev) => ({ ...prev, smartAutoScroll: e.target.checked }))
+                  }
+                  className="rounded"
+                />
+                Smart auto-scroll
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={calForm.collapseInactiveHours}
+                  onChange={(e) =>
+                    setCalForm((prev) => ({
+                      ...prev,
+                      collapseInactiveHours: e.target.checked,
+                    }))
+                  }
+                  className="rounded"
+                />
+                Collapse inactive hours
+              </label>
             </div>
           </div>
 
