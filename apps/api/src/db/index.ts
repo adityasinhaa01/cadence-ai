@@ -493,13 +493,63 @@ async function initTursoDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_user_id ON scraped_jobs(user_id);
   `);
 
-  const habitColsRes = await libsqlClient.execute(`PRAGMA table_info(habits)`);
-  const hasHistoryJson = habitColsRes.rows.some((r) => r.name === 'history_json');
-  if (!hasHistoryJson) {
-    await libsqlClient.execute(
-      `ALTER TABLE habits ADD COLUMN history_json TEXT NOT NULL DEFAULT '{}'`
-    );
-  }
+  const ensureTursoColumns = async (
+    table: string,
+    migrations: Array<[string, string]>
+  ) => {
+    const res = await libsqlClient!.execute(`PRAGMA table_info(${table})`);
+    const existing = new Set(res.rows.map((r) => String(r.name)));
+    for (const [col, def] of migrations) {
+      if (!existing.has(col)) {
+        await libsqlClient!.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+      }
+    }
+  };
+
+  await ensureTursoColumns('habits', [
+    ['goal_total_questions', 'INTEGER NOT NULL DEFAULT 0'],
+    ['goal_days', 'INTEGER NOT NULL DEFAULT 0'],
+    ['goal_solved_total', 'INTEGER NOT NULL DEFAULT 0'],
+    ['history_json', `TEXT NOT NULL DEFAULT '{}'`],
+  ]);
+
+  await ensureTursoColumns('exam_plans', [
+    ['pyqs_text', `TEXT NOT NULL DEFAULT ''`],
+    ['syllabus_end_date', `TEXT NOT NULL DEFAULT ''`],
+    ['study_source_type', `TEXT NOT NULL DEFAULT 'text'`],
+    ['study_source_text', `TEXT NOT NULL DEFAULT ''`],
+    ['exam_timetable_text', `TEXT NOT NULL DEFAULT ''`],
+    ['is_registered_to_calendar', 'INTEGER NOT NULL DEFAULT 0'],
+  ]);
+
+  await ensureTursoColumns('scraped_jobs', [
+    ['posted_at', `TEXT NOT NULL DEFAULT ''`],
+    ['source_job_id', `TEXT NOT NULL DEFAULT ''`],
+    ['canonical_url', `TEXT NOT NULL DEFAULT ''`],
+    ['apply_url', `TEXT NOT NULL DEFAULT ''`],
+    ['additional_sources_json', `TEXT NOT NULL DEFAULT '[]'`],
+    ['description', `TEXT NOT NULL DEFAULT ''`],
+    ['required_skills_json', `TEXT NOT NULL DEFAULT '[]'`],
+    ['preferred_skills_json', `TEXT NOT NULL DEFAULT '[]'`],
+    ['experience_level', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['employment_type', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['work_mode', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['country', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['remote_eligibility', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['salary', `TEXT NOT NULL DEFAULT ''`],
+    ['eligibility_status', `TEXT NOT NULL DEFAULT 'eligibility_unverified'`],
+    ['match_explanation_json', `TEXT NOT NULL DEFAULT '{}'`],
+    ['is_active', 'INTEGER NOT NULL DEFAULT 1'],
+    ['hidden_by_user', 'INTEGER NOT NULL DEFAULT 0'],
+    ['first_seen_at', `TEXT NOT NULL DEFAULT ''`],
+    ['last_seen_at', `TEXT NOT NULL DEFAULT ''`],
+    ['last_verified_at', `TEXT NOT NULL DEFAULT ''`],
+  ]);
+
+  await libsqlClient.executeMultiple(`
+    CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
+    CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+  `);
 }
 
 function initSqliteDatabase(): void {

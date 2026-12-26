@@ -269,27 +269,34 @@ export function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [calRes, evtRes, setRes, planRes, habRes, appRes, jobRes] =
-        await Promise.all([
-          api.getCalendars(),
-          api.getEvents(),
-          api.getSettings(),
-          api.getExamPlans(),
-          api.getHabits(),
-          api.getApplications(),
-          api.getJobs(),
-        ]);
-      setCalendars(calRes.calendars);
-      setEvents(evtRes.events);
-      setSettings(setRes.settings);
-      setExamPlans(planRes.plans);
-      setHabits(habRes.habits);
-      setApplications(appRes.applications);
-      setJobs(jobRes.jobs);
-      if (habRes.alarms.length > 0) {
-        for (const a of habRes.alarms) fireNotification(a.title, a.body);
-        await api.ackAlarms(habRes.alarms.map((a) => a.id));
+      const results = await Promise.allSettled([
+        api.getCalendars(),
+        api.getEvents(),
+        api.getSettings(),
+        api.getExamPlans(),
+        api.getHabits(),
+        api.getApplications(),
+        api.getJobs(),
+      ]);
+      const [calRes, evtRes, setRes, planRes, habRes, appRes, jobRes] = results;
+      const anySuccess = results.some((r) => r.status === 'fulfilled');
+      if (!anySuccess) {
+        setApiConnected(false);
+        return;
       }
+      if (calRes.status === 'fulfilled') setCalendars(calRes.value.calendars);
+      if (evtRes.status === 'fulfilled') setEvents(evtRes.value.events);
+      if (setRes.status === 'fulfilled') setSettings(setRes.value.settings);
+      if (planRes.status === 'fulfilled') setExamPlans(planRes.value.plans);
+      if (habRes.status === 'fulfilled') {
+        setHabits(habRes.value.habits);
+        if (habRes.value.alarms.length > 0) {
+          for (const a of habRes.value.alarms) fireNotification(a.title, a.body);
+          await api.ackAlarms(habRes.value.alarms.map((a) => a.id));
+        }
+      }
+      if (appRes.status === 'fulfilled') setApplications(appRes.value.applications);
+      if (jobRes.status === 'fulfilled') setJobs(jobRes.value.jobs);
       setApiConnected(true);
     } catch (err) {
       console.error('Failed to load Cadence data:', err);
