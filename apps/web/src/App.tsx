@@ -30,6 +30,7 @@ import { EventModal } from './components/EventModal';
 import { CalendarModal } from './components/CalendarModal';
 import { SettingsModal } from './components/SettingsModal';
 import { DonateModal } from './components/DonateModal';
+import { CadenceLogo } from './components/CadenceLogo';
 import { ModulePlaceholder } from './components/ModulePlaceholder';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -597,8 +598,16 @@ export function App() {
 
   if (authChecking) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-500">
-        Loading Cadence...
+      <div className="h-screen flex flex-col items-center justify-center gap-4 bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-500">
+        <div className="relative w-14 h-14 rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-center shadow-lg animate-cadence-ring">
+          <CadenceLogo className="w-8 h-8 animate-cadence-float" />
+        </div>
+        <div className="w-36 h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+          <div className="h-full w-full cadence-skeleton rounded-full" />
+        </div>
+        <span className="font-medium text-zinc-500 dark:text-zinc-400 animate-pulse">
+          Loading Cadence…
+        </span>
       </div>
     );
   }
@@ -695,12 +704,21 @@ export function App() {
           onOpenDonate={() => setDonateModalOpen(true)}
         />
 
-        <div className="cadence-main-stage flex-1 flex min-w-0 min-h-0 overflow-hidden">
+        <div
+          key={activeModule}
+          className="cadence-main-stage flex-1 flex min-w-0 min-h-0 overflow-hidden animate-cadence-tab"
+        >
         <ErrorBoundary key={activeModule} onReset={() => setActiveModule('calendar')}>
         <Suspense
           fallback={
-            <div className="flex-1 flex items-center justify-center bg-white dark:bg-[#111113] text-xs text-zinc-400">
-              Loading module...
+            <div className="flex-1 p-5 sm:p-8 bg-white dark:bg-[#111113] space-y-4">
+              <div className="h-7 w-48 rounded-lg cadence-skeleton" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="h-28 rounded-2xl cadence-skeleton" />
+                <div className="h-28 rounded-2xl cadence-skeleton" />
+                <div className="h-28 rounded-2xl cadence-skeleton" />
+              </div>
+              <div className="h-64 rounded-2xl cadence-skeleton" />
             </div>
           }
         >
@@ -814,9 +832,9 @@ export function App() {
             type="button"
             aria-label="Close workspace menu"
             onClick={() => setWorkspaceMenuOpen(false)}
-            className="md:hidden fixed inset-0 z-40 bg-black/20"
+            className="md:hidden fixed inset-0 z-40 bg-black/25 animate-cadence-fade-in"
           />
-          <div className="md:hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 w-64 rounded-2xl border border-stone-200/90 dark:border-zinc-700/80 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-1">
+          <div className="md:hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 w-64 rounded-2xl border border-stone-200/90 dark:border-zinc-700/80 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-1 animate-cadence-pop">
             {[
               { id: 'crm' as ActiveModule, label: 'CRM', desc: 'Internship pipeline', icon: Briefcase },
               { id: 'scraper' as ActiveModule, label: 'Jobs', desc: 'Role scraper', icon: Search },

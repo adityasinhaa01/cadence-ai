@@ -360,10 +360,10 @@ export function LeftSidebar({
           <button
             type="button"
             aria-label="Close navigation menu"
-            className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] animate-cadence-fade-in"
             onClick={onCloseMobile}
           />
-          <div className="relative z-10 h-full">{renderFullContent(true)}</div>
+          <div className="relative z-10 h-full animate-cadence-drawer">{renderFullContent(true)}</div>
         </div>
       )}
     </>

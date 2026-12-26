@@ -98,6 +98,94 @@ body {
   animation: cadencePulseRing 4.5s ease-in-out infinite;
 }
 
+@keyframes cadenceDrawerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cadenceFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cadenceTabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cadencePopUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cadenceShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-cadence-drawer {
+  animation: cadenceDrawerIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-cadence-fade-in {
+  animation: cadenceFadeIn 0.2s ease-out both;
+}
+
+.animate-cadence-tab {
+  animation: cadenceTabEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-cadence-pop {
+  animation: cadencePopUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cadence-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(161, 161, 170, 0.1) 25%,
+    rgba(161, 161, 170, 0.22) 50%,
+    rgba(161, 161, 170, 0.1) 75%
+  );
+  background-size: 200% 100%;
+  animation: cadenceShimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cadence-float,
   .animate-cadence-fade-up,
