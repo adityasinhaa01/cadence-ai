@@ -5,7 +5,7 @@ from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from jobspy import scrape_jobs
 
-app = FastAPI(title="Cadence JobSpy Bridge", version="0.1.0")
+app = FastAPI(title="Cadence JobSpy Bridge", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -24,7 +24,7 @@ def clean_str(val: object, default: str = "") -> str:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "cadence-jobspy-bridge"}
+    return {"status": "ok", "service": "cadence-jobspy-bridge", "version": "0.2.0"}
 
 
 @app.get("/jobs/search")
@@ -33,25 +33,30 @@ def search_jobs(
     location: str = Query("India", description="Target location"),
     country: str = Query("India", description="country_indeed value"),
     job_type: Optional[str] = Query("internship", description="internship | fulltime"),
-    hours_old: int = Query(72, ge=1, le=720),
-    results_wanted: int = Query(20, ge=5, le=50),
+    hours_old: int = Query(168, ge=1, le=720),
+    results_wanted: int = Query(50, ge=5, le=100),
+    offset: int = Query(0, ge=0, le=500),
+    sites: Optional[str] = Query("indeed,google,naukri,glassdoor", description="Comma-separated sites"),
 ):
-    sites = ["indeed", "google", "naukri", "glassdoor"]
+    site_list = [s.strip() for s in (sites or "indeed,google,naukri,glassdoor").split(",") if s.strip()]
+    results: List[dict] = []
+    warnings: List[str] = []
+
     try:
         df = scrape_jobs(
-            site_name=sites,
+            site_name=site_list,
             search_term=q,
             google_search_term=f"{q} {location} jobs",
             location=location,
             results_wanted=results_wanted,
+            offset=offset,
             hours_old=hours_old,
             country_indeed=country,
             job_type=job_type if job_type in {"fulltime", "parttime", "internship", "contract"} else None,
         )
     except Exception as exc:
-        return {"jobs": [], "error": str(exc)}
+        return {"jobs": [], "total": 0, "error": str(exc), "warnings": [str(exc)]}
 
-    results: List[dict] = []
     if df is not None and not df.empty:
         for _, row in df.iterrows():
             title = clean_str(row.get("title"))
@@ -64,29 +69,39 @@ def search_jobs(
             if date_posted is not None and not (isinstance(date_posted, float) and math.isnan(date_posted)):
                 posted_iso = clean_str(date_posted)
             else:
-                posted_iso = datetime.now(timezone.utc).isoformat()
+                posted_iso = ""
 
             is_remote = bool(row.get("is_remote")) if row.get("is_remote") is not None else False
             loc = clean_str(row.get("location"), location)
             if is_remote and "remote" not in loc.lower():
                 loc = f"{loc} (Remote)"
 
-            skills = []
-            if is_remote:
-                skills.append("Remote")
-            if job_type:
-                skills.append(job_type.capitalize())
+            desc = clean_str(row.get("description"))[:6000]
+            min_amt = clean_str(row.get("min_amount"))
+            max_amt = clean_str(row.get("max_amount"))
+            curr = clean_str(row.get("currency"))
+            salary = ""
+            if min_amt or max_amt:
+                salary = f"{curr} {min_amt}-{max_amt}".strip()
 
             results.append(
                 {
+                    "sourceJobId": clean_str(row.get("id")),
                     "title": title,
                     "company": company,
                     "location": loc,
                     "url": job_url,
-                    "postedAt": posted_iso,
+                    "applyUrl": clean_str(row.get("job_url_direct")) or job_url,
+                    "description": desc,
+                    "salary": salary,
+                    "postedAt": posted_iso or datetime.now(timezone.utc).isoformat(),
                     "source": f"jobspy-{clean_str(row.get('site'), 'board')}",
-                    "skills": skills,
+                    "skills": [],
                 }
             )
 
-    return results
+    return {
+        "jobs": results,
+        "total": len(results),
+        "warnings": warnings,
+    }

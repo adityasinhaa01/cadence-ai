@@ -19,9 +19,14 @@ import type {
   ExamTopicStatus,
   HabitAlarmDTO,
   HabitDTO,
+  JobPreferencesDTO,
+  JobScanMode,
+  JobScanStatsDTO,
+  JobSourceDiagnosticDTO,
   MarketAnalysisReportDTO,
   MarketExperienceLevel,
   ReleaseAnnouncementDTO,
+  ResumeIntelligenceDTO,
   ScrapedJobDTO,
   StudySourceType,
   UserDTO,
@@ -360,9 +365,18 @@ export const api = {
   deleteApplication: (id: string) =>
     request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
 
-  getJobs: () =>
-    request<{
+  getJobs: (params?: { page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{
       jobs: ScrapedJobDTO[];
+      totalCount?: number;
+      totalStored?: number;
+      page?: number;
+      hasMore?: boolean;
+      scanStats?: JobScanStatsDTO | null;
       status?: {
         isRunning: boolean;
         currentSource: string;
@@ -370,18 +384,46 @@ export const api = {
         totalSources: number;
         newJobsFound: number;
       };
-    }>('/jobs'),
-  uploadResumeText: (text: string) =>
-    request<{ skills: string[]; resumeSkills: string; extractedBy: string }>(
-      '/jobs/resume',
+    }>(`/jobs${suffix}`);
+  },
+  getJobPreferences: () =>
+    request<{ preferences: JobPreferencesDTO; intelligence: ResumeIntelligenceDTO }>(
+      '/jobs/preferences'
+    ),
+  updateJobPreferences: (prefs: Partial<JobPreferencesDTO>) =>
+    request<{ preferences: JobPreferencesDTO; intelligence: ResumeIntelligenceDTO }>(
+      '/jobs/preferences',
       {
-        method: 'POST',
-        body: JSON.stringify({ text }),
+        method: 'PUT',
+        body: JSON.stringify(prefs),
       }
     ),
-  scrapeJobs: () =>
+  getJobSources: () =>
+    request<{
+      adapters: Array<{
+        id: string;
+        name: string;
+        status: string;
+        supportsPagination: boolean;
+        minMode: JobScanMode;
+      }>;
+      restricted: JobSourceDiagnosticDTO[];
+      diagnostics: JobSourceDiagnosticDTO[];
+    }>('/jobs/sources'),
+  uploadResumeText: (text: string) =>
+    request<{
+      skills: string[];
+      resumeSkills: string;
+      extractedBy: string;
+      intelligence?: ResumeIntelligenceDTO;
+    }>('/jobs/resume', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  scrapeJobs: (options?: { mode?: JobScanMode }) =>
     request<{
       started: boolean;
+      scanStats?: JobScanStatsDTO;
       status: {
         isRunning: boolean;
         currentSource: string;
@@ -389,7 +431,15 @@ export const api = {
         totalSources: number;
         newJobsFound: number;
       };
-    }>('/jobs/scrape', { method: 'POST' }),
+    }>('/jobs/scrape', {
+      method: 'POST',
+      body: JSON.stringify(options || {}),
+    }),
+  hideJob: (id: string, hidden = true) =>
+    request<{ ok: boolean }>(`/jobs/${id}/hide`, {
+      method: 'POST',
+      body: JSON.stringify({ hidden }),
+    }),
   stopScrape: () =>
     request<{ stopped: boolean }>('/jobs/scrape/stop', { method: 'POST' }),
   clearJobs: () =>

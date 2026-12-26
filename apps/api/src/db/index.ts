@@ -244,6 +244,51 @@ async function initPostgresDatabase(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_ai_conv_user_id ON ai_conversations(user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_id ON ai_messages(conversation_id);
+
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS source_job_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS canonical_url TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS apply_url TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS additional_sources_json TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS required_skills_json TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS preferred_skills_json TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS experience_level TEXT NOT NULL DEFAULT 'unknown';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS employment_type TEXT NOT NULL DEFAULT 'unknown';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS work_mode TEXT NOT NULL DEFAULT 'unknown';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT 'unknown';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS remote_eligibility TEXT NOT NULL DEFAULT 'unknown';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS salary TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS eligibility_status TEXT NOT NULL DEFAULT 'eligibility_unverified';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS match_explanation_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS hidden_by_user BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS first_seen_at TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS last_seen_at TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS last_verified_at TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE IF NOT EXISTS job_scans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      mode TEXT NOT NULL DEFAULT 'quick',
+      status TEXT NOT NULL DEFAULT 'running',
+      stats_json TEXT NOT NULL DEFAULT '{}',
+      started_at TEXT NOT NULL,
+      finished_at TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS ats_boards (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      company TEXT NOT NULL,
+      url TEXT NOT NULL,
+      active BOOLEAN NOT NULL DEFAULT true,
+      last_synced_at TEXT NOT NULL DEFAULT '',
+      last_status TEXT NOT NULL DEFAULT 'pending'
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
+    CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
   `);
 }
 
@@ -409,6 +454,29 @@ const SQLITE_SCHEMA_SQL = `
 
     CREATE INDEX IF NOT EXISTS idx_ai_conv_user_id ON ai_conversations(user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_id ON ai_messages(conversation_id);
+
+    CREATE TABLE IF NOT EXISTS job_scans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      mode TEXT NOT NULL DEFAULT 'quick',
+      status TEXT NOT NULL DEFAULT 'running',
+      stats_json TEXT NOT NULL DEFAULT '{}',
+      started_at TEXT NOT NULL,
+      finished_at TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS ats_boards (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      company TEXT NOT NULL,
+      url TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      last_synced_at TEXT NOT NULL DEFAULT '',
+      last_status TEXT NOT NULL DEFAULT 'pending'
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
 `;
 
 async function initTursoDatabase(): Promise<void> {
@@ -489,8 +557,33 @@ function initSqliteDatabase(): void {
   const jobCols = sqlite
     .prepare(`PRAGMA table_info(scraped_jobs)`)
     .all() as { name: string }[];
-  if (!jobCols.some((c) => c.name === 'posted_at')) {
-    sqlite.exec(`ALTER TABLE scraped_jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''`);
+  const jobMigrations: Array<[string, string]> = [
+    ['posted_at', `TEXT NOT NULL DEFAULT ''`],
+    ['source_job_id', `TEXT NOT NULL DEFAULT ''`],
+    ['canonical_url', `TEXT NOT NULL DEFAULT ''`],
+    ['apply_url', `TEXT NOT NULL DEFAULT ''`],
+    ['additional_sources_json', `TEXT NOT NULL DEFAULT '[]'`],
+    ['description', `TEXT NOT NULL DEFAULT ''`],
+    ['required_skills_json', `TEXT NOT NULL DEFAULT '[]'`],
+    ['preferred_skills_json', `TEXT NOT NULL DEFAULT '[]'`],
+    ['experience_level', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['employment_type', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['work_mode', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['country', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['remote_eligibility', `TEXT NOT NULL DEFAULT 'unknown'`],
+    ['salary', `TEXT NOT NULL DEFAULT ''`],
+    ['eligibility_status', `TEXT NOT NULL DEFAULT 'eligibility_unverified'`],
+    ['match_explanation_json', `TEXT NOT NULL DEFAULT '{}'`],
+    ['is_active', `INTEGER NOT NULL DEFAULT 1`],
+    ['hidden_by_user', `INTEGER NOT NULL DEFAULT 0`],
+    ['first_seen_at', `TEXT NOT NULL DEFAULT ''`],
+    ['last_seen_at', `TEXT NOT NULL DEFAULT ''`],
+    ['last_verified_at', `TEXT NOT NULL DEFAULT ''`],
+  ];
+  for (const [col, def] of jobMigrations) {
+    if (!jobCols.some((c) => c.name === col)) {
+      sqlite.exec(`ALTER TABLE scraped_jobs ADD COLUMN ${col} ${def}`);
+    }
   }
 
   const settingsCols = sqlite

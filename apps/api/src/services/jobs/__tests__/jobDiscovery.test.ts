@@ -1,0 +1,208 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isSafePublicUrl } from '../adapters.js';
+import { canonicalizeJobUrl, normalizeAndScoreJob } from '../matcher.js';
+import {
+  DEFAULT_JOB_PREFERENCES,
+  extractSkillsFromText,
+  generateSearchQueries,
+  normalizeSkillList,
+} from '../resumeIntelligence.js';
+
+const tmpDbPath = path.join(os.tmpdir(), `cadence-jobs-test-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.db`);
+process.env.DATABASE_URL = tmpDbPath;
+delete process.env.TURSO_DATABASE_URL;
+delete process.env.TURSO_AUTH_TOKEN;
+
+let dbModule: typeof import('../../../db/index.js');
+let schemaModule: typeof import('../../../db/schema.js');
+let pipelineModule: typeof import('../pipeline.js');
+
+describe('Cadence Job Discovery Engine', () => {
+  const userId = `usr-jobs-test-${Date.now()}`;
+
+  beforeAll(async () => {
+    dbModule = await import('../../../db/index.js');
+    schemaModule = await import('../../../db/schema.js');
+    pipelineModule = await import('../pipeline.js');
+
+    await dbModule.initDatabase();
+    const now = new Date().toISOString();
+    await dbModule.db
+      .insert(schemaModule.users)
+      .values({
+        id: userId,
+        name: 'Job Tester',
+        email: `jobtester-${Date.now()}@test.local`,
+        passwordHash: 'hash',
+        initials: 'JT',
+        role: 'user',
+        createdAt: now,
+      })
+      .onConflictDoNothing();
+  });
+
+  afterAll(() => {
+    try {
+      if (fs.existsSync(tmpDbPath)) fs.unlinkSync(tmpDbPath);
+    } catch {
+      // ignore
+    }
+  });
+
+  it('normalizes skill aliases and separates demonstrated vs inferred skills', () => {
+    const res = normalizeSkillList(['NodeJS', 'Postgres', 'JS', 'RESTful services', 'MERN']);
+    expect(res.demonstrated).toEqual(
+      expect.arrayContaining(['Node.js', 'PostgreSQL', 'JavaScript', 'REST APIs'])
+    );
+    expect(res.inferred).toEqual(expect.arrayContaining(['MongoDB', 'Express', 'React']));
+  });
+
+  it('generates broad role queries instead of restrictive single-AND queries', () => {
+    const queries = generateSearchQueries(
+      ['Software Engineering', 'Backend Development'],
+      DEFAULT_JOB_PREFERENCES
+    );
+    expect(queries.length).toBeGreaterThanOrEqual(4);
+    expect(queries).toContain('Software Engineer Intern');
+    expect(queries).toContain('Backend Developer Intern');
+  });
+
+  it('extracts skills from full job descriptions even when title has no skill tokens', () => {
+    const resume = {
+      hash: 'h1',
+      demonstratedSkills: ['TypeScript', 'Node.js', 'PostgreSQL', 'React'],
+      inferredSkills: ['JavaScript'],
+      normalizedSkills: ['TypeScript', 'Node.js', 'PostgreSQL', 'React', 'JavaScript'],
+      roleFamilies: ['Software Engineering', 'Backend Development'],
+      experienceLevel: 'fresher_0_1',
+      graduationYear: '2026',
+      generatedQueries: ['Software Engineer Intern'],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const job = normalizeAndScoreJob(
+      {
+        sourceJobId: 'gh-123',
+        company: 'Stripe',
+        role: 'Software Engineer, New Grad',
+        location: 'Bengaluru, India',
+        source: 'greenhouse-ats',
+        url: 'https://boards.greenhouse.io/stripe/jobs/123?utm_source=linkedin',
+        description:
+          'Build scalable backend services using TypeScript, Node.js, and PostgreSQL. Experience with React is a plus.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    );
+
+    expect(job).not.toBeNull();
+    expect(job!.canonicalUrl).toBe('https://boards.greenhouse.io/stripe/jobs/123');
+    expect(job!.matchExplanation.matchingSkills).toEqual(
+      expect.arrayContaining(['TypeScript', 'Node.js', 'PostgreSQL', 'React'])
+    );
+    expect(job!.eligibilityStatus).toBe('strong_match');
+  });
+
+  it('does not assume US-only remote jobs accept applicants from India', () => {
+    const resume = {
+      hash: 'h1',
+      demonstratedSkills: ['TypeScript', 'Node.js'],
+      inferredSkills: [],
+      normalizedSkills: ['TypeScript', 'Node.js'],
+      roleFamilies: ['Backend Development'],
+      experienceLevel: 'fresher_0_1',
+      graduationYear: '2026',
+      generatedQueries: ['Backend Developer'],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const usRemote = normalizeAndScoreJob(
+      {
+        company: 'US Startup',
+        role: 'Backend Developer',
+        location: 'Remote (US Only)',
+        source: 'remotive',
+        url: 'https://example.com/jobs/us-only',
+        description: 'Must be authorized to work in the United States. US only.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    );
+    expect(usRemote?.matchExplanation.geographicEligibility).toContain('Restricted remote region');
+  });
+
+  it('deduplicates across sources, merges source metadata, and paginates beyond 20 jobs', async () => {
+    const resume = {
+      hash: 'h1',
+      demonstratedSkills: ['TypeScript', 'Node.js', 'Python'],
+      inferredSkills: [],
+      normalizedSkills: ['TypeScript', 'Node.js', 'Python'],
+      roleFamilies: ['Software Engineering'],
+      experienceLevel: 'fresher_0_1',
+      graduationYear: '2026',
+      generatedQueries: ['Software Engineer Intern'],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const batch = Array.from({ length: 30 }, (_, idx) =>
+      normalizeAndScoreJob(
+        {
+          sourceJobId: `id-${idx}`,
+          company: `Company ${idx}`,
+          role: 'Software Engineer Intern',
+          location: 'Bengaluru, India',
+          source: 'greenhouse-ats',
+          url: `https://example.com/jobs/${idx}`,
+          description: 'Work with TypeScript and Node.js backend APIs.',
+        },
+        resume,
+        DEFAULT_JOB_PREFERENCES
+      )!
+    );
+
+    // Add duplicate of job #0 from another source with tracking params
+    batch.push(
+      normalizeAndScoreJob(
+        {
+          sourceJobId: `id-0`,
+          company: 'Company 0',
+          role: 'Software Engineer Intern',
+          location: 'Bengaluru, India',
+          source: 'linkedin',
+          url: 'https://example.com/jobs/0?utm_source=feed',
+          description: 'Work with TypeScript and Node.js backend APIs and Python.',
+        },
+        resume,
+        DEFAULT_JOB_PREFERENCES
+      )!
+    );
+
+    const first = await pipelineModule.deduplicateAndPersistBatch(userId, batch);
+    expect(first.inserted).toBe(30);
+    expect(first.merged).toBe(1);
+
+    // Pagination beyond 20
+    const page1 = await pipelineModule.queryUserJobs(userId, { page: 1, limit: 20 });
+    const page2 = await pipelineModule.queryUserJobs(userId, { page: 2, limit: 20 });
+    expect(page1.totalCount).toBe(30);
+    expect(page1.jobs.length).toBe(20);
+    expect(page1.hasMore).toBe(true);
+    expect(page2.jobs.length).toBe(10);
+    expect(page2.hasMore).toBe(false);
+  });
+
+  it('blocks SSRF internal/metadata URLs and canonicalizes tracking params', () => {
+    expect(isSafePublicUrl('http://127.0.0.1:8000/secret')).toBe(false);
+    expect(isSafePublicUrl('http://169.254.169.254/latest/meta-data')).toBe(false);
+    expect(isSafePublicUrl('https://boards.greenhouse.io/stripe')).toBe(true);
+    expect(canonicalizeJobUrl('https://example.com/job/1/?utm_source=x&ref=y#top')).toBe(
+      'https://example.com/job/1'
+    );
+    expect(extractSkillsFromText('Seeking Postgres + NodeJS + K8s').all).toEqual(
+      expect.arrayContaining(['PostgreSQL', 'Node.js', 'Kubernetes'])
+    );
+  });
+});

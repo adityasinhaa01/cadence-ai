@@ -212,6 +212,7 @@ describe('Cadence AI Assistant Comprehensive Suite', () => {
       'get_crm_applications',
       'update_application_status',
       'search_jobs',
+      'trigger_job_scan',
       'save_job_to_crm',
       'get_market_insights',
       'get_user_profile_and_resume',

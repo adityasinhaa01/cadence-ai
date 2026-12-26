@@ -170,6 +170,47 @@ const sqliteScrapedJobs = sqliteTable('scraped_jobs', {
     .default(false),
   postedAt: text('posted_at').notNull().default(''),
   scrapedAt: text('scraped_at').notNull(),
+  sourceJobId: text('source_job_id').notNull().default(''),
+  canonicalUrl: text('canonical_url').notNull().default(''),
+  applyUrl: text('apply_url').notNull().default(''),
+  additionalSourcesJson: text('additional_sources_json').notNull().default('[]'),
+  description: text('description').notNull().default(''),
+  requiredSkillsJson: text('required_skills_json').notNull().default('[]'),
+  preferredSkillsJson: text('preferred_skills_json').notNull().default('[]'),
+  experienceLevel: text('experience_level').notNull().default('unknown'),
+  employmentType: text('employment_type').notNull().default('unknown'),
+  workMode: text('work_mode').notNull().default('unknown'),
+  country: text('country').notNull().default('unknown'),
+  remoteEligibility: text('remote_eligibility').notNull().default('unknown'),
+  salary: text('salary').notNull().default(''),
+  eligibilityStatus: text('eligibility_status').notNull().default('eligibility_unverified'),
+  matchExplanationJson: text('match_explanation_json').notNull().default('{}'),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  hiddenByUser: integer('hidden_by_user', { mode: 'boolean' }).notNull().default(false),
+  firstSeenAt: text('first_seen_at').notNull().default(''),
+  lastSeenAt: text('last_seen_at').notNull().default(''),
+  lastVerifiedAt: text('last_verified_at').notNull().default(''),
+});
+
+const sqliteJobScans = sqliteTable('job_scans', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  mode: text('mode').notNull().default('quick'),
+  status: text('status').notNull().default('running'),
+  statsJson: text('stats_json').notNull().default('{}'),
+  startedAt: text('started_at').notNull(),
+  finishedAt: text('finished_at').notNull().default(''),
+});
+
+const sqliteAtsBoards = sqliteTable('ats_boards', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull(),
+  slug: text('slug').notNull(),
+  company: text('company').notNull(),
+  url: text('url').notNull(),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  lastSyncedAt: text('last_synced_at').notNull().default(''),
+  lastStatus: text('last_status').notNull().default('pending'),
 });
 
 const sqliteAiConversations = sqliteTable('ai_conversations', {
@@ -339,6 +380,47 @@ const pgScrapedJobs = pgTable('scraped_jobs', {
   scheduledApply: pgBoolean('scheduled_apply').notNull().default(false),
   postedAt: pgText('posted_at').notNull().default(''),
   scrapedAt: pgText('scraped_at').notNull(),
+  sourceJobId: pgText('source_job_id').notNull().default(''),
+  canonicalUrl: pgText('canonical_url').notNull().default(''),
+  applyUrl: pgText('apply_url').notNull().default(''),
+  additionalSourcesJson: pgText('additional_sources_json').notNull().default('[]'),
+  description: pgText('description').notNull().default(''),
+  requiredSkillsJson: pgText('required_skills_json').notNull().default('[]'),
+  preferredSkillsJson: pgText('preferred_skills_json').notNull().default('[]'),
+  experienceLevel: pgText('experience_level').notNull().default('unknown'),
+  employmentType: pgText('employment_type').notNull().default('unknown'),
+  workMode: pgText('work_mode').notNull().default('unknown'),
+  country: pgText('country').notNull().default('unknown'),
+  remoteEligibility: pgText('remote_eligibility').notNull().default('unknown'),
+  salary: pgText('salary').notNull().default(''),
+  eligibilityStatus: pgText('eligibility_status').notNull().default('eligibility_unverified'),
+  matchExplanationJson: pgText('match_explanation_json').notNull().default('{}'),
+  isActive: pgBoolean('is_active').notNull().default(true),
+  hiddenByUser: pgBoolean('hidden_by_user').notNull().default(false),
+  firstSeenAt: pgText('first_seen_at').notNull().default(''),
+  lastSeenAt: pgText('last_seen_at').notNull().default(''),
+  lastVerifiedAt: pgText('last_verified_at').notNull().default(''),
+});
+
+const pgJobScans = pgTable('job_scans', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  mode: pgText('mode').notNull().default('quick'),
+  status: pgText('status').notNull().default('running'),
+  statsJson: pgText('stats_json').notNull().default('{}'),
+  startedAt: pgText('started_at').notNull(),
+  finishedAt: pgText('finished_at').notNull().default(''),
+});
+
+const pgAtsBoards = pgTable('ats_boards', {
+  id: pgText('id').primaryKey(),
+  provider: pgText('provider').notNull(),
+  slug: pgText('slug').notNull(),
+  company: pgText('company').notNull(),
+  url: pgText('url').notNull(),
+  active: pgBoolean('active').notNull().default(true),
+  lastSyncedAt: pgText('last_synced_at').notNull().default(''),
+  lastStatus: pgText('last_status').notNull().default('pending'),
 });
 
 const pgAiConversations = pgTable('ai_conversations', {
@@ -375,5 +457,7 @@ export const examTopics = (isPostgres ? pgExamTopics : sqliteExamTopics) as unkn
 export const habits = (isPostgres ? pgHabits : sqliteHabits) as unknown as typeof sqliteHabits;
 export const applications = (isPostgres ? pgApplications : sqliteApplications) as unknown as typeof sqliteApplications;
 export const scrapedJobs = (isPostgres ? pgScrapedJobs : sqliteScrapedJobs) as unknown as typeof sqliteScrapedJobs;
+export const jobScans = (isPostgres ? pgJobScans : sqliteJobScans) as unknown as typeof sqliteJobScans;
+export const atsBoards = (isPostgres ? pgAtsBoards : sqliteAtsBoards) as unknown as typeof sqliteAtsBoards;
 export const aiConversations = (isPostgres ? pgAiConversations : sqliteAiConversations) as unknown as typeof sqliteAiConversations;
 export const aiMessages = (isPostgres ? pgAiMessages : sqliteAiMessages) as unknown as typeof sqliteAiMessages;

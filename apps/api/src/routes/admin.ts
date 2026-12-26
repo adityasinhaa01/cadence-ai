@@ -23,6 +23,7 @@ import {
   settings,
   users,
 } from '../db/schema.js';
+import { rowToScrapedJobDTO } from '../services/jobs/pipeline.js';
 import { getUserSettingsDTO, requireAdmin } from '../services/auth.js';
 
 function parsePlannedBlocks(raw: string): ExamPlannedBlockDTO[] {
@@ -240,7 +241,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         ...a,
         stage: a.stage as AdminUserDetailDTO['applications'][number]['stage'],
       })),
-      scrapedJobs: uJobs,
+      scrapedJobs: uJobs.map(rowToScrapedJobDTO),
     };
 
     return detail;

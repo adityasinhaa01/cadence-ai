@@ -24,6 +24,7 @@ import {
   fetchLeetCodeAnalytics,
   runHabitVerificationAndAlarmCheck,
 } from '../verifiers.js';
+import { queryUserJobs, startJobDiscoveryScan } from '../jobs/pipeline.js';
 import type { AiToolDeclaration } from './provider.js';
 
 export interface ToolExecutionContext {
@@ -929,65 +930,79 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
   {
     declaration: {
       name: 'search_jobs',
-      description: 'Search and filter scraped job/internship listings in the user database.',
+      description:
+        'Search, filter, and paginate the persistent job discovery index with skill, location, eligibility, and posting-age filters.',
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Role, skill, or company keyword' },
+          query: { type: 'string', description: 'Role, company, or keyword' },
+          skill: { type: 'string', description: 'Required or preferred skill filter (e.g. Node.js, PostgreSQL)' },
           location: { type: 'string', description: 'Location filter (e.g. India, Remote)' },
+          eligibility: {
+            type: 'string',
+            enum: ['all', 'strong_match', 'good_match', 'stretch', 'eligibility_unverified'],
+            description: 'Filter by eligibility classification',
+          },
+          workMode: { type: 'string', enum: ['all', 'remote', 'hybrid', 'onsite'], description: 'Work mode filter' },
+          maxAgeDays: { type: 'number', description: 'Max posting age in days (e.g. 1 for last 24h)' },
           fresherOnly: { type: 'boolean', description: 'Only fresher/intern roles' },
-          limit: { type: 'number', description: 'Max results (default 8, max 20)' },
+          page: { type: 'number', description: 'Page number (default 1)' },
+          limit: { type: 'number', description: 'Results per page (default 15, max 50)' },
         },
       },
     },
-    statusLabel: 'Analyzing available job listings...',
+    statusLabel: 'Searching job discovery index...',
     readOnly: true,
     execute: async (args, ctx) => {
       const schema = z.object({
         query: z.string().optional(),
+        skill: z.string().optional(),
         location: z.string().optional(),
+        eligibility: z
+          .enum(['all', 'strong_match', 'good_match', 'stretch', 'eligibility_unverified'])
+          .optional(),
+        workMode: z.enum(['all', 'remote', 'hybrid', 'onsite']).optional(),
+        maxAgeDays: z.number().min(1).max(365).optional(),
         fresherOnly: z.boolean().optional(),
-        limit: z.number().min(1).max(20).default(8),
+        page: z.number().min(1).default(1),
+        limit: z.number().min(1).max(50).default(15),
       });
       const parsed = schema.parse(args);
-      const jobs = await db
-        .select()
-        .from(scrapedJobs)
-        .where(eq(scrapedJobs.userId, ctx.userId))
-        .orderBy(desc(scrapedJobs.matchScore));
-
-      const q = (parsed.query || '').trim().toLowerCase();
-      const loc = (parsed.location || '').trim().toLowerCase();
-
-      const matched = jobs.filter((j) => {
-        if (parsed.fresherOnly && !j.isFresherFriendly) return false;
-        if (loc && !j.location.toLowerCase().includes(loc)) return false;
-        if (q) {
-          const hay = `${j.company} ${j.role} ${j.tags} ${j.location}`.toLowerCase();
-          return q.split(/\s+/).every((tok) => hay.includes(tok));
-        }
-        return true;
+      const combinedQuery = [parsed.query, parsed.location].filter(Boolean).join(' ').trim();
+      const res = await queryUserJobs(ctx.userId, {
+        q: combinedQuery || undefined,
+        skill: parsed.skill,
+        eligibility: parsed.eligibility || 'all',
+        workMode: parsed.workMode || 'all',
+        maxAgeDays: parsed.maxAgeDays,
+        page: parsed.page,
+        limit: parsed.limit,
+        sortBy: 'match',
       });
 
-      const slice = matched.slice(0, parsed.limit);
-      const newestScrapedAt = slice[0]?.scrapedAt || jobs[0]?.scrapedAt || null;
+      const slice = parsed.fresherOnly
+        ? res.jobs.filter((j) => j.isFresherFriendly)
+        : res.jobs;
+      const newestScrapedAt = slice[0]?.scrapedAt || null;
 
       const card: AiActionCardDTO = {
         id: `card-${crypto.randomUUID().slice(0, 8)}`,
         type: 'job_list',
-        title: `Matched Jobs (${slice.length} of ${matched.length})`,
+        title: `Matched Jobs (Page ${res.page}: ${slice.length} of ${res.totalCount} total)`,
         subtitle: newestScrapedAt
           ? `Freshness: ${new Date(newestScrapedAt).toLocaleDateString()}`
-          : 'No scraped jobs yet',
-        items: slice.map((j) => ({
+          : 'No jobs indexed yet',
+        items: slice.slice(0, 10).map((j) => ({
           id: j.id,
           company: j.company,
           role: j.role,
           location: j.location,
           matchScore: j.matchScore,
+          eligibilityStatus: j.eligibilityStatus,
           tags: j.tags,
           url: j.url,
           savedToCrm: j.savedToCrm,
+          postedAt: j.postedAt,
           scrapedAt: j.scrapedAt,
         })),
         action: { label: 'Open Job Scraper', module: 'scraper' },
@@ -995,19 +1010,57 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
 
       return {
         ok: true,
-        summary: `Found ${matched.length} matching job(s) (showing top ${slice.length}).`,
+        summary: `Found ${res.totalCount} matching job(s) (${res.totalStored} total in index; showing page ${res.page} with ${slice.length} results, hasMore=${res.hasMore}).`,
         data: {
-          totalScraped: jobs.length,
-          matchedCount: matched.length,
+          totalStored: res.totalStored,
+          totalMatching: res.totalCount,
+          page: res.page,
+          hasMore: res.hasMore,
           newestScrapedAt,
           jobs: slice.map((j) => ({
-            ...j,
-            role: sanitizeUntrustedData(j.role, 200),
+            id: j.id,
             company: sanitizeUntrustedData(j.company, 120),
+            role: sanitizeUntrustedData(j.role, 200),
+            location: j.location,
+            workMode: j.workMode,
+            eligibilityStatus: j.eligibilityStatus,
+            matchScore: j.matchScore,
+            matchExplanation: j.matchExplanation,
             tags: sanitizeUntrustedData(j.tags, 300),
+            postedAt: j.postedAt,
+            scrapedAt: j.scrapedAt,
+            url: j.url,
+            savedToCrm: j.savedToCrm,
           })),
         },
         cards: slice.length > 0 ? [card] : [],
+      };
+    },
+  },
+
+  {
+    declaration: {
+      name: 'trigger_job_scan',
+      description: 'Start a background resume-driven job discovery scan (quick, deep, or comprehensive).',
+      parameters: {
+        type: 'object',
+        properties: {
+          mode: { type: 'string', enum: ['quick', 'deep', 'comprehensive'], description: 'Scan depth (default quick)' },
+        },
+      },
+    },
+    statusLabel: 'Starting resume-driven job scan...',
+    execute: async (args, ctx) => {
+      const schema = z.object({
+        mode: z.enum(['quick', 'deep', 'comprehensive']).default('quick'),
+      });
+      const { mode } = schema.parse(args);
+      const scanStats = await startJobDiscoveryScan({ userId: ctx.userId, mode });
+      return {
+        ok: true,
+        summary: `Started ${mode} job discovery scan across ${scanStats.totalSources} sources.`,
+        data: { scanStats },
+        mutatedModules: ['scraper'],
       };
     },
   },

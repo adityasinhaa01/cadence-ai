@@ -345,6 +345,22 @@ export const UpdateApplicationSchema = z.object({
   notes: z.string().max(2000).optional(),
 });
 
+export type JobScanMode = 'quick' | 'deep' | 'comprehensive';
+
+export type JobEligibilityStatus =
+  | 'strong_match'
+  | 'good_match'
+  | 'stretch'
+  | 'eligibility_unverified'
+  | 'ineligible';
+
+export type RemoteEligibility =
+  | 'remote_worldwide'
+  | 'remote_country'
+  | 'remote_region'
+  | 'onsite_hybrid'
+  | 'unknown';
+
 export interface ScrapedJobDTO {
   id: string;
   company: string;
@@ -359,6 +375,113 @@ export interface ScrapedJobDTO {
   scheduledApply: boolean;
   postedAt: string;
   scrapedAt: string;
+  // Extended normalized job discovery fields
+  sourceJobId?: string;
+  canonicalUrl?: string;
+  applyUrl?: string;
+  additionalSources?: string[];
+  description?: string;
+  requiredSkills?: string[];
+  preferredSkills?: string[];
+  experienceLevel?: string;
+  employmentType?: string;
+  workMode?: string;
+  country?: string;
+  remoteEligibility?: RemoteEligibility;
+  salary?: string;
+  eligibilityStatus?: JobEligibilityStatus;
+  matchExplanation?: {
+    matchingSkills: string[];
+    missingRequired: string[];
+    missingPreferred: string[];
+    experienceAlignment: string;
+    geographicEligibility: string;
+    reason: string;
+  };
+  isActive?: boolean;
+  hiddenByUser?: boolean;
+  firstSeenAt?: string;
+  lastSeenAt?: string;
+  lastVerifiedAt?: string;
+}
+
+export interface JobPreferencesDTO {
+  preferredCountries: string[];
+  preferredCities: string[];
+  workModes: Array<'remote' | 'hybrid' | 'onsite'>;
+  employmentTypes: Array<'internship' | 'fulltime'>;
+  minExperienceYears: number;
+  maxExperienceYears: number;
+  graduationYear: string;
+  openToRelocation: boolean;
+  careerTracks: string[];
+  maxPostingAgeDays: number;
+  scanMode: JobScanMode;
+  autoScanInterval: 'manual' | '6h' | '12h' | '24h';
+  firecrawlCreditBudget: number;
+  weights: {
+    requiredSkills: number;
+    experienceEducation: number;
+    targetRole: number;
+    projectRelevance: number;
+    locationEligibility: number;
+    preferredSkills: number;
+  };
+}
+
+export interface JobSourceDiagnosticDTO {
+  sourceId: string;
+  sourceName: string;
+  status: 'working' | 'restricted' | 'unsupported' | 'credential_required' | 'unavailable' | 'running';
+  queriesExecuted: number;
+  rawResults: number;
+  uniqueResults: number;
+  relevantResults: number;
+  error?: string;
+  lastSuccessfulScanAt?: string | null;
+}
+
+export interface JobScanStatsDTO {
+  scanId: string;
+  mode: JobScanMode;
+  isRunning: boolean;
+  currentSource: string;
+  sourcesDone: number;
+  totalSources: number;
+  queriesExecuted: number;
+  rawDiscovered: number;
+  duplicatesMerged: number;
+  rejectedByEligibility: number;
+  relevantUnique: number;
+  newJobsFound: number;
+  sourceFailures: number;
+  elapsedMs: number;
+  startedAt: string | null;
+  finishedAt?: string | null;
+  diagnostics: JobSourceDiagnosticDTO[];
+}
+
+export interface AtsBoardDTO {
+  id: string;
+  provider: 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters';
+  slug: string;
+  company: string;
+  url: string;
+  active: boolean;
+  lastSyncedAt?: string;
+  lastStatus?: string;
+}
+
+export interface ResumeIntelligenceDTO {
+  hash: string;
+  demonstratedSkills: string[];
+  inferredSkills: string[];
+  normalizedSkills: string[];
+  roleFamilies: string[];
+  experienceLevel: string;
+  graduationYear: string;
+  generatedQueries: string[];
+  updatedAt: string;
 }
 
 // --- Multi-User Auth ---
