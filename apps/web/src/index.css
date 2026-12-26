@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --accent-color: #0d9488;
+  --accent-color: #059669;
   --bg-app: #f7f8fa;
   --bg-sidebar: #f3f4f6;
   --bg-surface: #ffffff;
@@ -17,14 +17,14 @@
 }
 
 .dark {
-  --bg-app: #141414;
-  --bg-sidebar: #171717;
-  --bg-surface: #1c1c1c;
-  --bg-elevated: #242424;
-  --border-subtle: #2d2d2d;
-  --text-primary: #e8e8e8;
-  --text-secondary: #a3a3a3;
-  --text-muted: #737373;
+  --bg-app: #111113;
+  --bg-sidebar: #0c0c0e;
+  --bg-surface: #161618;
+  --bg-elevated: #27272a;
+  --border-subtle: #27272a;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
 }
 
 .font-editorial {
