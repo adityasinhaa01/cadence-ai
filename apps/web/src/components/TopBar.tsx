@@ -16,7 +16,7 @@ const RELEASES_URL =
   'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
 
 interface TopBarProps {
-  onQuickAdd: (text: string) => Promise<void>;
+  onQuickAdd: (text: string) => Promise<string | void>;
   onOpenNewEvent: () => void;
   onOpenSettings: () => void;
   onOpenDonate?: () => void;
@@ -43,14 +43,29 @@ export function TopBar({
   const [quickText, setQuickText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [quickFeedback, setQuickFeedback] = useState<{
+    type: 'ok' | 'err';
+    msg: string;
+  } | null>(null);
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = quickText.trim();
     if (!trimmed || submitting) return;
     setSubmitting(true);
+    setQuickFeedback(null);
     try {
-      await onQuickAdd(trimmed);
+      const msg = await onQuickAdd(trimmed);
       setQuickText('');
+      if (msg) {
+        setQuickFeedback({ type: 'ok', msg });
+        setTimeout(() => setQuickFeedback(null), 5000);
+      }
+    } catch (err) {
+      setQuickFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Quick Add failed',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -77,33 +92,46 @@ export function TopBar({
       </div>
 
       {/* Quiet Quick-Add Command Bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="hidden md:flex flex-1 max-w-xl items-center gap-2.5 bg-[#FAF9F7] dark:bg-zinc-900/90 border border-stone-200/90 dark:border-zinc-800 rounded-lg px-3 py-1.5 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition"
-      >
-        <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-        <label htmlFor="quick-add-input" className="sr-only">
-          Quick add calendar event
-        </label>
-        <input
-          id="quick-add-input"
-          type="text"
-          value={quickText}
-          onChange={(e) => setQuickText(e.target.value)}
-          placeholder='Quick add: "OS revision 2 hrs tomorrow evening"'
-          className="w-full bg-transparent text-[13px] rounded text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400/50"
-          disabled={submitting}
-        />
-        {quickText.trim() && (
-          <button
-            type="submit"
+      <div className="hidden md:flex flex-1 max-w-xl relative">
+        <form
+          onSubmit={handleSubmit}
+          className="w-full flex items-center gap-2.5 bg-[#FAF9F7] dark:bg-zinc-900/90 border border-stone-200/90 dark:border-zinc-800 rounded-lg px-3 py-1.5 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition"
+        >
+          <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <label htmlFor="quick-add-input" className="sr-only">
+            Quick add calendar event
+          </label>
+          <input
+            id="quick-add-input"
+            type="text"
+            value={quickText}
+            onChange={(e) => setQuickText(e.target.value)}
+            placeholder='Add an event or paste a full study schedule…'
+            className="w-full bg-transparent text-[13px] rounded text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400/50"
             disabled={submitting}
-            className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 cursor-pointer shrink-0"
+          />
+          {quickText.trim() && (
+            <button
+              type="submit"
+              disabled={submitting}
+              className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 cursor-pointer shrink-0"
+            >
+              {submitting ? 'Adding…' : 'Add'}
+            </button>
+          )}
+        </form>
+        {quickFeedback && (
+          <div
+            className={`absolute left-0 right-0 top-full mt-1.5 z-50 px-3 py-1.5 rounded-lg text-[11px] font-medium shadow-lg border ${
+              quickFeedback.type === 'ok'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-zinc-900 dark:text-emerald-300 dark:border-emerald-500/30'
+                : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-zinc-900 dark:text-rose-300 dark:border-rose-500/30'
+            }`}
           >
-            {submitting ? 'Adding…' : 'Add'}
-          </button>
+            {quickFeedback.msg}
+          </div>
         )}
-      </form>
+      </div>
 
       {/* Right Actions */}
       <div className="flex items-center gap-2">

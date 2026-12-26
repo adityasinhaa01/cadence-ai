@@ -4,7 +4,7 @@ import { and, eq, gte, lte } from 'drizzle-orm';
 import { CreateEventSchema, QuickAddSchema, UpdateEventSchema } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { calendars, events, examPlans } from '../db/schema.js';
-import { parseQuickAddWithGemini } from '../services/gemini.js';
+import { parseQuickAddBatchWithGemini } from '../services/gemini.js';
 import { requireUser, resolveUserCalendarId } from '../services/auth.js';
 
 const CAL_TYPE_MAP: Record<string, string> = {
@@ -82,39 +82,101 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
 
-    const parsedEvent = await parseQuickAddWithGemini(
+    const parsedEvents = await parseQuickAddBatchWithGemini(
       parsed.data.text,
       parsed.data.referenceDate,
       user.id
     );
-    const preferredType = CAL_TYPE_MAP[parsedEvent.calendarId] || 'personal';
-    const userCalendarId = await resolveUserCalendarId(user.id, preferredType);
+
+    const existingCalendars = await db
+      .select()
+      .from(calendars)
+      .where(eq(calendars.userId, user.id));
+    const existingEvents = await db
+      .select({
+        title: events.title,
+        startTime: events.startTime,
+        endTime: events.endTime,
+      })
+      .from(events)
+      .where(eq(events.userId, user.id));
+
+    const existingKeySet = new Set(
+      existingEvents.map((e) => `${e.title.trim().toLowerCase()}|${e.startTime}|${e.endTime}`)
+    );
+    const subjectCalendarMap = new Map<string, string>();
+    for (const cal of existingCalendars) {
+      subjectCalendarMap.set(cal.name.trim().toLowerCase(), cal.id);
+    }
 
     const now = new Date().toISOString();
-    const row = {
-      id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-      userId: user.id,
-      calendarId: userCalendarId,
-      title: parsedEvent.title,
-      description:
-        parsedEvent.description ||
-        (parsedEvent.generatedBy === 'gemini'
-          ? 'Added via Gemini NLP Quick Add'
-          : 'Added via Quick Add'),
-      startTime: parsedEvent.startTime,
-      endTime: parsedEvent.endTime,
-      allDay: false,
-      status: 'scheduled',
-      sourceModule: parsedEvent.sourceModule,
-      metadataJson: JSON.stringify({ generatedBy: parsedEvent.generatedBy }),
-      createdAt: now,
-      updatedAt: now,
-    };
+    const created: Array<typeof events.$inferInsert> = [];
+    let skippedDuplicates = 0;
 
-    await db.insert(events).values(row);
-    return reply
-      .status(201)
-      .send({ event: row, generatedBy: parsedEvent.generatedBy });
+    for (const parsedEvent of parsedEvents) {
+      const dedupeKey = `${parsedEvent.title.trim().toLowerCase()}|${parsedEvent.startTime}|${parsedEvent.endTime}`;
+      if (existingKeySet.has(dedupeKey)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingKeySet.add(dedupeKey);
+
+      let targetCalendarId: string;
+      if (parsedEvent.subjectName && parsedEvent.subjectColor) {
+        const subKey = parsedEvent.subjectName.trim().toLowerCase();
+        const existingSubCalId = subjectCalendarMap.get(subKey);
+        if (existingSubCalId) {
+          targetCalendarId = existingSubCalId;
+        } else {
+          const newCalId = `cal-${crypto.randomUUID().slice(0, 8)}`;
+          await db.insert(calendars).values({
+            id: newCalId,
+            userId: user.id,
+            name: parsedEvent.subjectName.trim(),
+            color: parsedEvent.subjectColor,
+            type: 'exam',
+            isVisible: true,
+            createdAt: now,
+          });
+          subjectCalendarMap.set(subKey, newCalId);
+          targetCalendarId = newCalId;
+        }
+      } else {
+        const preferredType = CAL_TYPE_MAP[parsedEvent.calendarId] || 'personal';
+        targetCalendarId = await resolveUserCalendarId(user.id, preferredType);
+      }
+
+      const row: typeof events.$inferInsert = {
+        id: `evt-${crypto.randomUUID().slice(0, 8)}`,
+        userId: user.id,
+        calendarId: targetCalendarId,
+        title: parsedEvent.title,
+        description:
+          parsedEvent.description ||
+          (parsedEvent.generatedBy === 'gemini'
+            ? 'Added via Gemini NLP Quick Add'
+            : 'Added via Quick Add'),
+        startTime: parsedEvent.startTime,
+        endTime: parsedEvent.endTime,
+        allDay: false,
+        status: 'scheduled',
+        sourceModule: parsedEvent.sourceModule,
+        metadataJson: JSON.stringify({ generatedBy: parsedEvent.generatedBy }),
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.insert(events).values(row);
+      created.push(row);
+    }
+
+    return reply.status(201).send({
+      event: created[0] ?? null,
+      events: created,
+      createdCount: created.length,
+      skippedDuplicates,
+      generatedBy: parsedEvents[0]?.generatedBy ?? 'local-fallback',
+    });
   });
 
   app.patch('/api/events/:id', async (req, reply) => {

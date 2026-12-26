@@ -113,7 +113,7 @@ export const UpdateEventSchema = z.object({
 });
 
 export const QuickAddSchema = z.object({
-  text: z.string().min(1).max(500),
+  text: z.string().min(1).max(20000),
   referenceDate: z.string().optional(),
 });
 

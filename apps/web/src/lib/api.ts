@@ -188,7 +188,12 @@ export const api = {
       body: JSON.stringify(data),
     }),
   quickAddEvent: (text: string) =>
-    request<{ event: CalendarEventDTO }>('/events/quick-add', {
+    request<{
+      event: CalendarEventDTO | null;
+      events?: CalendarEventDTO[];
+      createdCount?: number;
+      skippedDuplicates?: number;
+    }>('/events/quick-add', {
       method: 'POST',
       body: JSON.stringify({ text, referenceDate: new Date().toISOString() }),
     }),

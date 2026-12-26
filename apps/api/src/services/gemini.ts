@@ -46,6 +46,12 @@ const QuickAddAiSchema = z.object({
     'scraper',
   ]),
   description: z.string().optional(),
+  subjectName: z.string().optional(),
+  subjectColor: z.string().optional(),
+});
+
+const QuickAddBatchAiSchema = z.object({
+  events: z.array(QuickAddAiSchema).min(1),
 });
 
 const ExamScheduleAiSchema = z.object({
@@ -81,8 +87,8 @@ async function getGeminiConfig(userId?: string): Promise<{ apiKey: string; model
 
   const envKey =
     !userId &&
-    process.env.GEMINI_API_KEY &&
-    process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'
+      process.env.GEMINI_API_KEY &&
+      process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'
       ? process.env.GEMINI_API_KEY
       : '';
 
@@ -99,16 +105,197 @@ function extractJsonObject(raw: string): unknown {
   return JSON.parse(candidate);
 }
 
-export async function parseQuickAddWithGemini(
+export interface QuickAddParsedEvent extends ParsedQuickAdd {
+  description?: string;
+  subjectName?: string;
+  subjectColor?: string;
+  generatedBy: 'gemini' | 'local-fallback';
+}
+
+const COLOR_HEX_MAP: Record<string, string> = {
+  blue: '#2563eb',
+  purple: '#7c3aed',
+  violet: '#7c3aed',
+  green: '#16a34a',
+  orange: '#ea580c',
+  red: '#dc2626',
+  yellow: '#ca8a04',
+  amber: '#d97706',
+  indigo: '#4f46e5',
+  teal: '#0d9488',
+  pink: '#db2777',
+};
+
+const SUBJECT_ALIAS_COLORS: Array<{ pattern: RegExp; name: string; color: string }> = [
+  { pattern: /^(os|operating systems?)\b/i, name: 'Operating Systems', color: '#2563eb' },
+  { pattern: /^(ai|artificial intelligence)\b/i, name: 'Artificial Intelligence', color: '#7c3aed' },
+  { pattern: /^(se|swe|software engineering)\b/i, name: 'Software Engineering', color: '#16a34a' },
+  { pattern: /^(oop|object-oriented programming)\b/i, name: 'Object-Oriented Programming', color: '#ea580c' },
+  { pattern: /^(cd|compiler design)\b/i, name: 'Compiler Design', color: '#dc2626' },
+  { pattern: /^(im|industrial management)\b/i, name: 'Industrial Management', color: '#ca8a04' },
+];
+
+const MONTHS_MAP: Record<string, number> = {
+  january: 0,
+  february: 1,
+  march: 2,
+  april: 3,
+  may: 4,
+  june: 5,
+  july: 6,
+  august: 7,
+  september: 8,
+  october: 9,
+  november: 10,
+  december: 11,
+};
+
+function parse12HourTime(timeStr: string): { hours: number; minutes: number } | null {
+  const m = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return null;
+  let hours = parseInt(m[1], 10);
+  const minutes = parseInt(m[2], 10);
+  const meridiem = m[3].toUpperCase();
+  if (meridiem === 'AM') {
+    if (hours === 12) hours = 0;
+  } else {
+    if (hours !== 12) hours += 12;
+  }
+  return { hours, minutes };
+}
+
+function toIstIso(year: number, monthIdx: number, day: number, hours: number, minutes: number): string {
+  // Construct UTC ms for IST (+05:30) wall-clock time
+  const utcMs = Date.UTC(year, monthIdx, day, hours, minutes, 0, 0) - (5 * 60 + 30) * 60_000;
+  return new Date(utcMs).toISOString();
+}
+
+export function parseStructuredScheduleFallback(text: string): QuickAddParsedEvent[] {
+  const dateRegex =
+    /(?:^|[\s\n])(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})(?:\s*[—–-]\s*(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))?/gi;
+
+  const dateMatches: Array<{ index: number; end: number; day: number; monthIdx: number; year: number }> = [];
+  let dm: RegExpExecArray | null;
+  while ((dm = dateRegex.exec(text)) !== null) {
+    const monthIdx = MONTHS_MAP[dm[2].toLowerCase()];
+    if (monthIdx === undefined) continue;
+    dateMatches.push({
+      index: dm.index,
+      end: dm.index + dm[0].length,
+      day: parseInt(dm[1], 10),
+      monthIdx,
+      year: parseInt(dm[3], 10),
+    });
+  }
+
+  if (dateMatches.length === 0) return [];
+
+  // Extract custom subject -> color mappings if user specified any
+  const customSubjectColors: Array<{ name: string; color: string }> = [];
+  const colorRuleRegex =
+    /([A-Za-z][A-Za-z0-9\s-]{2,40}?)\s*:\s*(Blue|Purple|Violet|Green|Orange|Red|Yellow|Amber|Indigo|Teal|Pink)\b/gi;
+  let cm: RegExpExecArray | null;
+  while ((cm = colorRuleRegex.exec(text)) !== null) {
+    const hex = COLOR_HEX_MAP[cm[2].toLowerCase()];
+    if (hex) {
+      customSubjectColors.push({ name: cm[1].trim(), color: hex });
+    }
+  }
+
+  const slotRegex =
+    /(?:^|[\s\n-])(\d{1,2}:\d{2}\s*(?:AM|PM))\s*[–\-—]+\s*(\d{1,2}:\d{2}\s*(?:AM|PM))\s*:\s*([\s\S]+?)(?=(?:[\s\n-]\d{1,2}:\d{2}\s*(?:AM|PM)\s*[–\-—]+\s*\d{1,2}:\d{2}\s*(?:AM|PM)\s*:)|(?:Execution instructions:)|$)/gi;
+
+  const results: QuickAddParsedEvent[] = [];
+
+  for (let i = 0; i < dateMatches.length; i++) {
+    const cur = dateMatches[i];
+    const nextStart = i + 1 < dateMatches.length ? dateMatches[i + 1].index : text.length;
+    const section = text.slice(cur.end, nextStart);
+
+    slotRegex.lastIndex = 0;
+    let sm: RegExpExecArray | null;
+    while ((sm = slotRegex.exec(section)) !== null) {
+      const startParsed = parse12HourTime(sm[1]);
+      const endParsed = parse12HourTime(sm[2]);
+      if (!startParsed || !endParsed) continue;
+
+      const rawTitle = sm[3].replace(/\s*[-•]\s*$/, '').replace(/\s+/g, ' ').trim();
+      if (!rawTitle) continue;
+
+      const startIso = toIstIso(
+        cur.year,
+        cur.monthIdx,
+        cur.day,
+        startParsed.hours,
+        startParsed.minutes
+      );
+      let endDay = cur.day;
+      if (
+        endParsed.hours < startParsed.hours ||
+        (endParsed.hours === startParsed.hours && endParsed.minutes <= startParsed.minutes)
+      ) {
+        endDay += 1;
+      }
+      const endIso = toIstIso(
+        cur.year,
+        cur.monthIdx,
+        endDay,
+        endParsed.hours,
+        endParsed.minutes
+      );
+
+      let subjectName: string | undefined;
+      let subjectColor: string | undefined;
+
+      for (const alias of SUBJECT_ALIAS_COLORS) {
+        if (alias.pattern.test(rawTitle)) {
+          subjectName = alias.name;
+          subjectColor = alias.color;
+          break;
+        }
+      }
+      if (!subjectColor) {
+        for (const custom of customSubjectColors) {
+          if (rawTitle.toLowerCase().includes(custom.name.toLowerCase())) {
+            subjectName = custom.name;
+            subjectColor = custom.color;
+            break;
+          }
+        }
+      }
+
+      results.push({
+        title: rawTitle,
+        startTime: startIso,
+        endTime: endIso,
+        calendarId: 'cal-exam',
+        sourceModule: 'exam_planner',
+        description: 'Busy · Reminder 10m before',
+        subjectName,
+        subjectColor,
+        generatedBy: 'local-fallback',
+      });
+    }
+  }
+
+  return results;
+}
+
+export async function parseQuickAddBatchWithGemini(
   text: string,
   referenceIso?: string,
   userId?: string
-): Promise<ParsedQuickAdd & { description?: string; generatedBy: 'gemini' | 'local-fallback' }> {
+): Promise<QuickAddParsedEvent[]> {
+  const structured = parseStructuredScheduleFallback(text);
+  if (structured.length >= 2) {
+    return structured;
+  }
+
   const { apiKey, model } = await getGeminiConfig(userId);
   const ref = referenceIso || new Date().toISOString();
 
   if (!apiKey) {
-    return { ...parseQuickAddText(text, ref), generatedBy: 'local-fallback' };
+    return [{ ...parseQuickAddText(text, ref), generatedBy: 'local-fallback' }];
   }
 
   try {
@@ -117,17 +304,27 @@ export async function parseQuickAddWithGemini(
 Reference current ISO timestamp: ${ref}
 User input: "${text}"
 
-Return ONLY valid JSON (no markdown, no explanation) matching:
+If the user input describes ONE event, return { "events": [ { ... } ] }.
+If the user input lists MULTIPLE study sessions or time slots, return ALL of them in { "events": [ ... ] } without skipping, merging, or shortening any slot.
+
+Return ONLY valid JSON (no markdown) matching:
 {
-  "title": "concise event title",
-  "startTime": "ISO 8601 timestamp",
-  "endTime": "ISO 8601 timestamp",
-  "calendarId": "cal-exam" | "cal-habit" | "cal-internship" | "cal-scraper" | "cal-personal",
-  "sourceModule": "calendar" | "exam_planner" | "habit_alarm" | "crm" | "scraper",
-  "description": "short optional note"
+  "events": [
+    {
+      "title": "concise event title",
+      "startTime": "ISO 8601 timestamp with timezone offset if specified (e.g. +05:30 for IST)",
+      "endTime": "ISO 8601 timestamp",
+      "calendarId": "cal-exam" | "cal-habit" | "cal-internship" | "cal-scraper" | "cal-personal",
+      "sourceModule": "calendar" | "exam_planner" | "habit_alarm" | "crm" | "scraper",
+      "description": "short optional note",
+      "subjectName": "optional subject name if subject color coding is requested",
+      "subjectColor": "optional hex color like #2563eb if color coding is requested"
+    }
+  ]
 }
 Rules:
-- Map exam/study/revision/OS/DBMS/CN to cal-exam + exam_planner.
+- Events ending at 12:00 AM / midnight must end at 00:00 on the FOLLOWING day.
+- Map exam/study/revision/OS/AI/SE/OOP/Compiler/Management to cal-exam + exam_planner.
 - Map LeetCode/GitHub/DSA/coding habits to cal-habit + habit_alarm.
 - Map OA/interview/internship to cal-internship + crm.
 - Map job apply/scraper to cal-scraper + scraper.
@@ -144,20 +341,32 @@ Rules:
       throw new Error('Empty response from Gemini');
     }
 
-    const parsed = QuickAddAiSchema.parse(extractJsonObject(interaction.output_text));
-    return {
-      title: parsed.title,
-      startTime: new Date(parsed.startTime).toISOString(),
-      endTime: new Date(parsed.endTime).toISOString(),
-      calendarId: parsed.calendarId,
-      sourceModule: parsed.sourceModule as SourceModule,
-      description: parsed.description,
-      generatedBy: 'gemini',
-    };
+    const parsed = QuickAddBatchAiSchema.parse(extractJsonObject(interaction.output_text));
+    return parsed.events.map((evt) => ({
+      title: evt.title,
+      startTime: new Date(evt.startTime).toISOString(),
+      endTime: new Date(evt.endTime).toISOString(),
+      calendarId: evt.calendarId,
+      sourceModule: evt.sourceModule as SourceModule,
+      description: evt.description,
+      subjectName: evt.subjectName,
+      subjectColor: evt.subjectColor,
+      generatedBy: 'gemini' as const,
+    }));
   } catch (err) {
-    console.warn('Gemini quick-add failed, falling back to local parser:', err);
-    return { ...parseQuickAddText(text, ref), generatedBy: 'local-fallback' };
+    console.warn('Gemini batch quick-add failed, falling back to local parser:', err);
+    if (structured.length > 0) return structured;
+    return [{ ...parseQuickAddText(text, ref), generatedBy: 'local-fallback' }];
   }
+}
+
+export async function parseQuickAddWithGemini(
+  text: string,
+  referenceIso?: string,
+  userId?: string
+): Promise<ParsedQuickAdd & { description?: string; generatedBy: 'gemini' | 'local-fallback' }> {
+  const batch = await parseQuickAddBatchWithGemini(text, referenceIso, userId);
+  return batch[0];
 }
 
 function buildLocalFallbackSchedule(params: {
@@ -386,9 +595,8 @@ function buildVideoTimetableBlocks(params: {
       topicTitle: matchedTopic,
       blockType: 'study',
       title: `Watch: ${vid.title}`,
-      description: `${params.subject} · ${vid.durationMins} min${
-        vid.url ? ` · ${vid.url}` : ''
-      }`,
+      description: `${params.subject} · ${vid.durationMins} min${vid.url ? ` · ${vid.url}` : ''
+        }`,
       startTime: blockStart.toISOString(),
       endTime: blockEnd.toISOString(),
     });
@@ -529,7 +737,7 @@ function enforceDailyBudgetAndNonOverlap(
       30,
       Math.round(
         (new Date(blk.endTime).getTime() - new Date(blk.startTime).getTime()) /
-          60_000
+        60_000
       )
     );
 
@@ -585,7 +793,7 @@ function enforceDailyBudgetAndNonOverlap(
         30,
         Math.round(
           (new Date(blk.endTime).getTime() - new Date(blk.startTime).getTime()) /
-            60_000
+          60_000
         )
       )
     );
@@ -819,18 +1027,18 @@ Return ONLY valid JSON matching:
     const rawBlocks =
       parsedVideos.length > 0
         ? buildVideoTimetableBlocks({
-            subject: input.subject,
-            examDate: syllabusEndDate,
-            prepStartDate: input.prepStartDate,
-            dailyHours: input.dailyHours,
-            topics,
-            videos: parsedVideos,
-          })
+          subject: input.subject,
+          examDate: syllabusEndDate,
+          prepStartDate: input.prepStartDate,
+          dailyHours: input.dailyHours,
+          topics,
+          videos: parsedVideos,
+        })
         : buildLocalFallbackSchedule({
-            ...input,
-            examDate: syllabusEndDate,
-            topics,
-          }).blocks;
+          ...input,
+          examDate: syllabusEndDate,
+          topics,
+        }).blocks;
     return {
       topics,
       blocks: enforceDailyBudgetAndNonOverlap(rawBlocks, {

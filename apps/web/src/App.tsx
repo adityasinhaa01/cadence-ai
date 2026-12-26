@@ -504,11 +504,22 @@ export function App() {
     root.style.setProperty('--accent-color', accent.hex);
   }, [settings.theme, settings.accentColor]);
 
-  async function handleQuickAdd(text: string) {
-    const { event } = await api.quickAddEvent(text);
-    setEvents((prev) => [...prev, event]);
-    setAnchorDate(new Date(event.startTime));
+  async function handleQuickAdd(text: string): Promise<string> {
+    const res = await api.quickAddEvent(text);
+    const createdList = res.events ?? (res.event ? [res.event] : []);
+    await loadAll();
+    if (createdList[0]) {
+      setAnchorDate(new Date(createdList[0].startTime));
+    }
     setActiveModule('calendar');
+    const count = res.createdCount ?? createdList.length;
+    const skipped = res.skippedDuplicates ?? 0;
+    if (count === 0 && skipped > 0) {
+      return `All ${skipped} event(s) already exist (duplicates skipped).`;
+    }
+    return skipped > 0
+      ? `Created ${count} event(s) (${skipped} duplicate(s) skipped).`
+      : `Created ${count} event(s) on your calendar.`;
   }
 
   async function handleToggleCalendar(cal: CalendarDTO) {
