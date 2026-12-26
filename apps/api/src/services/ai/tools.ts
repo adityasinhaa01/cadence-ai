@@ -100,6 +100,7 @@ function zonedDateTimeToUtcMs(dateStr: string, hour: number, minute: number, tim
 export function sanitizeUntrustedData(raw: string, maxLen = 4000): string {
   const cleaned = String(raw || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
+    .replace(/\[(UNTRUSTED_DATA_START|UNTRUSTED_DATA_END)\]/gi, '')
     .slice(0, maxLen);
   return `[UNTRUSTED_DATA_START]\n${cleaned}\n[UNTRUSTED_DATA_END]`;
 }
@@ -258,6 +259,8 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
         summary: `Found ${filtered.length} calendar event(s) totaling ${(totalMinutes / 60).toFixed(1)} hours.`,
         data: {
           count: filtered.length,
+          returnedCount: Math.min(filtered.length, 40),
+          truncated: filtered.length > 40,
           totalHours: Number((totalMinutes / 60).toFixed(2)),
           hoursByCalendar,
           conflicts,

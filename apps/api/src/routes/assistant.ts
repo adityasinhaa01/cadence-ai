@@ -320,10 +320,29 @@ export async function assistantRoutes(app: FastifyInstance) {
           return reply.status(410).send({ error: 'Confirmation request has expired. Please ask Cadence AI again.' });
         }
 
-        const execResult = await executeConfirmedAction(user.id, found.confirmation);
-        const updated: AiPendingConfirmationDTO = {
+        const claimed: AiPendingConfirmationDTO = {
           ...found.confirmation,
           status: 'confirmed',
+        };
+        const claimedRes = await db
+          .update(aiMessages)
+          .set({ pendingActionJson: JSON.stringify(claimed) })
+          .where(
+            and(
+              eq(aiMessages.id, found.row.id),
+              eq(aiMessages.userId, user.id),
+              eq(aiMessages.pendingActionJson, found.row.pendingActionJson),
+            ),
+          )
+          .returning({ id: aiMessages.id });
+
+        if (claimedRes.length === 0) {
+          return reply.status(409).send({ error: 'Confirmation was already processed concurrently.' });
+        }
+
+        const execResult = await executeConfirmedAction(user.id, found.confirmation);
+        const updated: AiPendingConfirmationDTO = {
+          ...claimed,
           payload: {
             ...found.confirmation.payload,
             ...(execResult.undoPayload ? { undoPayload: execResult.undoPayload } : {}),

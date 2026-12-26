@@ -318,12 +318,15 @@ export async function runAssistantTurn(params: {
       break;
     }
 
-    // Append model's tool-call turn
+    // Append model's exact tool-call turn (preserving thoughtSignature parts for Gemini 2.5+)
     contents.push({
       role: 'model',
-      parts: turnResp.functionCalls.map((fc) => ({
-        functionCall: { name: fc.name, args: fc.args },
-      })),
+      parts:
+        turnResp.rawModelParts && turnResp.rawModelParts.length > 0
+          ? turnResp.rawModelParts
+          : turnResp.functionCalls.map((fc) => ({
+              functionCall: { name: fc.name, args: fc.args },
+            })),
     });
 
     // Execute read-only tool calls concurrently, and write/mutating tool calls sequentially to prevent races

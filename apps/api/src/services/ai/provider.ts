@@ -20,16 +20,13 @@ export interface AiToolDeclaration {
 
 export interface AiChatTurnMessage {
   role: 'user' | 'model';
-  parts: Array<
-    | { text: string }
-    | { functionCall: { name: string; args: Record<string, unknown> } }
-    | { functionResponse: { name: string; response: Record<string, unknown> } }
-  >;
+  parts: Array<Record<string, unknown>>;
 }
 
 export interface AiProviderResponse {
   text: string;
   functionCalls: Array<{ name: string; args: Record<string, unknown> }>;
+  rawModelParts?: Array<Record<string, unknown>>;
 }
 
 export interface AiProvider {
@@ -104,14 +101,24 @@ export class GeminiAiProvider implements AiProvider {
       },
     });
 
+    const rawParts = (response.candidates?.[0]?.content?.parts || []) as Array<
+      Record<string, unknown>
+    >;
+    const textFromParts = rawParts
+      .filter((p) => typeof p.text === 'string' && !p.thought)
+      .map((p) => String(p.text))
+      .join('')
+      .trim();
+
     const functionCalls = (response.functionCalls || []).map((fc) => ({
       name: fc.name || '',
       args: (fc.args || {}) as Record<string, unknown>,
     }));
 
     return {
-      text: (response.text || '').trim(),
+      text: textFromParts || (functionCalls.length === 0 ? (response.text || '').trim() : ''),
       functionCalls: functionCalls.filter((fc) => Boolean(fc.name)),
+      rawModelParts: rawParts,
     };
   }
 }
