@@ -18,6 +18,7 @@ import { extractResumeFileText } from '../services/ai/resumeParser.js';
 import {
   executeBulkPlanBatches,
   getBulkSchedulePlan,
+  listUserBulkSchedulePlans,
   undoBulkSchedulePlan,
 } from '../services/ai/bulkScheduler.js';
 import { executeConfirmedAction, undoConfirmedAction } from '../services/ai/tools.js';
@@ -72,6 +73,7 @@ function checkRateLimit(userId: string, limit = 25, windowMs = 60_000): boolean 
 
 const CONFIRMATION_TTL_MS = 24 * 60 * 60 * 1000;
 const confirmationLocks = new Set<string>();
+const bulkPlanLocks = new Set<string>();
 
 export async function assistantRoutes(app: FastifyInstance) {
   // --- Resume Management ---
@@ -435,7 +437,14 @@ export async function assistantRoutes(app: FastifyInstance) {
     },
   );
 
-  // --- Bulk Schedule Plans (Status, Retry Failed, Undo) ---
+  // --- Bulk Schedule Plans (Status, Retry/Resume, Undo) ---
+  app.get('/api/assistant/bulk-plans', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const plans = await listUserBulkSchedulePlans(user.id);
+    return reply.send({ plans });
+  });
+
   app.get<{ Params: { planId: string } }>(
     '/api/assistant/bulk-plans/:planId',
     async (req, reply) => {
@@ -454,6 +463,11 @@ export async function assistantRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const user = await requireUser(req, reply);
       if (!user) return;
+      const lockKey = `${user.id}:${req.params.planId}`;
+      if (bulkPlanLocks.has(lockKey)) {
+        return reply.status(409).send({ error: 'Bulk plan operation is already in progress.' });
+      }
+      bulkPlanLocks.add(lockKey);
       try {
         const res = await executeBulkPlanBatches({
           planId: req.params.planId,
@@ -465,9 +479,10 @@ export async function assistantRoutes(app: FastifyInstance) {
           mutatedModules: res.plan.completedCount > 0 ? ['calendar', 'todo'] : [],
         });
       } catch (err) {
-        return reply.status(400).send({
-          error: err instanceof Error ? err.message : 'Failed to retry bulk schedule',
-        });
+        const msg = err instanceof Error ? err.message : 'Failed to retry bulk schedule';
+        return reply.status(msg.includes('not found') ? 404 : 400).send({ error: msg });
+      } finally {
+        bulkPlanLocks.delete(lockKey);
       }
     },
   );
@@ -477,6 +492,11 @@ export async function assistantRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const user = await requireUser(req, reply);
       if (!user) return;
+      const lockKey = `${user.id}:${req.params.planId}`;
+      if (bulkPlanLocks.has(lockKey)) {
+        return reply.status(409).send({ error: 'Bulk plan operation is already in progress.' });
+      }
+      bulkPlanLocks.add(lockKey);
       try {
         const res = await undoBulkSchedulePlan(req.params.planId, user.id);
         return reply.send({
@@ -486,9 +506,10 @@ export async function assistantRoutes(app: FastifyInstance) {
           mutatedModules: ['calendar', 'todo'],
         });
       } catch (err) {
-        return reply.status(400).send({
-          error: err instanceof Error ? err.message : 'Failed to undo bulk schedule',
-        });
+        const msg = err instanceof Error ? err.message : 'Failed to undo bulk schedule';
+        return reply.status(msg.includes('not found') ? 404 : 400).send({ error: msg });
+      } finally {
+        bulkPlanLocks.delete(lockKey);
       }
     },
   );

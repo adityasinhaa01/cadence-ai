@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import Fastify from 'fastify';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AiBulkProgressDTO, UserDTO } from '@cadence/shared';
@@ -15,6 +16,7 @@ let dbModule: typeof import('../../../db/index.js');
 let schemaModule: typeof import('../../../db/schema.js');
 let bulkModule: typeof import('../bulkScheduler.js');
 let orchestratorModule: typeof import('../orchestrator.js');
+let routesModule: typeof import('../../../routes/assistant.js');
 
 const testUser: UserDTO = {
   id: 'usr-bulk-test',
@@ -57,6 +59,7 @@ describe('Cadence AI Bulk Calendar Scheduler', () => {
     schemaModule = await import('../../../db/schema.js');
     bulkModule = await import('../bulkScheduler.js');
     orchestratorModule = await import('../orchestrator.js');
+    routesModule = await import('../../../routes/assistant.js');
     await dbModule.initDatabase();
 
     await dbModule.db.insert(schemaModule.users).values({
@@ -136,6 +139,7 @@ describe('Cadence AI Bulk Calendar Scheduler', () => {
       });
 
       const progressEvents: AiBulkProgressDTO[] = [];
+      const startedAt = performance.now();
       const res = await bulkModule.createAndExecuteBulkSchedulePlan({
         userId: uid,
         structuredEvents,
@@ -144,6 +148,8 @@ describe('Cadence AI Bulk Calendar Scheduler', () => {
         retryBaseDelayMs: 0,
         onProgress: (p) => progressEvents.push(p),
       });
+      const elapsedMs = Math.round(performance.now() - startedAt);
+      console.log(`[BENCHMARK] ${count} events scheduled & DB-verified in ${elapsedMs}ms`);
 
       expect(res.plan.status).toBe('completed');
       expect(res.plan.totalEvents).toBe(count);
@@ -387,5 +393,246 @@ describe('Cadence AI Bulk Calendar Scheduler', () => {
     expect(streamedProgress.length).toBeGreaterThanOrEqual(4);
     expect(streamedProgress[streamedProgress.length - 1].completedCount).toBe(50);
     expect(turn.message.cards?.some((c) => c.type === 'bulk_schedule')).toBe(true);
+  });
+
+  it('enforces DB-level idempotency unique index while allowing empty-key manual events', async () => {
+    const uid = 'usr-db-idemp';
+    await dbModule.db.insert(schemaModule.users).values({
+      id: uid,
+      name: 'Idemp User',
+      email: 'idemp@test.local',
+      passwordHash: 'h',
+      initials: 'IU',
+      role: 'user',
+      createdAt: new Date().toISOString(),
+    });
+    await dbModule.db.insert(schemaModule.calendars).values({
+      id: 'cal-db-idemp',
+      userId: uid,
+      name: 'Personal',
+      color: '#64748b',
+      type: 'personal',
+      isVisible: true,
+      createdAt: new Date().toISOString(),
+    });
+
+    // Multiple manual events with empty idempotencyKey must succeed
+    await dbModule.db.insert(schemaModule.events).values({
+      id: 'evt-manual-1',
+      userId: uid,
+      calendarId: 'cal-db-idemp',
+      title: 'Manual 1',
+      startTime: '2027-09-01T10:00:00.000Z',
+      endTime: '2027-09-01T11:00:00.000Z',
+      allDay: false,
+      status: 'scheduled',
+      sourceModule: 'calendar',
+      idempotencyKey: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    await dbModule.db.insert(schemaModule.events).values({
+      id: 'evt-manual-2',
+      userId: uid,
+      calendarId: 'cal-db-idemp',
+      title: 'Manual 2',
+      startTime: '2027-09-01T11:00:00.000Z',
+      endTime: '2027-09-01T12:00:00.000Z',
+      allDay: false,
+      status: 'scheduled',
+      sourceModule: 'calendar',
+      idempotencyKey: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    // Duplicate non-empty idempotencyKey for same user must fail at DB level
+    await dbModule.db.insert(schemaModule.events).values({
+      id: 'evt-idemp-1',
+      userId: uid,
+      calendarId: 'cal-db-idemp',
+      title: 'Bulk 1',
+      startTime: '2027-09-02T10:00:00.000Z',
+      endTime: '2027-09-02T11:00:00.000Z',
+      allDay: false,
+      status: 'scheduled',
+      sourceModule: 'calendar',
+      idempotencyKey: 'same-key-123',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    await expect(
+      dbModule.db.insert(schemaModule.events).values({
+        id: 'evt-idemp-2',
+        userId: uid,
+        calendarId: 'cal-db-idemp',
+        title: 'Bulk 1',
+        startTime: '2027-09-02T10:00:00.000Z',
+        endTime: '2027-09-02T11:00:00.000Z',
+        allDay: false,
+        status: 'scheduled',
+        sourceModule: 'calendar',
+        idempotencyKey: 'same-key-123',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('recovers interrupted running plans on server startup and completes them on resume', async () => {
+    const uid = 'usr-startup-rec';
+    await dbModule.db.insert(schemaModule.users).values({
+      id: uid,
+      name: 'Recovery User',
+      email: 'rec@test.local',
+      passwordHash: 'h',
+      initials: 'RU',
+      role: 'user',
+      createdAt: new Date().toISOString(),
+    });
+
+    const planId = 'bplan-interrupted-1';
+    const items = [
+      {
+        id: 'bitem-1',
+        idempotencyKey: bulkModule.computeEventIdempotencyKey(uid, 'Rec 1', '2027-10-01T06:00:00.000Z', '2027-10-01T07:00:00.000Z'),
+        title: 'Rec 1',
+        startTime: '2027-10-01T06:00:00.000Z',
+        endTime: '2027-10-01T07:00:00.000Z',
+        timezone: 'UTC',
+        sourceModule: 'calendar',
+        status: 'processing',
+        attempts: 1,
+      },
+      {
+        id: 'bitem-2',
+        idempotencyKey: bulkModule.computeEventIdempotencyKey(uid, 'Rec 2', '2027-10-01T08:00:00.000Z', '2027-10-01T09:00:00.000Z'),
+        title: 'Rec 2',
+        startTime: '2027-10-01T08:00:00.000Z',
+        endTime: '2027-10-01T09:00:00.000Z',
+        timezone: 'UTC',
+        sourceModule: 'calendar',
+        status: 'pending',
+        attempts: 0,
+      },
+    ];
+
+    await dbModule.db.insert(schemaModule.bulkSchedulePlans).values({
+      id: planId,
+      userId: uid,
+      conversationId: '',
+      status: 'running',
+      batchSize: 15,
+      totalEvents: 2,
+      completedCount: 0,
+      failedCount: 0,
+      itemsJson: JSON.stringify(items),
+      createdCalendarIdsJson: '[]',
+      undone: false,
+      error: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    // Simulate server restart
+    await dbModule.initDatabase();
+
+    const recovered = await bulkModule.getBulkSchedulePlan(planId, uid);
+    expect(recovered?.status).toBe('pending');
+    expect(recovered?.pendingCount).toBe(2);
+
+    const resumed = await bulkModule.executeBulkPlanBatches({
+      planId,
+      userId: uid,
+      retryBaseDelayMs: 0,
+    });
+    expect(resumed.plan.status).toBe('completed');
+    expect(resumed.plan.completedCount).toBe(2);
+  });
+
+  it('flags extraction completeness warnings when time-slot hints exceed extracted count', async () => {
+    const text = [
+      '26 December 2026',
+      '- 06:00 AM – 08:00 AM: OS Study',
+      '- 09:00 AM – 11:00 AM: AI Study',
+      'Also 12:00 PM - 02:00 PM without colon separator after time',
+    ].join('\n');
+
+    const { candidates, validationErrors } = await bulkModule.extractScheduleEvents({
+      naturalLanguageText: text,
+      timezone: 'Asia/Kolkata',
+      userId: testUser.id,
+    });
+    expect(candidates).toHaveLength(2);
+    expect(validationErrors.some((e) => e.includes('Detected 3 time slot(s)'))).toBe(true);
+  });
+
+  it('enforces auth and strict user ownership on bulk-plan HTTP endpoints', async () => {
+    const app = Fastify();
+    await routesModule.assistantRoutes(app);
+
+    const otherUser = {
+      id: 'usr-bulk-other',
+      name: 'Other User',
+      email: 'other@test.local',
+      passwordHash: 'h',
+      initials: 'OU',
+      role: 'user',
+      createdAt: new Date().toISOString(),
+    };
+    await dbModule.db.insert(schemaModule.users).values(otherUser);
+    await dbModule.db.insert(schemaModule.sessions).values({
+      token: 'tok-bulk-other',
+      userId: otherUser.id,
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    await dbModule.db.insert(schemaModule.sessions).values({
+      token: 'tok-bulk-owner',
+      userId: testUser.id,
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+
+    const ownerPlans = await bulkModule.listUserBulkSchedulePlans(testUser.id);
+    expect(ownerPlans.length).toBeGreaterThan(0);
+    const targetPlanId = ownerPlans[0].id;
+
+    // 1. Unauthenticated -> 401
+    const unauth = await app.inject({ method: 'GET', url: `/api/assistant/bulk-plans/${targetPlanId}` });
+    expect(unauth.statusCode).toBe(401);
+
+    // 2. Cross-user GET / retry / undo -> 404
+    const crossGet = await app.inject({
+      method: 'GET',
+      url: `/api/assistant/bulk-plans/${targetPlanId}`,
+      headers: { authorization: 'Bearer tok-bulk-other' },
+    });
+    expect(crossGet.statusCode).toBe(404);
+
+    const crossRetry = await app.inject({
+      method: 'POST',
+      url: `/api/assistant/bulk-plans/${targetPlanId}/retry`,
+      headers: { authorization: 'Bearer tok-bulk-other' },
+    });
+    expect(crossRetry.statusCode).toBe(404);
+
+    const crossUndo = await app.inject({
+      method: 'POST',
+      url: `/api/assistant/bulk-plans/${targetPlanId}/undo`,
+      headers: { authorization: 'Bearer tok-bulk-other' },
+    });
+    expect(crossUndo.statusCode).toBe(404);
+
+    // 3. Owner GET -> 200
+    const ownerGet = await app.inject({
+      method: 'GET',
+      url: `/api/assistant/bulk-plans/${targetPlanId}`,
+      headers: { authorization: 'Bearer tok-bulk-owner' },
+    });
+    expect(ownerGet.statusCode).toBe(200);
+
+    await app.close();
   });
 });

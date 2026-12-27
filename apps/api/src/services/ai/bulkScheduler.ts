@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type {
   AiBulkProgressDTO,
   BulkScheduleItemDTO,
@@ -353,6 +353,11 @@ function splitTextIntoDateChunks(text: string, maxLinesPerChunk = 30): string[] 
   return chunks;
 }
 
+function countTimeSlotHints(text: string): number {
+  const matches = text.match(/\b\d{1,2}:\d{2}(?:\s*(?:AM|PM))?\s*[–\-—]+\s*\d{1,2}:\d{2}(?:\s*(?:AM|PM))?/gi);
+  return matches ? matches.length : 0;
+}
+
 export async function extractScheduleEvents(params: {
   naturalLanguageText?: string;
   structuredEvents?: Array<Record<string, unknown>>;
@@ -370,6 +375,12 @@ export async function extractScheduleEvents(params: {
     const deterministic = parseFlexibleScheduleText(nl, params.timezone, refIso);
     if (deterministic.length > 0) {
       candidates.push(...deterministic);
+      const hintedSlots = countTimeSlotHints(nl);
+      if (hintedSlots > deterministic.length) {
+        validationErrors.push(
+          `Detected ${hintedSlots} time slot(s) in input, extracted ${deterministic.length}.`,
+        );
+      }
     } else {
       const extractor = params.chunkExtractFn || parseQuickAddBatchWithGemini;
       const chunks = splitTextIntoDateChunks(nl, 30);
@@ -541,7 +552,7 @@ export async function executeBulkPlanBatches(params: {
 
   const targetIndices = items
     .map((item, idx) => ({ item, idx }))
-    .filter(({ item }) => item.status === 'pending' || item.status === 'failed')
+    .filter(({ item }) => item.status === 'pending' || item.status === 'failed' || item.status === 'processing')
     .map(({ idx }) => idx);
 
   const totalBatches = Math.max(1, Math.ceil(targetIndices.length / batchSize));
@@ -666,11 +677,14 @@ export async function executeBulkPlanBatches(params: {
           bulkPlanId: params.planId,
           idempotencyKey: item.idempotencyKey,
         }),
+        idempotencyKey: item.idempotencyKey,
         createdAt: now,
         updatedAt: now,
       };
 
       let inserted = false;
+      let duplicateFromDbConstraint = false;
+      let existingConflictId: string | undefined;
       let lastErr: unknown;
       for (let attempt = 1; attempt <= 3; attempt++) {
         item.attempts += 1;
@@ -684,13 +698,38 @@ export async function executeBulkPlanBatches(params: {
           break;
         } catch (err) {
           lastErr = err;
+          const errMsg = err instanceof Error ? err.message : String(err);
+          const isUniqueViolation =
+            /UNIQUE constraint failed|SQLITE_CONSTRAINT_UNIQUE|duplicate key|23505/i.test(errMsg);
+          if (isUniqueViolation) {
+            const [existingRow] = await db
+              .select({ id: events.id })
+              .from(events)
+              .where(
+                and(
+                  eq(events.userId, params.userId),
+                  eq(events.idempotencyKey, item.idempotencyKey),
+                ),
+              )
+              .limit(1);
+            if (existingRow) {
+              duplicateFromDbConstraint = true;
+              existingConflictId = existingRow.id;
+              break;
+            }
+          }
           if (attempt < 3 && retryDelay > 0) {
             await new Promise((r) => setTimeout(r, retryDelay * 2 ** (attempt - 1)));
           }
         }
       }
 
-      if (inserted) {
+      if (duplicateFromDbConstraint && existingConflictId) {
+        item.status = 'completed';
+        item.createdEventId = existingConflictId;
+        existingByKey.set(item.idempotencyKey, existingConflictId);
+        skippedDuplicates += 1;
+      } else if (inserted) {
         item.status = 'completed';
         item.createdEventId = eventId;
         existingByKey.set(item.idempotencyKey, eventId);
@@ -929,4 +968,16 @@ export async function getBulkSchedulePlan(
     .where(and(eq(bulkSchedulePlans.id, planId), eq(bulkSchedulePlans.userId, userId)))
     .limit(1);
   return row ? rowToBulkPlanDTO(row) : null;
+}
+
+export async function listUserBulkSchedulePlans(
+  userId: string,
+): Promise<BulkSchedulePlanDTO[]> {
+  const rows = await db
+    .select()
+    .from(bulkSchedulePlans)
+    .where(eq(bulkSchedulePlans.userId, userId))
+    .orderBy(desc(bulkSchedulePlans.updatedAt))
+    .limit(20);
+  return rows.map(rowToBulkPlanDTO);
 }

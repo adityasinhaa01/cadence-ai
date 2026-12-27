@@ -63,6 +63,7 @@ const sqliteEvents = sqliteTable('events', {
   status: text('status').notNull().default('scheduled'),
   sourceModule: text('source_module').notNull().default('calendar'),
   metadataJson: text('metadata_json'),
+  idempotencyKey: text('idempotency_key').notNull().default(''),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -298,6 +299,7 @@ const pgEvents = pgTable('events', {
   status: pgText('status').notNull().default('scheduled'),
   sourceModule: pgText('source_module').notNull().default('calendar'),
   metadataJson: pgText('metadata_json'),
+  idempotencyKey: pgText('idempotency_key').notNull().default(''),
   createdAt: pgText('created_at').notNull(),
   updatedAt: pgText('updated_at').notNull(),
 });

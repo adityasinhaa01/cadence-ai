@@ -307,6 +307,9 @@ async function initPostgresDatabase(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+    ALTER TABLE events ADD COLUMN IF NOT EXISTS idempotency_key TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_events_user_idempotency
+      ON events(user_id, idempotency_key) WHERE idempotency_key <> '';
 
     CREATE TABLE IF NOT EXISTS bulk_schedule_plans (
       id TEXT PRIMARY KEY,
@@ -600,9 +603,15 @@ async function initTursoDatabase(): Promise<void> {
     ['last_verified_at', `TEXT NOT NULL DEFAULT ''`],
   ]);
 
+  await ensureTursoColumns('events', [
+    ['idempotency_key', `TEXT NOT NULL DEFAULT ''`],
+  ]);
+
   await libsqlClient.executeMultiple(`
     CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_events_user_idempotency
+      ON events(user_id, idempotency_key) WHERE idempotency_key <> '';
 
     CREATE TABLE IF NOT EXISTS bulk_schedule_plans (
       id TEXT PRIMARY KEY,
@@ -708,6 +717,14 @@ function initSqliteDatabase(): void {
     }
   }
 
+  const eventCols = sqlite.prepare(`PRAGMA table_info(events)`).all() as { name: string }[];
+  if (!eventCols.some((c) => c.name === 'idempotency_key')) {
+    sqlite.exec(`ALTER TABLE events ADD COLUMN idempotency_key TEXT NOT NULL DEFAULT ''`);
+  }
+  sqlite.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_events_user_idempotency ON events(user_id, idempotency_key) WHERE idempotency_key <> ''`,
+  );
+
   const settingsCols = sqlite
     .prepare(`PRAGMA table_info(settings)`)
     .all() as { name: string }[];
@@ -777,6 +794,39 @@ export async function initDatabase(): Promise<void> {
   }
 
   await seedDefaultsIfEmpty();
+
+  // Recover any bulk schedule plans interrupted by a server restart
+  try {
+    const { bulkSchedulePlans } = await import('./schema.js');
+    const interrupted = await db
+      .select()
+      .from(bulkSchedulePlans)
+      .where(eq(bulkSchedulePlans.status, 'running'));
+    const now = new Date().toISOString();
+    for (const plan of interrupted) {
+      let items: Array<{ status: string }> = [];
+      try {
+        items = JSON.parse(plan.itemsJson || '[]');
+      } catch {
+        items = [];
+      }
+      const fixedItems = items.map((i) =>
+        i.status === 'processing' ? { ...i, status: 'pending' } : i,
+      );
+      const completedCount = fixedItems.filter((i) => i.status === 'completed').length;
+      await db
+        .update(bulkSchedulePlans)
+        .set({
+          status: completedCount > 0 ? 'partial' : 'pending',
+          itemsJson: JSON.stringify(fixedItems),
+          error: 'Interrupted by server restart; ready to resume.',
+          updatedAt: now,
+        })
+        .where(eq(bulkSchedulePlans.id, plan.id));
+    }
+  } catch {
+    // ignore during initial boot
+  }
 }
 
 function getMondayOfWeek(base: Date): Date {
