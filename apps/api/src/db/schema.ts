@@ -68,6 +68,35 @@ const sqliteEvents = sqliteTable('events', {
   updatedAt: text('updated_at').notNull(),
 });
 
+
+const sqlitePushTokens = sqliteTable('push_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  token: text('token').notNull(),
+  platform: text('platform').notNull().default('android'),
+  deviceName: text('device_name').notNull().default('Android Device'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteNotificationInbox = sqliteTable('notification_inbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  category: text('category').notNull(),
+  channelId: text('channel_id').notNull().default('system'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  deepLinkModule: text('deep_link_module').notNull().default('calendar'),
+  deepLinkId: text('deep_link_id').notNull().default(''),
+  dedupeKey: text('dedupe_key').notNull().default(''),
+  isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+  deliveryStatus: text('delivery_status').notNull().default('local_only'),
+  errorMessage: text('error_message').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  readAt: text('read_at').notNull().default(''),
+});
+
 const sqliteSettings = sqliteTable('settings', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().default('legacy-local'),
@@ -97,6 +126,35 @@ const sqliteExamPlans = sqliteTable('exam_plans', {
   status: text('status').notNull().default('active'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+
+const sqlitePushTokens = sqliteTable('push_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  token: text('token').notNull(),
+  platform: text('platform').notNull().default('android'),
+  deviceName: text('device_name').notNull().default('Android Device'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteNotificationInbox = sqliteTable('notification_inbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  category: text('category').notNull(),
+  channelId: text('channel_id').notNull().default('system'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  deepLinkModule: text('deep_link_module').notNull().default('calendar'),
+  deepLinkId: text('deep_link_id').notNull().default(''),
+  dedupeKey: text('dedupe_key').notNull().default(''),
+  isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+  deliveryStatus: text('delivery_status').notNull().default('local_only'),
+  errorMessage: text('error_message').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  readAt: text('read_at').notNull().default(''),
 });
 
 const sqliteExamTopics = sqliteTable('exam_topics', {
@@ -148,6 +206,35 @@ const sqliteApplications = sqliteTable('applications', {
   calendarEventId: text('calendar_event_id'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+
+const sqlitePushTokens = sqliteTable('push_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  token: text('token').notNull(),
+  platform: text('platform').notNull().default('android'),
+  deviceName: text('device_name').notNull().default('Android Device'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteNotificationInbox = sqliteTable('notification_inbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  category: text('category').notNull(),
+  channelId: text('channel_id').notNull().default('system'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  deepLinkModule: text('deep_link_module').notNull().default('calendar'),
+  deepLinkId: text('deep_link_id').notNull().default(''),
+  dedupeKey: text('dedupe_key').notNull().default(''),
+  isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+  deliveryStatus: text('delivery_status').notNull().default('local_only'),
+  errorMessage: text('error_message').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  readAt: text('read_at').notNull().default(''),
 });
 
 const sqliteScrapedJobs = sqliteTable('scraped_jobs', {
@@ -223,6 +310,35 @@ const sqliteAiConversations = sqliteTable('ai_conversations', {
   updatedAt: text('updated_at').notNull(),
 });
 
+
+const sqlitePushTokens = sqliteTable('push_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  token: text('token').notNull(),
+  platform: text('platform').notNull().default('android'),
+  deviceName: text('device_name').notNull().default('Android Device'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteNotificationInbox = sqliteTable('notification_inbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  category: text('category').notNull(),
+  channelId: text('channel_id').notNull().default('system'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  deepLinkModule: text('deep_link_module').notNull().default('calendar'),
+  deepLinkId: text('deep_link_id').notNull().default(''),
+  dedupeKey: text('dedupe_key').notNull().default(''),
+  isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+  deliveryStatus: text('delivery_status').notNull().default('local_only'),
+  errorMessage: text('error_message').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  readAt: text('read_at').notNull().default(''),
+});
+
 const sqliteAiMessages = sqliteTable('ai_messages', {
   id: text('id').primaryKey(),
   conversationId: text('conversation_id')
@@ -252,6 +368,34 @@ const sqliteBulkSchedulePlans = sqliteTable('bulk_schedule_plans', {
   error: text('error').notNull().default(''),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+const sqlitePushTokens = sqliteTable('push_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  token: text('token').notNull(),
+  platform: text('platform').notNull().default('android'),
+  deviceName: text('device_name').notNull().default('Android Device'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteNotificationInbox = sqliteTable('notification_inbox', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  category: text('category').notNull(),
+  channelId: text('channel_id').notNull().default('system'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  deepLinkModule: text('deep_link_module').notNull().default('calendar'),
+  deepLinkId: text('deep_link_id').notNull().default(''),
+  dedupeKey: text('dedupe_key').notNull().default(''),
+  isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+  deliveryStatus: text('delivery_status').notNull().default('local_only'),
+  errorMessage: text('error_message').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  readAt: text('read_at').notNull().default(''),
 });
 
 // ── PostgreSQL Table Definitions (Neon / Render production) ─────────────────
@@ -482,6 +626,34 @@ const pgBulkSchedulePlans = pgTable('bulk_schedule_plans', {
   updatedAt: pgText('updated_at').notNull(),
 });
 
+const pgPushTokens = pgTable('push_tokens', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  token: pgText('token').notNull(),
+  platform: pgText('platform').notNull().default('android'),
+  deviceName: pgText('device_name').notNull().default('Android Device'),
+  active: pgBoolean('active').notNull().default(true),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgNotificationInbox = pgTable('notification_inbox', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  category: pgText('category').notNull(),
+  channelId: pgText('channel_id').notNull().default('system'),
+  title: pgText('title').notNull(),
+  body: pgText('body').notNull(),
+  deepLinkModule: pgText('deep_link_module').notNull().default('calendar'),
+  deepLinkId: pgText('deep_link_id').notNull().default(''),
+  dedupeKey: pgText('dedupe_key').notNull().default(''),
+  isRead: pgBoolean('is_read').notNull().default(false),
+  deliveryStatus: pgText('delivery_status').notNull().default('local_only'),
+  errorMessage: pgText('error_message').notNull().default(''),
+  createdAt: pgText('created_at').notNull(),
+  readAt: pgText('read_at').notNull().default(''),
+});
+
 // Unified runtime exports (typed against SQLite schema shape for Drizzle compatibility)
 export const users = (isPostgres ? pgUsers : sqliteUsers) as unknown as typeof sqliteUsers;
 export const sessions = (isPostgres ? pgSessions : sqliteSessions) as unknown as typeof sqliteSessions;
@@ -498,3 +670,5 @@ export const atsBoards = (isPostgres ? pgAtsBoards : sqliteAtsBoards) as unknown
 export const aiConversations = (isPostgres ? pgAiConversations : sqliteAiConversations) as unknown as typeof sqliteAiConversations;
 export const aiMessages = (isPostgres ? pgAiMessages : sqliteAiMessages) as unknown as typeof sqliteAiMessages;
 export const bulkSchedulePlans = (isPostgres ? pgBulkSchedulePlans : sqliteBulkSchedulePlans) as unknown as typeof sqliteBulkSchedulePlans;
+export const pushTokens = (isPostgres ? pgPushTokens : sqlitePushTokens) as unknown as typeof sqlitePushTokens;
+export const notificationInbox = (isPostgres ? pgNotificationInbox : sqliteNotificationInbox) as unknown as typeof sqliteNotificationInbox;

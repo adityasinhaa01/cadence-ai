@@ -6,12 +6,15 @@
   "scripts": {
     "prepare:web": "node -e \"const fs=require('fs'),p=require('path');const src=p.resolve('../web/dist'),dst=p.resolve('./web-dist');fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(src,dst,{recursive:true});\"",
     "sync": "pnpm run prepare:web && cap sync android",
-    "build:apk": "pnpm run sync && cd android && ./gradlew assembleDebug"
+    "validate:release": "node ./scripts/validate-android-release.mjs",
+    "build:apk": "pnpm run sync && cd android && ./gradlew assembleDebug",
+    "build:release": "CADENCE_REQUIRE_RELEASE_SIGNING=1 node ./scripts/validate-android-release.mjs && pnpm run sync && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^7.2.0",
     "@capacitor/core": "^7.2.0",
-    "@capacitor/local-notifications": "^7.0.7"
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/push-notifications": "^7.0.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.2.0"

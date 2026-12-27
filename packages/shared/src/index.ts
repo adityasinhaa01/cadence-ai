@@ -801,4 +801,65 @@ export interface UserResumeDTO {
   updatedAt: string;
 }
 
+// --- Intelligent Background & Push Notifications ---
+
+export type NotificationTone = 'professional' | 'friendly' | 'witty';
+
+export type NotificationCategory =
+  | 'leetcode'
+  | 'github'
+  | 'tasks'
+  | 'calendar'
+  | 'exams'
+  | 'habits'
+  | 'crm'
+  | 'jobs'
+  | 'achievements'
+  | 'system';
+
+export type NotificationChannelId =
+  | 'calendar'
+  | 'tasks'
+  | 'coding'
+  | 'exams'
+  | 'jobs'
+  | 'achievements'
+  | 'system';
+
+export interface NotificationPreferencesDTO {
+  masterEnabled: boolean;
+  tone: NotificationTone;
+  timezone: string;
+  quietHoursStart: string; // HH:MM
+  quietHoursEnd: string;   // HH:MM
+  dailyDigestEnabled: boolean;
+  dailyDigestTime: string; // HH:MM
+  maxPerDay: number;
+  streakReminderTime: string; // HH:MM
+  calendarReminderMinutes: number;
+  categories: Record<NotificationCategory, boolean>;
+}
+
+export interface NotificationInboxItemDTO {
+  id: string;
+  category: NotificationCategory;
+  channelId: NotificationChannelId;
+  title: string;
+  body: string;
+  deepLinkModule: string;
+  deepLinkId?: string;
+  isRead: boolean;
+  deliveryStatus: 'queued' | 'sent' | 'local_only' | 'failed';
+  createdAt: string;
+  readAt?: string;
+}
+
+export interface PushDeviceDTO {
+  id: string;
+  platform: 'android' | 'web';
+  deviceName: string;
+  active: boolean;
+  updatedAt: string;
+}
+
 

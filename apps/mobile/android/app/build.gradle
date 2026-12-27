@@ -18,22 +18,41 @@ android {
     }
     signingConfigs {
         release {
-            def ksPath = System.getenv("CADENCE_KEYSTORE_PATH")
+            def ksPath = System.getenv("CADENCE_KEYSTORE_PATH") ?: project.findProperty("CADENCE_KEYSTORE_PATH")?.toString()
+            def ksPass = System.getenv("CADENCE_KEYSTORE_PASSWORD") ?: project.findProperty("CADENCE_KEYSTORE_PASSWORD")?.toString()
+            def kAlias = System.getenv("CADENCE_KEY_ALIAS") ?: project.findProperty("CADENCE_KEY_ALIAS")?.toString()
+            def kPass = System.getenv("CADENCE_KEY_PASSWORD") ?: project.findProperty("CADENCE_KEY_PASSWORD")?.toString()
             if (ksPath) {
                 storeFile file(ksPath)
-                storePassword System.getenv("CADENCE_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("CADENCE_KEY_ALIAS")
-                keyPassword System.getenv("CADENCE_KEY_PASSWORD")
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
             }
         }
     }
     buildTypes {
         release {
-            if (System.getenv("CADENCE_KEYSTORE_PATH")) {
+            def hasReleaseSigning = (System.getenv("CADENCE_KEYSTORE_PATH") ?: project.findProperty("CADENCE_KEYSTORE_PATH")?.toString())
+            if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def isReleaseTask = taskGraph.allTasks.any {
+        it.name.toLowerCase().contains("release") && (it.name.contains("assemble") || it.name.contains("bundle"))
+    }
+    if (isReleaseTask) {
+        def ksPath = System.getenv("CADENCE_KEYSTORE_PATH") ?: project.findProperty("CADENCE_KEYSTORE_PATH")?.toString()
+        def ksPass = System.getenv("CADENCE_KEYSTORE_PASSWORD") ?: project.findProperty("CADENCE_KEYSTORE_PASSWORD")?.toString()
+        def kAlias = System.getenv("CADENCE_KEY_ALIAS") ?: project.findProperty("CADENCE_KEY_ALIAS")?.toString()
+        def kPass = System.getenv("CADENCE_KEY_PASSWORD") ?: project.findProperty("CADENCE_KEY_PASSWORD")?.toString()
+        if (!ksPath || !file(ksPath).exists() || !ksPass || !kAlias || !kPass) {
+            throw new GradleException("Release APK build aborted: permanent release keystore (CADENCE_KEYSTORE_PATH, CADENCE_KEYSTORE_PASSWORD, CADENCE_KEY_ALIAS, CADENCE_KEY_PASSWORD) is required to prevent signature mismatches across updates.")
         }
     }
 }

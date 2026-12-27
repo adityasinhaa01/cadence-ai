@@ -4,6 +4,9 @@ import {
   ACCENT_COLORS,
   type AccentPreset,
   type AppSettingsDTO,
+  type NotificationCategory,
+  type NotificationPreferencesDTO,
+  type NotificationTone,
   type ThemeMode,
   type UserDTO,
 } from '@cadence/shared';
@@ -56,11 +59,20 @@ export function SettingsModal({
   const [saving, setSaving] = useState(false);
   const [resumeFileName, setResumeFileName] = useState<string | null>(null);
   const [resumeBusy, setResumeBusy] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferencesDTO | null>(null);
+  const [fcmConfigured, setFcmConfigured] = useState(false);
 
   useEffect(() => {
     api
       .getResume()
       .then((res) => setResumeFileName(res.resume?.fileName || null))
+      .catch(() => { });
+    api
+      .getNotificationPreferences()
+      .then((res) => {
+        setNotifPrefs(res.preferences);
+        setFcmConfigured(res.fcm.configured);
+      })
       .catch(() => {});
   }, []);
 
@@ -103,6 +115,9 @@ export function SettingsModal({
     try {
       saveCalendarPreferences(calForm);
       onSaveCalendarPrefs?.(calForm);
+      if (notifPrefs) {
+        await api.updateNotificationPreferences(notifPrefs).catch(() => {});
+      }
       await onSave(form);
       onClose();
     } finally {
@@ -111,6 +126,7 @@ export function SettingsModal({
   }
 
   function triggerTestNotification() {
+    void api.sendTestNotification('leetcode').catch(() => {});
     if (window.cadenceDesktop?.notify) {
       window.cadenceDesktop.notify(
         'Cadence Habit Alarm',
@@ -135,431 +151,554 @@ export function SettingsModal({
       maxWidthClass="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Account & Profile Summary */}
-          <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-950/60">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="relative w-10 h-10 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold flex items-center justify-center shrink-0">
-                {form.userInitials || currentUser.initials}
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-950 ${
-                    apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
+        {/* Account & Profile Summary */}
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-950/60">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative w-10 h-10 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold flex items-center justify-center shrink-0">
+              {form.userInitials || currentUser.initials}
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-950 ${apiConnected ? 'bg-emerald-500' : 'bg-rose-500'
                   }`}
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {form.userName || currentUser.name}
-                  </p>
-                  {currentUser.role === 'admin' && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                      admin
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {currentUser.email}
-                </p>
-                <p className="text-[10px] text-slate-400 dark:text-zinc-500">
-                  {apiConnected ? 'API Connected' : 'Offline'}
-                </p>
-              </div>
+              />
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSignOut();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/20 transition cursor-pointer shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign out
-            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  {form.userName || currentUser.name}
+                </p>
+                {currentUser.role === 'admin' && (
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                    admin
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {currentUser.email}
+              </p>
+              <p className="text-[10px] text-slate-400 dark:text-zinc-500">
+                {apiConnected ? 'API Connected' : 'Offline'}
+              </p>
+            </div>
           </div>
 
-          {/* Appearance */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Appearance
-            </h4>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Theme
-                </label>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
-                  {(['light', 'dark'] as ThemeMode[]).map((mode) => {
-                    const active = form.theme === mode;
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, theme: mode });
-                          void onSave({ theme: mode });
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
-                          active
-                            ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        {mode === 'light' ? (
-                          <Sun className="w-3.5 h-3.5" />
-                        ) : (
-                          <Moon className="w-3.5 h-3.5" />
-                        )}
-                        {mode === 'light' ? 'Light' : 'Dark'}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Accent Color
-                </label>
-                <div className="flex items-center gap-2 h-9">
-                  {(Object.keys(ACCENT_COLORS) as AccentPreset[]).map((key) => (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onSignOut();
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/20 transition cursor-pointer shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Sign out
+          </button>
+        </div>
+
+        {/* Appearance */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Appearance
+          </h4>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Theme
+              </label>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                {(['light', 'dark'] as ThemeMode[]).map((mode) => {
+                  const active = form.theme === mode;
+                  return (
                     <button
-                      key={key}
+                      key={mode}
                       type="button"
-                      onClick={() => setForm({ ...form, accentColor: key })}
-                      title={ACCENT_COLORS[key].label}
-                      className={`w-6 h-6 rounded-full cursor-pointer transition ${
-                        form.accentColor === key
-                          ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-offset-slate-900 scale-110'
-                          : ''
+                      onClick={() => {
+                        setForm({ ...form, theme: mode });
+                        void onSave({ theme: mode });
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${active
+                        ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                    >
+                      {mode === 'light' ? (
+                        <Sun className="w-3.5 h-3.5" />
+                      ) : (
+                        <Moon className="w-3.5 h-3.5" />
+                      )}
+                      {mode === 'light' ? 'Light' : 'Dark'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Accent Color
+              </label>
+              <div className="flex items-center gap-2 h-9">
+                {(Object.keys(ACCENT_COLORS) as AccentPreset[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setForm({ ...form, accentColor: key })}
+                    title={ACCENT_COLORS[key].label}
+                    className={`w-6 h-6 rounded-full cursor-pointer transition ${form.accentColor === key
+                      ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-offset-slate-900 scale-110'
+                      : ''
                       }`}
-                      style={{ backgroundColor: ACCENT_COLORS[key].hex }}
-                    />
-                  ))}
-                </div>
+                    style={{ backgroundColor: ACCENT_COLORS[key].hex }}
+                  />
+                ))}
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="h-px bg-slate-200 dark:bg-slate-800" />
+        <div className="h-px bg-slate-200 dark:bg-slate-800" />
 
-          {/* Profile */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Your Name
-              </label>
-              <input
-                type="text"
-                value={form.userName}
-                onChange={(e) => setForm({ ...form, userName: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
+        {/* Profile */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="col-span-2">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Your Name
+            </label>
+            <input
+              type="text"
+              value={form.userName}
+              onChange={(e) => setForm({ ...form, userName: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Initials
+            </label>
+            <input
+              type="text"
+              maxLength={4}
+              value={form.userInitials}
+              onChange={(e) =>
+                setForm({ ...form, userInitials: e.target.value.toUpperCase() })
+              }
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
+        {/* Gemini AI */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Gemini AI
+          </h4>
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Initials
-              </label>
-              <input
-                type="text"
-                maxLength={4}
-                value={form.userInitials}
-                onChange={(e) =>
-                  setForm({ ...form, userInitials: e.target.value.toUpperCase() })
-                }
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-              />
-            </div>
-          </div>
-
-          <div className="h-px bg-slate-200 dark:bg-slate-800" />
-
-          {/* Gemini AI */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Gemini AI
-            </h4>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Gemini API Key
-                </label>
-                <input
-                  type="password"
-                  value={form.geminiApiKey}
-                  onChange={(e) =>
-                    setForm({ ...form, geminiApiKey: e.target.value })
-                  }
-                  placeholder="AIza..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Model
-                </label>
-                <input
-                  type="text"
-                  value={form.geminiModel}
-                  onChange={(e) =>
-                    setForm({ ...form, geminiModel: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="h-px bg-slate-200 dark:bg-slate-800" />
-
-          {/* Firecrawl & Job Scraper */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Job Scraper &amp; Firecrawl (Optional)
-            </h4>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Firecrawl API Key
+                Gemini API Key
               </label>
               <input
                 type="password"
-                value={form.firecrawlApiKey}
+                value={form.geminiApiKey}
                 onChange={(e) =>
-                  setForm({ ...form, firecrawlApiKey: e.target.value })
+                  setForm({ ...form, geminiApiKey: e.target.value })
                 }
-                placeholder="fc-..."
+                placeholder="AIza..."
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Target Career Page URLs (one per line)
+                Model
               </label>
-              <textarea
-                rows={2}
-                value={form.firecrawlUrls}
+              <input
+                type="text"
+                value={form.geminiModel}
                 onChange={(e) =>
-                  setForm({ ...form, firecrawlUrls: e.target.value })
+                  setForm({ ...form, geminiModel: e.target.value })
                 }
-                placeholder={'https://razorpay.com/jobs/\nhttps://www.zomato.com/careers'}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
+        </div>
 
-          <div className="h-px bg-slate-200 dark:bg-slate-800" />
+        <div className="h-px bg-slate-200 dark:bg-slate-800" />
 
-          {/* Coding & Habit Alarms */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Coding Profiles &amp; Alarms
-            </h4>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  LeetCode User
-                </label>
-                <input
-                  type="text"
-                  value={form.leetcodeUsername}
-                  onChange={(e) =>
-                    setForm({ ...form, leetcodeUsername: e.target.value })
-                  }
-                  placeholder="username"
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  GitHub User
-                </label>
-                <input
-                  type="text"
-                  value={form.githubUsername}
-                  onChange={(e) =>
-                    setForm({ ...form, githubUsername: e.target.value })
-                  }
-                  placeholder="username"
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Warning Time
-                </label>
-                <TimePicker
-                  label="Warning Time"
-                  value={form.habitWarningTime}
-                  onChange={(val) => setForm({ ...form, habitWarningTime: val })}
-                />
-              </div>
+        {/* Firecrawl & Job Scraper */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Job Scraper &amp; Firecrawl (Optional)
+          </h4>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Firecrawl API Key
+            </label>
+            <input
+              type="password"
+              value={form.firecrawlApiKey}
+              onChange={(e) =>
+                setForm({ ...form, firecrawlApiKey: e.target.value })
+              }
+              placeholder="fc-..."
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Target Career Page URLs (one per line)
+            </label>
+            <textarea
+              rows={2}
+              value={form.firecrawlUrls}
+              onChange={(e) =>
+                setForm({ ...form, firecrawlUrls: e.target.value })
+              }
+              placeholder={'https://razorpay.com/jobs/\nhttps://www.zomato.com/careers'}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
+        {/* Coding & Habit Alarms */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Coding Profiles &amp; Alarms
+          </h4>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                LeetCode User
+              </label>
+              <input
+                type="text"
+                value={form.leetcodeUsername}
+                onChange={(e) =>
+                  setForm({ ...form, leetcodeUsername: e.target.value })
+                }
+                placeholder="username"
+                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                GitHub User
+              </label>
+              <input
+                type="text"
+                value={form.githubUsername}
+                onChange={(e) =>
+                  setForm({ ...form, githubUsername: e.target.value })
+                }
+                placeholder="username"
+                className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Warning Time
+              </label>
+              <TimePicker
+                label="Warning Time"
+                value={form.habitWarningTime}
+                onChange={(val) => setForm({ ...form, habitWarningTime: val })}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
+        {/* Calendar Preferences */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Calendar Preferences
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Active Start
+              </label>
+              <Select
+                label="Active Start"
+                value={String(calForm.activeStartHour)}
+                onChange={(val) => {
+                  const nextStart = Number(val);
+                  setCalForm((prev) => ({
+                    ...prev,
+                    activeStartHour: nextStart,
+                    activeEndHour: Math.max(prev.activeEndHour, nextStart + 1),
+                  }));
+                }}
+                options={Array.from({ length: 23 }, (_, h) => ({
+                  value: String(h),
+                  label: formatHourShort(h),
+                }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Active End
+              </label>
+              <Select
+                label="Active End"
+                value={String(calForm.activeEndHour)}
+                onChange={(val) =>
+                  setCalForm((prev) => ({
+                    ...prev,
+                    activeEndHour: Math.max(prev.activeStartHour + 1, Number(val)),
+                  }))
+                }
+                options={Array.from({ length: 24 }, (_, i) => i + 1)
+                  .filter((h) => h > calForm.activeStartHour)
+                  .map((h) => ({
+                    value: String(h),
+                    label: h === 24 ? '12 AM (End)' : formatHourShort(h),
+                  }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Density
+              </label>
+              <Select
+                label="Density"
+                value={calForm.density}
+                onChange={(val) =>
+                  setCalForm((prev) => ({
+                    ...prev,
+                    density: val as CalendarDensity,
+                  }))
+                }
+                options={[
+                  { value: 'compact', label: 'Compact (36px)' },
+                  { value: 'normal', label: 'Normal (48px)' },
+                  { value: 'comfortable', label: 'Comfortable (64px)' },
+                  { value: 'fit', label: 'Fit to Screen' },
+                ]}
+              />
             </div>
           </div>
 
-          <div className="h-px bg-slate-200 dark:bg-slate-800" />
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <Checkbox
+              checked={calForm.smartAutoScroll}
+              onChange={(checked) =>
+                setCalForm((prev) => ({ ...prev, smartAutoScroll: checked }))
+              }
+              label="Smart auto-scroll"
+            />
+            <Checkbox
+              checked={calForm.collapseInactiveHours}
+              onChange={(checked) =>
+                setCalForm((prev) => ({
+                  ...prev,
+                  collapseInactiveHours: checked,
+                }))
+              }
+              label="Collapse inactive hours"
+            />
+          </div>
+        </div>
 
-          {/* Calendar Preferences */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Calendar Preferences
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Active Start
-                </label>
-                <Select
-                  label="Active Start"
-                  value={String(calForm.activeStartHour)}
-                  onChange={(val) => {
-                    const nextStart = Number(val);
-                    setCalForm((prev) => ({
-                      ...prev,
-                      activeStartHour: nextStart,
-                      activeEndHour: Math.max(prev.activeEndHour, nextStart + 1),
-                    }));
-                  }}
-                  options={Array.from({ length: 23 }, (_, h) => ({
-                    value: String(h),
-                    label: formatHourShort(h),
-                  }))}
+        <div className="h-px bg-slate-200 dark:bg-slate-800" />
+
+        {/* Resume for Cadence AI */}
+        <div className="space-y-2">
+          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Resume (PDF, DOCX, TXT)
+          </h4>
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+              <span className="text-xs text-slate-700 dark:text-slate-300 truncate">
+                {resumeFileName || 'No resume uploaded'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                <Upload className="w-3 h-3" />
+                <span>{resumeBusy ? 'Uploading...' : resumeFileName ? 'Replace' : 'Upload'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.txt,.md"
+                  disabled={resumeBusy}
+                  onChange={handleResumeFile}
+                  className="hidden"
                 />
+              </label>
+              {resumeFileName && (
+                <button
+                  type="button"
+                  disabled={resumeBusy}
+                  onClick={handleDeleteResume}
+                  className="p-1 rounded-md text-slate-400 hover:text-rose-500 cursor-pointer"
+                  title="Remove resume"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+          {notifPrefs && (
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Notifications &amp; Personality
+                </h3>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${
+                    fcmConfigured
+                      ? 'bg-emerald-500/15 text-emerald-500'
+                      : 'bg-amber-500/15 text-amber-500'
+                  }`}
+                >
+                  {fcmConfigured ? 'FCM Push Active' : 'FCM Env Pending'}
+                </span>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Active End
-                </label>
-                <Select
-                  label="Active End"
-                  value={String(calForm.activeEndHour)}
-                  onChange={(val) =>
-                    setCalForm((prev) => ({
-                      ...prev,
-                      activeEndHour: Math.max(prev.activeStartHour + 1, Number(val)),
-                    }))
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Checkbox
+                  checked={notifPrefs.masterEnabled}
+                  onChange={(checked) =>
+                    setNotifPrefs({ ...notifPrefs, masterEnabled: checked })
                   }
-                  options={Array.from({ length: 24 }, (_, i) => i + 1)
-                    .filter((h) => h > calForm.activeStartHour)
-                    .map((h) => ({
-                      value: String(h),
-                      label: h === 24 ? '12 AM (End)' : formatHourShort(h),
-                    }))}
+                  label="Enable background notifications"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Density
-                </label>
                 <Select
-                  label="Density"
-                  value={calForm.density}
+                  label="Notification Personality"
+                  size="sm"
+                  value={notifPrefs.tone}
                   onChange={(val) =>
-                    setCalForm((prev) => ({
-                      ...prev,
-                      density: val as CalendarDensity,
-                    }))
+                    setNotifPrefs({ ...notifPrefs, tone: val as NotificationTone })
                   }
                   options={[
-                    { value: 'compact', label: 'Compact (36px)' },
-                    { value: 'normal', label: 'Normal (48px)' },
-                    { value: 'comfortable', label: 'Comfortable (64px)' },
-                    { value: 'fit', label: 'Fit to Screen' },
+                    { value: 'witty', label: 'Witty (Default)' },
+                    { value: 'friendly', label: 'Friendly' },
+                    { value: 'professional', label: 'Professional' },
                   ]}
                 />
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <Checkbox
-                checked={calForm.smartAutoScroll}
-                onChange={(checked) =>
-                  setCalForm((prev) => ({ ...prev, smartAutoScroll: checked }))
-                }
-                label="Smart auto-scroll"
-              />
-              <Checkbox
-                checked={calForm.collapseInactiveHours}
-                onChange={(checked) =>
-                  setCalForm((prev) => ({
-                    ...prev,
-                    collapseInactiveHours: checked,
-                  }))
-                }
-                label="Collapse inactive hours"
-              />
-            </div>
-          </div>
-
-          <div className="h-px bg-slate-200 dark:bg-slate-800" />
-
-          {/* Resume for Cadence AI */}
-          <div className="space-y-2">
-            <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Resume (PDF, DOCX, TXT)
-            </h4>
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileText className="w-4 h-4 text-slate-400 shrink-0" />
-                <span className="text-xs text-slate-700 dark:text-slate-300 truncate">
-                  {resumeFileName || 'No resume uploaded'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
-                  <Upload className="w-3 h-3" />
-                  <span>{resumeBusy ? 'Uploading...' : resumeFileName ? 'Replace' : 'Upload'}</span>
-                  <input
-                    type="file"
-                    accept=".pdf,.docx,.txt,.md"
-                    disabled={resumeBusy}
-                    onChange={handleResumeFile}
-                    className="hidden"
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                    Quiet Hours Start
+                  </label>
+                  <TimePicker
+                    value={notifPrefs.quietHoursStart}
+                    onChange={(val) =>
+                      setNotifPrefs({ ...notifPrefs, quietHoursStart: val })
+                    }
                   />
-                </label>
-                {resumeFileName && (
-                  <button
-                    type="button"
-                    disabled={resumeBusy}
-                    onClick={handleDeleteResume}
-                    className="p-1 rounded-md text-slate-400 hover:text-rose-500 cursor-pointer"
-                    title="Remove resume"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                    Quiet Hours End
+                  </label>
+                  <TimePicker
+                    value={notifPrefs.quietHoursEnd}
+                    onChange={(val) =>
+                      setNotifPrefs({ ...notifPrefs, quietHoursEnd: val })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                    Streak Reminder
+                  </label>
+                  <TimePicker
+                    value={notifPrefs.streakReminderTime}
+                    onChange={(val) =>
+                      setNotifPrefs({ ...notifPrefs, streakReminderTime: val })
+                    }
+                  />
+                </div>
+                <Select
+                  label="Calendar Lead Time"
+                  size="sm"
+                  value={String(notifPrefs.calendarReminderMinutes)}
+                  onChange={(val) =>
+                    setNotifPrefs({
+                      ...notifPrefs,
+                      calendarReminderMinutes: Number(val),
+                    })
+                  }
+                  options={[
+                    { value: '5', label: '5 minutes' },
+                    { value: '10', label: '10 minutes' },
+                    { value: '15', label: '15 minutes' },
+                    { value: '30', label: '30 minutes' },
+                    { value: '60', label: '60 minutes' },
+                  ]}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                {(
+                  [
+                    ['leetcode', 'LeetCode'],
+                    ['github', 'GitHub'],
+                    ['tasks', 'Tasks'],
+                    ['calendar', 'Calendar'],
+                    ['exams', 'Exams'],
+                    ['jobs', 'Job Matches'],
+                    ['crm', 'CRM Deadlines'],
+                    ['achievements', 'Achievements'],
+                  ] as Array<[NotificationCategory, string]>
+                ).map(([cat, label]) => (
+                  <Checkbox
+                    key={cat}
+                    checked={notifPrefs.categories[cat] !== false}
+                    onChange={(checked) =>
+                      setNotifPrefs({
+                        ...notifPrefs,
+                        categories: { ...notifPrefs.categories, [cat]: checked },
+                      })
+                    }
+                    label={label}
+                  />
+                ))}
               </div>
             </div>
-          </div>
+          )}
 
-          <div className="pt-2 flex items-center justify-between">
+        <div className="pt-2 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={triggerTestNotification}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            Test Notification
+          </button>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={triggerTestNotification}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              onClick={onClose}
+              className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
-              <Bell className="w-3.5 h-3.5" />
-              Test Notification
+              Cancel
             </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-medium text-white shadow-xs hover:opacity-90 cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-color)' }}
-              >
-                {saving ? 'Saving...' : 'Save Settings'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-medium text-white shadow-xs hover:opacity-90 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-color)' }}
+            >
+              {saving ? 'Saving...' : 'Save Settings'}
+            </button>
           </div>
-        </form>
+        </div>
+      </form>
     </Dialog>
   );
 }

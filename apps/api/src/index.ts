@@ -16,7 +16,9 @@ import { applicationRoutes } from './routes/applications.js';
 import { jobRoutes } from './routes/jobs.js';
 import { marketRoutes } from './routes/market.js';
 import { assistantRoutes } from './routes/assistant.js';
+import { notificationRoutes } from './routes/notifications.js';
 import { startHabitCron } from './services/verifiers.js';
+import { startNotificationScheduler } from './services/notifications/engine.js';
 import { startJobSpyBridge } from './services/jobspyProcess.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -60,7 +62,9 @@ async function main() {
   await app.register(jobRoutes);
   await app.register(marketRoutes);
   await app.register(assistantRoutes);
+  await app.register(notificationRoutes);
   startHabitCron();
+  startNotificationScheduler();
   startJobSpyBridge();
 
   await app.listen({ port: PORT, host: HOST });

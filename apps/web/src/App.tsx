@@ -37,6 +37,8 @@ import { EventModal } from './components/EventModal';
 import { CalendarModal } from './components/CalendarModal';
 import { SettingsModal } from './components/SettingsModal';
 import { DonateModal } from './components/DonateModal';
+import { ContactDeveloperModal } from './components/ContactDeveloperModal';
+import { NotificationInboxModal } from './components/NotificationInboxModal';
 import { CadenceLogo } from './components/CadenceLogo';
 import { ModulePlaceholder } from './components/ModulePlaceholder';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -135,6 +137,8 @@ export function App() {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [donateModalOpen, setDonateModalOpen] = useState(false);
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [notifInboxOpen, setNotifInboxOpen] = useState(false);
   const [releasePopup, setReleasePopup] = useState<ReleaseAnnouncementDTO | null>(null);
 
   const APP_VERSION = (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.3';
@@ -629,8 +633,85 @@ export function App() {
   const lcStreak = habits.find((h) => h.type === 'leetcode')?.streak ?? 0;
   const ghStreak = habits.find((h) => h.type === 'github')?.streak ?? 0;
 
+  // Native Android FCM Push Notification Registration & Deep-Link Handling
+  useEffect(() => {
+    if (!currentUser) return;
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            PushNotifications?: {
+              checkPermissions: () => Promise<{ receive: string }>;
+              requestPermissions: () => Promise<{ receive: string }>;
+              register: () => Promise<void>;
+              addListener: (
+                event: string,
+                cb: (data: Record<string, unknown>) => void
+              ) => Promise<{ remove: () => Promise<void> }>;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+
+    const push = cap?.isNativePlatform?.() ? cap.Plugins?.PushNotifications : undefined;
+    if (!push) return;
+
+    const handles: Array<{ remove: () => Promise<void> }> = [];
+    (async () => {
+      try {
+        let perm = await push.checkPermissions();
+        if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
+          perm = await push.requestPermissions();
+        }
+        if (perm.receive !== 'granted') return;
+
+        handles.push(
+          await push.addListener('registration', (tokenData) => {
+            const token = String(tokenData.value || '').trim();
+            if (!token) return;
+            localStorage.setItem('cadence_push_token', token);
+            void api
+              .registerPushDevice({
+                token,
+                platform: 'android',
+                deviceName: 'Cadence Android',
+              })
+              .catch(() => {});
+          })
+        );
+
+        handles.push(
+          await push.addListener('pushNotificationActionPerformed', (action) => {
+            const notif = (action.notification || {}) as {
+              data?: { deepLinkModule?: string };
+            };
+            const target = notif.data?.deepLinkModule as ActiveModule | undefined;
+            if (target) setActiveModule(target);
+          })
+        );
+
+        await push.register();
+      } catch {
+        // ignore if google-services.json is not bundled yet
+      }
+    })();
+
+    return () => {
+      for (const h of handles) {
+        void h.remove().catch(() => {});
+      }
+    };
+  }, [currentUser]);
+
   const handleSignOut = async () => {
     try {
+      const pushToken = localStorage.getItem('cadence_push_token');
+      if (pushToken) {
+        await api.unregisterPushDevice(pushToken).catch(() => {});
+        localStorage.removeItem('cadence_push_token');
+      }
       await api.signOut();
     } catch {
       // ignore signout network error
@@ -726,7 +807,7 @@ export function App() {
         onSignOut={handleSignOut}
         onToggleRightPanel={toggleRightPanel}
         rightPanelOpen={!rightCollapsed}
-        onOpenCodingNotifications={() => setActiveModule('habit_alarm')}
+        onOpenCodingNotifications={() => setNotifInboxOpen(true)}
         hasHabitWarning={habits.some((h) => h.lastStatus === 'warning')}
         currentUser={currentUser}
         showWebDownload={!isDesktopApp && !isMobileApp}
@@ -775,6 +856,7 @@ export function App() {
           onOpenModule={setActiveModule}
           onOpenSettings={() => setSettingsModalOpen(true)}
           onOpenDonate={() => setDonateModalOpen(true)}
+          onOpenContact={() => setContactModalOpen(true)}
           onSignOut={handleSignOut}
         />
 
@@ -1167,6 +1249,17 @@ export function App() {
       <DonateModal
         open={donateModalOpen}
         onClose={() => setDonateModalOpen(false)}
+      />
+
+      <ContactDeveloperModal
+        open={contactModalOpen}
+        onClose={() => setContactModalOpen(false)}
+      />
+
+      <NotificationInboxModal
+        open={notifInboxOpen}
+        onClose={() => setNotifInboxOpen(false)}
+        onNavigateModule={(mod) => setActiveModule(mod as ActiveModule)}
       />
 
       {releasePopup && (

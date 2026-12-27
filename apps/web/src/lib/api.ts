@@ -28,6 +28,9 @@ import type {
   JobSourceDiagnosticDTO,
   MarketAnalysisReportDTO,
   MarketExperienceLevel,
+  NotificationInboxItemDTO,
+  NotificationPreferencesDTO,
+  PushDeviceDTO,
   ReleaseAnnouncementDTO,
   ResumeIntelligenceDTO,
   ScrapedJobDTO,
@@ -490,6 +493,50 @@ export const api = {
     }),
   clearMarketAnalysis: () =>
     request<{ ok: boolean }>('/market/latest', { method: 'DELETE' }),
+
+  // --- Notifications & Push Devices ---
+  getNotificationPreferences: () =>
+    request<{
+      preferences: NotificationPreferencesDTO;
+      fcm: { configured: boolean; projectId?: string };
+    }>('/notifications/preferences'),
+  updateNotificationPreferences: (patch: Partial<NotificationPreferencesDTO>) =>
+    request<{ preferences: NotificationPreferencesDTO }>('/notifications/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+  registerPushDevice: (payload: {
+    token: string;
+    platform?: 'android' | 'web';
+    deviceName?: string;
+  }) =>
+    request<{ device: PushDeviceDTO }>('/notifications/devices/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  unregisterPushDevice: (token: string) =>
+    request<{ ok: boolean }>('/notifications/devices/unregister', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  getNotificationInbox: (limit = 40) =>
+    request<{ items: NotificationInboxItemDTO[]; unreadCount: number }>(
+      `/notifications/inbox?limit=${limit}`
+    ),
+  markNotificationRead: (id: string) =>
+    request<{ ok: boolean }>(`/notifications/inbox/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () =>
+    request<{ ok: boolean }>('/notifications/inbox/read-all', { method: 'POST' }),
+  sendTestNotification: (category = 'leetcode') =>
+    request<{
+      delivered: boolean;
+      skippedReason?: string;
+      item?: NotificationInboxItemDTO;
+      fcm: { configured: boolean; projectId?: string };
+    }>('/notifications/test', {
+      method: 'POST',
+      body: JSON.stringify({ category }),
+    }),
   saveJobToCrm: (id: string) =>
     request<{ application: ApplicationDTO }>(`/jobs/${id}/save-to-crm`, {
       method: 'POST',

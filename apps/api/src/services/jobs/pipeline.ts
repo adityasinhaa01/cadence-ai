@@ -25,6 +25,7 @@ import {
   getUnifiedResumeIntelligence,
   getUserJobPreferences,
 } from './resumeIntelligence.js';
+import { dispatchUserNotification } from '../notifications/engine.js';
 
 const activeScanStats = new Map<string, JobScanStatsDTO>();
 const activeControllers = new Map<string, AbortController>();
@@ -652,6 +653,16 @@ export async function startJobDiscoveryScan(params: {
         })
         .where(eq(jobScans.id, scanId));
       emitScanUpdate(userId, stats);
+
+      if (!controller.signal.aborted && stats.newJobsFound > 0) {
+        void dispatchUserNotification({
+          userId,
+          category: 'jobs',
+          dedupeKey: `jobs:scan:${scanId}`,
+          deepLinkModule: 'scraper',
+          context: { count: stats.newJobsFound },
+        }).catch(() => {});
+      }
     }
   })();
 

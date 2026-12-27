@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { MOTION_SPRING } from '../lib/motion';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_SPRING,
+  MOTION_TAP,
+  MOTION_TAP_ICON,
+} from '../lib/motion';
 import {
   Check,
   ChevronLeft,
@@ -349,13 +355,110 @@ export function CalendarGrid({
     return formatWeekRange(monday);
   }, [view, anchorDate, monday]);
 
+  const mobileHeaderLabel = useMemo(() => {
+    if (view === 'day') {
+      return anchorDate.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+    if (view === 'month') {
+      return anchorDate.toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+    const sunday = addDays(monday, 6);
+    const sameMonth = monday.getMonth() === sunday.getMonth();
+    const sameYear = monday.getFullYear() === sunday.getFullYear();
+    const startMonth = monday.toLocaleString('en-US', { month: 'short' });
+    const endMonth = sunday.toLocaleString('en-US', { month: 'short' });
+    if (sameMonth && sameYear) {
+      return `${startMonth} ${monday.getDate()}–${sunday.getDate()}, ${sunday.getFullYear()}`;
+    }
+    if (sameYear) {
+      return `${startMonth} ${monday.getDate()}–${endMonth} ${sunday.getDate()}, ${sunday.getFullYear()}`;
+    }
+    const y1 = String(monday.getFullYear()).slice(-2);
+    const y2 = String(sunday.getFullYear()).slice(-2);
+    return `${startMonth} ${monday.getDate()} '${y1}–${endMonth} ${sunday.getDate()} '${y2}`;
+  }, [view, anchorDate, monday]);
+
   // Now line moved above with dynamic startHour/hourHeight
 
   return (
     <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-surface)]">
       {/* Toolbar */}
-      <div className="min-h-12 py-1.5 shrink-0 px-3 sm:px-5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="min-h-12 py-1.5 shrink-0 px-2.5 sm:px-5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        {/* Mobile Date-Navigation Row: [Today] [<] [Date / Date Range] [>] [Calendars Icon] */}
+        <div className="flex sm:hidden w-full items-center justify-between gap-1 min-w-0">
+          <motion.button
+            type="button"
+            whileTap={MOTION_TAP}
+            onClick={() => {
+              onChangeAnchorDate(new Date());
+              setTodayClickNonce((n) => n + 1);
+            }}
+            className="shrink-0 px-2 py-1 min-h-[34px] rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+          >
+            Today
+          </motion.button>
+
+          <div className="flex-1 min-w-0 flex items-center justify-center gap-0.5">
+            <motion.button
+              type="button"
+              whileTap={MOTION_TAP_ICON}
+              onClick={() => navigate(-1)}
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+              aria-label="Previous"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </motion.button>
+
+            <div className="flex-1 min-w-0 flex items-center justify-center overflow-hidden">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.h1
+                  key={`${view}:${mobileHeaderLabel}`}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -3 }}
+                  transition={{ duration: MOTION_DURATION.press, ease: MOTION_EASE.out }}
+                  className="text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 whitespace-nowrap text-center"
+                >
+                  {mobileHeaderLabel}
+                </motion.h1>
+              </AnimatePresence>
+            </div>
+
+            <motion.button
+              type="button"
+              whileTap={MOTION_TAP_ICON}
+              onClick={() => navigate(1)}
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+              aria-label="Next"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </motion.button>
+          </div>
+
+          {onToggleCalendar && (
+            <motion.button
+              type="button"
+              whileTap={MOTION_TAP_ICON}
+              onClick={() => setMobileCalendarsOpen(true)}
+              aria-label="Manage calendars"
+              title="Calendars & Visibility"
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+            >
+              <Layers className="w-4 h-4" />
+            </motion.button>
+          )}
+        </div>
+
+        {/* Desktop Date-Navigation Row (preserved unchanged) */}
+        <div className="hidden sm:flex items-center gap-2.5">
           <button
             onClick={() => {
               onChangeAnchorDate(new Date());
@@ -384,17 +487,6 @@ export function CalendarGrid({
           <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 ml-1">
             {headerLabel}
           </h1>
-          {onToggleCalendar && (
-            <button
-              type="button"
-              onClick={() => setMobileCalendarsOpen(true)}
-              aria-label="Manage calendars"
-              className="md:hidden ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Calendars</span>
-            </button>
-          )}
         </div>
 
         {/* View Switcher + Smart View + Reset (symmetrical row on mobile) */}

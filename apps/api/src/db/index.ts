@@ -329,6 +329,37 @@ async function initPostgresDatabase(): Promise<void> {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_bulk_schedule_plans_user_id ON bulk_schedule_plans(user_id);
+
+    CREATE TABLE IF NOT EXISTS push_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      token TEXT NOT NULL,
+      platform TEXT NOT NULL DEFAULT 'android',
+      device_name TEXT NOT NULL DEFAULT 'Android Device',
+      active BOOLEAN NOT NULL DEFAULT true,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_push_tokens_user_token ON push_tokens(user_id, token);
+
+    CREATE TABLE IF NOT EXISTS notification_inbox (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      category TEXT NOT NULL,
+      channel_id TEXT NOT NULL DEFAULT 'system',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      deep_link_module TEXT NOT NULL DEFAULT 'calendar',
+      deep_link_id TEXT NOT NULL DEFAULT '',
+      dedupe_key TEXT NOT NULL DEFAULT '',
+      is_read BOOLEAN NOT NULL DEFAULT false,
+      delivery_status TEXT NOT NULL DEFAULT 'local_only',
+      error_message TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      read_at TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_notif_user_created ON notification_inbox(user_id, created_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_user_dedupe ON notification_inbox(user_id, dedupe_key) WHERE dedupe_key <> '';
   `);
 }
 
@@ -632,6 +663,37 @@ async function initTursoDatabase(): Promise<void> {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_bulk_schedule_plans_user_id ON bulk_schedule_plans(user_id);
+
+    CREATE TABLE IF NOT EXISTS push_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      token TEXT NOT NULL,
+      platform TEXT NOT NULL DEFAULT 'android',
+      device_name TEXT NOT NULL DEFAULT 'Android Device',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_push_tokens_user_token ON push_tokens(user_id, token);
+
+    CREATE TABLE IF NOT EXISTS notification_inbox (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      category TEXT NOT NULL,
+      channel_id TEXT NOT NULL DEFAULT 'system',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      deep_link_module TEXT NOT NULL DEFAULT 'calendar',
+      deep_link_id TEXT NOT NULL DEFAULT '',
+      dedupe_key TEXT NOT NULL DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      delivery_status TEXT NOT NULL DEFAULT 'local_only',
+      error_message TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      read_at TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_notif_user_created ON notification_inbox(user_id, created_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_user_dedupe ON notification_inbox(user_id, dedupe_key) WHERE dedupe_key <> '';
   `);
 }
 
@@ -780,6 +842,43 @@ function initSqliteDatabase(): void {
       sqlite.exec(`ALTER TABLE ${tbl} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'legacy-local'`);
     }
     sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_${tbl}_user_id ON ${tbl}(user_id)`);
+  }
+
+  try {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS push_tokens (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT 'legacy-local',
+        token TEXT NOT NULL,
+        platform TEXT NOT NULL DEFAULT 'android',
+        device_name TEXT NOT NULL DEFAULT 'Android Device',
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_push_tokens_user_token ON push_tokens(user_id, token);
+
+      CREATE TABLE IF NOT EXISTS notification_inbox (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT 'legacy-local',
+        category TEXT NOT NULL,
+        channel_id TEXT NOT NULL DEFAULT 'system',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        deep_link_module TEXT NOT NULL DEFAULT 'calendar',
+        deep_link_id TEXT NOT NULL DEFAULT '',
+        dedupe_key TEXT NOT NULL DEFAULT '',
+        is_read INTEGER NOT NULL DEFAULT 0,
+        delivery_status TEXT NOT NULL DEFAULT 'local_only',
+        error_message TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        read_at TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_notif_user_created ON notification_inbox(user_id, created_at);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_user_dedupe ON notification_inbox(user_id, dedupe_key) WHERE dedupe_key <> '';
+    `);
+  } catch {
+    // ignore
   }
 
   const userCols = sqlite.prepare(`PRAGMA table_info(users)`).all() as { name: string }[];

@@ -83,19 +83,25 @@ jobs:
           cd apps/mobile/android
           chmod +x gradlew
           mkdir -p ../../../release-artifacts
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
-            export CADENCE_KEYSTORE_PATH="$(pwd)/release.keystore"
-            ./gradlew assembleRelease \
-              -PCADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}" \
-              -PCADENCE_VERSION_NAME="${APP_VERSION}"
-            cp app/build/outputs/apk/release/app-release.apk "../../../release-artifacts/Cadence-${APP_VERSION}-Android.apk"
-          else
-            ./gradlew assembleDebug \
-              -PCADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}" \
-              -PCADENCE_VERSION_NAME="${APP_VERSION}"
-            cp app/build/outputs/apk/debug/app-debug.apk "../../../release-artifacts/Cadence-${APP_VERSION}-Android.apk"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$CADENCE_KEYSTORE_PASSWORD" ] || [ -z "$CADENCE_KEY_ALIAS" ] || [ -z "$CADENCE_KEY_PASSWORD" ]; then
+            echo "ERROR: Missing Android release signing secrets (ANDROID_KEYSTORE_BASE64, CADENCE_KEYSTORE_PASSWORD, CADENCE_KEY_ALIAS, CADENCE_KEY_PASSWORD)."
+            echo "Refusing to fall back to assembleDebug because ephemeral debug keys break in-place APK updates ('App not installed')."
+            exit 1
           fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+          export CADENCE_KEYSTORE_PATH="$(pwd)/release.keystore"
+          export CADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}"
+          export CADENCE_VERSION_NAME="${APP_VERSION}"
+          export CADENCE_REQUIRE_RELEASE_SIGNING=1
+          node ../../../apps/mobile/scripts/validate-android-release.mjs
+          ./gradlew assembleRelease \
+            -PCADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}" \
+            -PCADENCE_VERSION_NAME="${APP_VERSION}"
+          APK_OUT="../../../release-artifacts/Cadence-${APP_VERSION}-Android.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs "$APK_OUT"
+          rm -f release.keystore
 
       - uses: actions/upload-artifact@v4
         with:

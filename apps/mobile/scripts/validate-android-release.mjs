@@ -1,0 +1,52 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const appId = 'com.cadence.app';
+const versionName = (process.env.CADENCE_VERSION_NAME || process.env.APP_VERSION || '').trim();
+const versionCodeRaw = (process.env.CADENCE_VERSION_CODE || process.env.ANDROID_VERSION_CODE || '').trim();
+const requireSigning = process.env.CADENCE_REQUIRE_RELEASE_SIGNING === '1';
+
+const buildGradlePath = path.resolve(process.cwd(), 'apps/mobile/android/app/build.gradle');
+const capConfigPath = path.resolve(process.cwd(), 'apps/mobile/capacitor.config.ts');
+
+const gradleText = fs.readFileSync(buildGradlePath, 'utf8');
+const capText = fs.readFileSync(capConfigPath, 'utf8');
+
+if (!gradleText.includes(`applicationId "${appId}"`)) {
+  console.error(`ERROR: Expected applicationId "${appId}" in ${buildGradlePath}`);
+  process.exit(1);
+}
+if (!capText.includes(`appId: '${appId}'`)) {
+  console.error(`ERROR: Expected appId '${appId}' in ${capConfigPath}`);
+  process.exit(1);
+}
+
+if (versionName && !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(versionName)) {
+  console.error(`ERROR: Invalid semver CADENCE_VERSION_NAME="${versionName}"`);
+  process.exit(1);
+}
+
+if (versionCodeRaw) {
+  const code = Number(versionCodeRaw);
+  if (!Number.isInteger(code) || code < 1) {
+    console.error(`ERROR: CADENCE_VERSION_CODE must be an integer >= 1, got "${versionCodeRaw}"`);
+    process.exit(1);
+  }
+}
+
+if (requireSigning) {
+  const ksPath = (process.env.CADENCE_KEYSTORE_PATH || '').trim();
+  const ksPass = (process.env.CADENCE_KEYSTORE_PASSWORD || '').trim();
+  const keyAlias = (process.env.CADENCE_KEY_ALIAS || '').trim();
+  const keyPass = (process.env.CADENCE_KEY_PASSWORD || '').trim();
+  if (!ksPath || !fs.existsSync(ksPath) || !ksPass || !keyAlias || !keyPass) {
+    console.error(
+      'ERROR: Release signing requires CADENCE_KEYSTORE_PATH (existing file), CADENCE_KEYSTORE_PASSWORD, CADENCE_KEY_ALIAS, and CADENCE_KEY_PASSWORD.'
+    );
+    process.exit(1);
+  }
+}
+
+console.log(
+  `[Android Release Check OK] appId=${appId} versionName=${versionName || '(default)'} versionCode=${versionCodeRaw || '(default)'} signing=${requireSigning ? 'enforced' : 'optional'}`
+);
