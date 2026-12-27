@@ -230,3 +230,9 @@ body {
     padding-bottom: 5.5rem;
   }
 }
+
+.cadence-paused *,
+.cadence-paused *::before,
+.cadence-paused *::after {
+  animation-play-state: paused !important;
+}

@@ -1,6 +1,6 @@
 import { useState, useEffect, ChangeEvent } from 'react';
-import { motion } from 'motion/react';
-import { MOTION_SPRING } from '../lib/motion';
+import { AnimatePresence, motion } from 'motion/react';
+import { MOTION_SPRING, MOTION_VARIANTS } from '../lib/motion';
 import {
   Search,
   RefreshCw,
@@ -940,11 +940,10 @@ export function JobScraperView({
                     setEligibilityFilter(tab.id);
                     setPage(1);
                   }}
-                  className={`relative px-2.5 py-1 rounded text-[11.5px] font-medium cursor-pointer transition-colors ${
-                    active
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
+                  className={`relative px-2.5 py-1 rounded text-[11.5px] font-medium cursor-pointer transition-colors ${active
+                    ? 'text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
                 >
                   {active && (
                     <motion.span
@@ -1115,8 +1114,16 @@ export function JobScraperView({
         </div>
 
         {/* Source Diagnostics Drawer */}
-        {showDiagnostics && (
-          <div className="fixed inset-y-0 right-0 z-50 w-full max-w-lg border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4">
+        <AnimatePresence>
+          {showDiagnostics && (
+            <motion.div
+              key="job-diagnostics-drawer"
+              initial={MOTION_VARIANTS.drawerRight.initial}
+              animate={MOTION_VARIANTS.drawerRight.animate}
+              exit={MOTION_VARIANTS.drawerRight.exit}
+              transition={MOTION_VARIANTS.drawerRight.transition}
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-lg border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4"
+            >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -1175,15 +1182,24 @@ export function JobScraperView({
                 </div>
               ))}
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Job Detail Drawer */}
-        {(() => {
-          const selectedJob = jobs.find((j) => j.id === selectedJobId);
-          if (!selectedJob) return null;
-          return (
-            <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4">
+        <AnimatePresence>
+          {(() => {
+            const selectedJob = jobs.find((j) => j.id === selectedJobId);
+            if (!selectedJob) return null;
+            return (
+              <motion.div
+                key={selectedJob.id}
+                initial={MOTION_VARIANTS.drawerRight.initial}
+                animate={MOTION_VARIANTS.drawerRight.animate}
+                exit={MOTION_VARIANTS.drawerRight.exit}
+                transition={MOTION_VARIANTS.drawerRight.transition}
+                className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4"
+              >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
@@ -1282,9 +1298,10 @@ export function JobScraperView({
                   Open <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
-            </div>
-          );
-        })()}
+              </motion.div>
+            );
+          })()}
+        </AnimatePresence>
       </div>
     </div>
   );

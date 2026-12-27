@@ -79,6 +79,12 @@ export const MOTION_VARIANTS = {
     exit: { x: '-100%' },
     transition: MOTION_SPRING.sheet,
   },
+  drawerRight: {
+    initial: { x: '100%' },
+    animate: { x: 0 },
+    exit: { x: '100%' },
+    transition: MOTION_SPRING.sheet,
+  },
   moduleView: {
     initial: { opacity: 0, y: 6 },
     animate: { opacity: 1, y: 0 },

@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { MOTION_SPRING } from '../lib/motion';
 import {
   Briefcase,
@@ -429,98 +429,107 @@ export function InternshipCrmView({
         </div>
 
         {/* Application Detail Drawer */}
-        {selectedApp && (
-          <aside className="w-80 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 overflow-y-auto space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
-                  {selectedApp.company}
-                </h3>
-                <p className="text-[12.5px] text-[var(--text-secondary)]">
-                  {selectedApp.role}
-                </p>
-                <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
-                  {selectedApp.location}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedAppId(null)}
-                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-[var(--text-muted)]">
-                Current Stage
-              </label>
-              <Select
-                label="Current Stage"
-                value={selectedApp.stage}
-                onChange={(val) =>
-                  handleStageChange(selectedApp, val as ApplicationStage)
-                }
-                options={STAGES.map((s) => ({ value: s.id, label: s.label }))}
-              />
-            </div>
-
-            <div className="space-y-2 text-[12px]">
-              {selectedApp.oaDeadline && (
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">OA Deadline</span>
-                  <span className="font-mono-num text-[var(--text-primary)]">
-                    {new Date(selectedApp.oaDeadline).toLocaleDateString()}
-                  </span>
-                </div>
-              )}
-              {selectedApp.interviewTime && (
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">Interview</span>
-                  <span className="font-mono-num text-[var(--text-primary)]">
-                    {new Date(selectedApp.interviewTime).toLocaleString()}
-                  </span>
-                </div>
-              )}
-              {selectedApp.notes && (
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-1">
-                  <div className="text-[11px] font-medium text-[var(--text-muted)]">Notes</div>
-                  <p className="text-[12px] text-[var(--text-secondary)] whitespace-pre-wrap">
-                    {selectedApp.notes}
+        <AnimatePresence>
+          {selectedApp && (
+            <motion.aside
+              key={selectedApp.id}
+              initial={{ width: 0, opacity: 0, x: 16 }}
+              animate={{ width: 320, opacity: 1, x: 0 }}
+              exit={{ width: 0, opacity: 0, x: 16 }}
+              transition={MOTION_SPRING.snappy}
+              className="w-80 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 overflow-y-auto overflow-x-hidden space-y-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                    {selectedApp.company}
+                  </h3>
+                  <p className="text-[12.5px] text-[var(--text-secondary)]">
+                    {selectedApp.role}
+                  </p>
+                  <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                    {selectedApp.location}
                   </p>
                 </div>
-              )}
-            </div>
-
-            <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-              {selectedApp.jobUrl ? (
-                <a
-                  href={selectedApp.jobUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+                <button
+                  type="button"
+                  onClick={() => setSelectedAppId(null)}
+                  className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Open Listing
-                </a>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={async () => {
-                  await handleDelete(selectedApp.id);
-                  setSelectedAppId(null);
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[12px] text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete
-              </button>
-            </div>
-          </aside>
-        )}
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-[var(--text-muted)]">
+                  Current Stage
+                </label>
+                <Select
+                  label="Current Stage"
+                  value={selectedApp.stage}
+                  onChange={(val) =>
+                    handleStageChange(selectedApp, val as ApplicationStage)
+                  }
+                  options={STAGES.map((s) => ({ value: s.id, label: s.label }))}
+                />
+              </div>
+
+              <div className="space-y-2 text-[12px]">
+                {selectedApp.oaDeadline && (
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">OA Deadline</span>
+                    <span className="font-mono-num text-[var(--text-primary)]">
+                      {new Date(selectedApp.oaDeadline).toLocaleDateString()}
+                    </span>
+                  </div>
+                )}
+                {selectedApp.interviewTime && (
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-between">
+                    <span className="text-[var(--text-muted)]">Interview</span>
+                    <span className="font-mono-num text-[var(--text-primary)]">
+                      {new Date(selectedApp.interviewTime).toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                {selectedApp.notes && (
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-1">
+                    <div className="text-[11px] font-medium text-[var(--text-muted)]">Notes</div>
+                    <p className="text-[12px] text-[var(--text-secondary)] whitespace-pre-wrap">
+                      {selectedApp.notes}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                {selectedApp.jobUrl ? (
+                  <a
+                    href={selectedApp.jobUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open Listing
+                  </a>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleDelete(selectedApp.id);
+                    setSelectedAppId(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[12px] text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete
+                </button>
+              </div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Add Application Modal */}

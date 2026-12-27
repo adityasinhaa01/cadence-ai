@@ -96,72 +96,70 @@ export function LeftSidebar({
 }: LeftSidebarProps) {
   const [calendarsExpanded, setCalendarsExpanded] = useState(true);
 
-  if (collapsed && !mobileOpen) {
-    return (
-      <aside className="hidden md:flex w-14 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex-col items-center py-3 gap-1.5">
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] mb-1 cursor-pointer"
-          title="Expand sidebar"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-
-        {MODULES.map((m) => {
-          const Icon = m.icon;
-          const active = activeModule === m.id;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => onSelectModule(m.id)}
-              className={`p-2 rounded-md transition cursor-pointer ${
-                active
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]'
-              }`}
-              style={active ? { color: 'var(--accent-color)' } : undefined}
-              title={m.label}
-            >
-              <Icon className="w-4 h-4" />
-            </button>
-          );
-        })}
-
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => onSelectModule('admin')}
-            className={`p-2 rounded-md transition cursor-pointer ${
-              activeModule === 'admin'
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/60'
-            }`}
-            title="Admin Console"
-          >
-            <ShieldCheck className="w-4 h-4" />
-          </button>
-        )}
-
-        <div className="mt-auto pt-2 border-t border-[var(--border-subtle)]">
-          {onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-              title="Settings"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </aside>
-    );
-  }
-
   const productivityItems = MODULES.filter((m) => m.group === 'productivity');
   const careerItems = MODULES.filter((m) => m.group === 'career');
+
+  const renderCollapsedDesktopContent = () => (
+    <div className="flex flex-col items-center py-3 gap-1.5 flex-1">
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] mb-1 cursor-pointer transition-colors"
+        title="Expand sidebar"
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
+
+      {MODULES.map((m) => {
+        const Icon = m.icon;
+        const active = activeModule === m.id;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => onSelectModule(m.id)}
+            className={`p-2 rounded-md transition cursor-pointer ${
+              active
+                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]'
+            }`}
+            style={active ? { color: 'var(--accent-color)' } : undefined}
+            title={m.label}
+          >
+            <Icon className="w-4 h-4" />
+          </button>
+        );
+      })}
+
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => onSelectModule('admin')}
+          className={`p-2 rounded-md transition cursor-pointer ${
+            activeModule === 'admin'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/60'
+          }`}
+          title="Admin Console"
+        >
+          <ShieldCheck className="w-4 h-4" />
+        </button>
+      )}
+
+      <div className="mt-auto pt-2 border-t border-[var(--border-subtle)]">
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            title="Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   const renderGroup = (label: string, items: typeof MODULES, isMobileDrawer: boolean) => (
     <div className="space-y-0.5">
@@ -206,22 +204,16 @@ export function LeftSidebar({
     </div>
   );
 
-  const renderSidebarContent = (isMobileDrawer: boolean) => (
-    <aside
-      className={
-        isMobileDrawer
-          ? 'w-72 max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col overflow-y-auto shadow-2xl animate-cadence-drawer'
-          : 'hidden md:flex w-[212px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex-col overflow-y-auto'
-      }
-    >
+  const renderSidebarBody = (isMobileDrawer: boolean) => (
+    <>
       <div className="px-3 pt-3 pb-1.5 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap">
           Workspace
         </span>
         <button
           type="button"
           onClick={isMobileDrawer ? onCloseMobile : onToggleCollapse}
-          className="p-1 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="p-1 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
           title={isMobileDrawer ? 'Close menu' : 'Collapse sidebar'}
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -287,50 +279,61 @@ export function LeftSidebar({
               </button>
             </div>
 
-            {calendarsExpanded &&
-              calendars.map((cal) => {
-                const isDefault = DEFAULT_CALENDAR_NAMES.has(cal.name);
-                return (
-                  <div
-                    key={cal.id}
-                    className="group flex items-center gap-1 rounded-md hover:bg-[var(--bg-elevated)]/70 transition"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onToggleCalendar(cal)}
-                      className="flex-1 min-w-0 px-2 py-1 flex items-center gap-2 text-left cursor-pointer"
-                    >
-                      <span
-                        className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 transition"
-                        style={{
-                          backgroundColor: cal.isVisible ? cal.color : 'transparent',
-                          border: `1.5px solid ${cal.color}`,
-                        }}
+            <AnimatePresence initial={false}>
+              {calendarsExpanded && (
+                <motion.div
+                  initial={MOTION_VARIANTS.collapse.initial}
+                  animate={MOTION_VARIANTS.collapse.animate}
+                  exit={MOTION_VARIANTS.collapse.exit}
+                  transition={MOTION_VARIANTS.collapse.transition}
+                  className="overflow-hidden space-y-0.5"
+                >
+                  {calendars.map((cal) => {
+                    const isDefault = DEFAULT_CALENDAR_NAMES.has(cal.name);
+                    return (
+                      <div
+                        key={cal.id}
+                        className="group flex items-center gap-1 rounded-md hover:bg-[var(--bg-elevated)]/70 transition"
                       >
-                        {cal.isVisible && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
-                      </span>
-                      <span
-                        className={`text-[12.5px] text-[var(--text-secondary)] truncate ${
-                          cal.isVisible ? '' : 'opacity-50 line-through'
-                        }`}
-                      >
-                        {cal.name}
-                      </span>
-                    </button>
-                    {!isDefault && onDeleteCalendar && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteCalendar(cal)}
-                        className="p-1 mr-1 rounded text-[var(--text-muted)] hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer shrink-0"
-                        title={`Delete "${cal.name}"`}
-                        aria-label={`Delete calendar ${cal.name}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                        <button
+                          type="button"
+                          onClick={() => onToggleCalendar(cal)}
+                          className="flex-1 min-w-0 px-2 py-1 flex items-center gap-2 text-left cursor-pointer"
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 transition"
+                            style={{
+                              backgroundColor: cal.isVisible ? cal.color : 'transparent',
+                              border: `1.5px solid ${cal.color}`,
+                            }}
+                          >
+                            {cal.isVisible && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
+                          </span>
+                          <span
+                            className={`text-[12.5px] text-[var(--text-secondary)] truncate ${
+                              cal.isVisible ? '' : 'opacity-50 line-through'
+                            }`}
+                          >
+                            {cal.name}
+                          </span>
+                        </button>
+                        {!isDefault && onDeleteCalendar && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCalendar(cal)}
+                            className="p-1 mr-1 rounded text-[var(--text-muted)] hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer shrink-0"
+                            title={`Delete "${cal.name}"`}
+                            aria-label={`Delete calendar ${cal.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </>
       )}
@@ -425,12 +428,19 @@ export function LeftSidebar({
           )}
         </div>
       )}
-    </aside>
+    </>
   );
 
   return (
     <>
-      {renderSidebarContent(false)}
+      <motion.aside
+        initial={false}
+        animate={{ width: collapsed ? 56 : 212 }}
+        transition={MOTION_SPRING.snappy}
+        className="hidden md:flex shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex-col overflow-x-hidden overflow-y-auto"
+      >
+        {collapsed ? renderCollapsedDesktopContent() : renderSidebarBody(false)}
+      </motion.aside>
       <AnimatePresence>
         {mobileOpen && (
           <div className="md:hidden fixed inset-0 z-50 flex">
@@ -449,7 +459,9 @@ export function LeftSidebar({
               transition={MOTION_VARIANTS.drawerLeft.transition}
               className="relative z-10 h-full"
             >
-              {renderSidebarContent(true)}
+              <aside className="w-72 max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col overflow-y-auto shadow-2xl">
+                {renderSidebarBody(true)}
+              </aside>
             </motion.div>
           </div>
         )}

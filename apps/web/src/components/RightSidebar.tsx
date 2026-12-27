@@ -1,4 +1,6 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { X, PanelRightOpen, ArrowUpRight } from 'lucide-react';
+import { MOTION_SPRING } from '../lib/motion';
 import type {
   ApplicationDTO,
   CalendarEventDTO,
@@ -36,10 +38,6 @@ export function RightSidebar({
   onScheduleJobApply,
   onNavigateModule,
 }: RightSidebarProps) {
-  if (collapsed) {
-    return null;
-  }
-
   const today = new Date();
   const todayEvents = events
     .filter((e) => isSameDay(new Date(e.startTime), today))
@@ -52,7 +50,17 @@ export function RightSidebar({
     habits.length > 0 && habits.every((h) => h.currentCount >= h.targetCount);
 
   return (
-    <aside className="hidden lg:flex w-72 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex-col overflow-y-auto">
+    <AnimatePresence initial={false}>
+      {!collapsed && (
+        <motion.aside
+          key="right-sidebar"
+          initial={{ width: 0, opacity: 0 }}
+          animate={{ width: 288, opacity: 1 }}
+          exit={{ width: 0, opacity: 0 }}
+          transition={MOTION_SPRING.snappy}
+          className="hidden lg:flex shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] flex-col overflow-hidden"
+        >
+          <div className="w-72 h-full flex flex-col overflow-y-auto">
       <div className="px-4 py-3 flex items-center justify-between border-b border-[var(--border-subtle)]">
         <div>
           <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
@@ -247,6 +255,9 @@ export function RightSidebar({
           ))}
         </section>
       </div>
-    </aside>
+          </div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }

@@ -156,6 +156,18 @@ export function App() {
     return false;
   };
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => {
+      document.documentElement.classList.toggle('cadence-paused', document.hidden);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.documentElement.classList.remove('cadence-paused');
+    };
+  }, []);
+
   const fireNotification = useCallback((title: string, body: string) => {
     const capPlugins = (
       window as unknown as {
