@@ -1,13 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const mobileDir = path.resolve(__dirname, '..');
 
 const appId = 'com.cadence.app';
 const versionName = (process.env.CADENCE_VERSION_NAME || process.env.APP_VERSION || '').trim();
 const versionCodeRaw = (process.env.CADENCE_VERSION_CODE || process.env.ANDROID_VERSION_CODE || '').trim();
 const requireSigning = process.env.CADENCE_REQUIRE_RELEASE_SIGNING === '1';
 
-const buildGradlePath = path.resolve(process.cwd(), 'apps/mobile/android/app/build.gradle');
-const capConfigPath = path.resolve(process.cwd(), 'apps/mobile/capacitor.config.ts');
+const buildGradlePath = path.resolve(mobileDir, 'android/app/build.gradle');
+const capConfigPath = path.resolve(mobileDir, 'capacitor.config.ts');
 
 const gradleText = fs.readFileSync(buildGradlePath, 'utf8');
 const capText = fs.readFileSync(capConfigPath, 'utf8');
@@ -48,8 +52,8 @@ if (requireSigning) {
   }
 
   const googleServicesPath = path.resolve(
-    process.cwd(),
-    'apps/mobile/android/app/google-services.json'
+    mobileDir,
+    'android/app/google-services.json'
   );
   if (!fs.existsSync(googleServicesPath)) {
     console.error(`ERROR: Missing Firebase Android config at ${googleServicesPath}`);
