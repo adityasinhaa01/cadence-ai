@@ -140,12 +140,54 @@ function parseTimeToken(raw: string): { hours: number; minutes: number } | null 
   return null;
 }
 
-export function parseFlexibleScheduleText(
+function isValidCalendarDate(year: number, monthIdx: number, day: number): boolean {
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return false;
+  const d = new Date(Date.UTC(year, monthIdx, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === monthIdx && d.getUTCDate() === day;
+}
+
+export interface HybridParseResult {
+  candidates: NormalizedScheduleCandidate[];
+  unresolvedChunks: string[];
+  validationErrors: string[];
+}
+
+const UNRESOLVED_SCHEDULE_HINT_RE =
+  /(?:\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b|\b(?:from|after|at|around|between)\s+\d{1,2}\b|\b\d+(?:\.\d+)?\s*(?:hr|hrs|hour|hours|min|mins|minutes)\b)/i;
+
+const CONFIG_LINE_RE =
+  /^(?:[-*•]\s*)?(?:time\s*zone|calendar\s+configuration|execution\s+instructions|avoid\s+creating\s+duplicate|do\s+not\s+(?:create|modify|shorten|reschedule|merge)|preserve\s+the\s+exact|events\s+ending\s+at\s+midnight|set\s+a\s+reminder|mark\s+every\s+event|use\s+subject-wise|[A-Za-z][A-Za-z0-9\s-]{2,40}\s*:\s*(?:Blue|Purple|Violet|Green|Orange|Red|Yellow|Amber|Indigo|Teal|Pink))\b/i;
+
+export function parseFlexibleScheduleWithSpans(
   text: string,
   timezone = 'Asia/Kolkata',
   referenceIso?: string,
-): NormalizedScheduleCandidate[] {
-  const dateMatches: Array<{ index: number; end: number; day: number; monthIdx: number; year: number }> = [];
+): HybridParseResult {
+  const dateMatches: Array<{
+    index: number;
+    end: number;
+    day: number;
+    monthIdx: number;
+    year: number;
+    headerText: string;
+  }> = [];
+  const validationErrors: string[] = [];
+
+  const pushDateMatch = (rawMatch: string, rawIndex: number, year: number, monthIdx: number, day: number) => {
+    if (!isValidCalendarDate(year, monthIdx, day)) {
+      validationErrors.push(`Invalid calendar date skipped: "${rawMatch.trim()}"`);
+      return;
+    }
+    const leadingWs = rawMatch.length - rawMatch.trimStart().length;
+    dateMatches.push({
+      index: rawIndex + leadingWs,
+      end: rawIndex + rawMatch.length,
+      day,
+      monthIdx,
+      year,
+      headerText: rawMatch.trim(),
+    });
+  };
 
   // 1) DD Month YYYY
   const dmyMonthRegex =
@@ -154,13 +196,7 @@ export function parseFlexibleScheduleText(
   while ((dm = dmyMonthRegex.exec(text)) !== null) {
     const monthIdx = MONTHS_MAP[dm[2].toLowerCase()];
     if (monthIdx === undefined) continue;
-    dateMatches.push({
-      index: dm.index,
-      end: dm.index + dm[0].length,
-      day: parseInt(dm[1], 10),
-      monthIdx,
-      year: parseInt(dm[3], 10),
-    });
+    pushDateMatch(dm[0], dm.index, parseInt(dm[3], 10), monthIdx, parseInt(dm[1], 10));
   }
 
   // 2) Month DD, YYYY
@@ -169,32 +205,16 @@ export function parseFlexibleScheduleText(
   while ((dm = mdyRegex.exec(text)) !== null) {
     const monthIdx = MONTHS_MAP[dm[1].toLowerCase()];
     if (monthIdx === undefined) continue;
-    dateMatches.push({
-      index: dm.index,
-      end: dm.index + dm[0].length,
-      day: parseInt(dm[2], 10),
-      monthIdx,
-      year: parseInt(dm[3], 10),
-    });
+    pushDateMatch(dm[0], dm.index, parseInt(dm[3], 10), monthIdx, parseInt(dm[2], 10));
   }
 
   // 3) YYYY-MM-DD (at start of line or header)
   const isoDateRegex = /(?:^|\n)\s*(?:[#*-]+\s*)?(\d{4})-(\d{2})-(\d{2})\b/g;
   while ((dm = isoDateRegex.exec(text)) !== null) {
-    const monthIdx = parseInt(dm[2], 10) - 1;
-    const day = parseInt(dm[3], 10);
-    if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) continue;
-    dateMatches.push({
-      index: dm.index,
-      end: dm.index + dm[0].length,
-      day,
-      monthIdx,
-      year: parseInt(dm[1], 10),
-    });
+    pushDateMatch(dm[0], dm.index, parseInt(dm[1], 10), parseInt(dm[2], 10) - 1, parseInt(dm[3], 10));
   }
 
   dateMatches.sort((a, b) => a.index - b.index);
-  // Deduplicate overlapping date matches
   const dedupedDates: typeof dateMatches = [];
   for (const d of dateMatches) {
     const prev = dedupedDates[dedupedDates.length - 1];
@@ -203,7 +223,6 @@ export function parseFlexibleScheduleText(
   }
 
   if (dedupedDates.length === 0) {
-    // Support relative "tomorrow" / "today" if single-day structured slots are present
     const refDate = referenceIso ? new Date(referenceIso) : new Date();
     const isTomorrow = /\btomorrow\b/i.test(text);
     const isToday = /\btoday\b/i.test(text);
@@ -216,9 +235,14 @@ export function parseFlexibleScheduleText(
         day: target.getUTCDate(),
         monthIdx: target.getUTCMonth(),
         year: target.getUTCFullYear(),
+        headerText: target.toISOString().slice(0, 10),
       });
     } else {
-      return [];
+      return {
+        candidates: [],
+        unresolvedChunks: text.trim() ? splitTextIntoDateChunks(text, 30) : [],
+        validationErrors,
+      };
     }
   }
 
@@ -236,7 +260,8 @@ export function parseFlexibleScheduleText(
   const slotRegex =
     /(?:^|[\s\n-])(\d{1,2}:\d{2}(?:\s*(?:AM|PM))?)\s*[–\-—]+\s*(\d{1,2}:\d{2}(?:\s*(?:AM|PM))?)\s*:\s*([^\n]+)/gi;
 
-  const results: NormalizedScheduleCandidate[] = [];
+  const candidates: NormalizedScheduleCandidate[] = [];
+  const parsedSpans: Array<{ start: number; end: number }> = [];
 
   for (let i = 0; i < dedupedDates.length; i++) {
     const cur = dedupedDates[i];
@@ -296,7 +321,12 @@ export function parseFlexibleScheduleText(
         }
       }
 
-      results.push({
+      parsedSpans.push({
+        start: cur.end + sm.index,
+        end: cur.end + sm.index + sm[0].length,
+      });
+
+      candidates.push({
         title: rawTitle,
         description: 'Created via Cadence AI',
         startTime: startIso,
@@ -310,7 +340,71 @@ export function parseFlexibleScheduleText(
     }
   }
 
-  return results;
+  // If deterministic found 0 events and no explicit invalid date errors blocked the whole text,
+  // pass the full text in chunks to Gemini unless invalid dates were the only content.
+  if (candidates.length === 0 && validationErrors.length === 0 && text.trim()) {
+    return {
+      candidates: [],
+      unresolvedChunks: splitTextIntoDateChunks(text, 30),
+      validationErrors,
+    };
+  }
+
+  // Track unparsed lines with preserved date context
+  const unresolvedChunks: string[] = [];
+  const lines = text.split('\n');
+  let cursor = 0;
+  let activeDateHeader = dedupedDates[0]?.headerText || '';
+  let datePtr = 0;
+  const unresolvedGroups = new Map<string, string[]>();
+
+  for (const line of lines) {
+    const lineStart = cursor;
+    const lineEnd = cursor + line.length;
+    cursor = lineEnd + 1;
+
+    while (datePtr < dedupedDates.length && dedupedDates[datePtr].index <= lineEnd) {
+      if (dedupedDates[datePtr].end >= lineStart) {
+        activeDateHeader = dedupedDates[datePtr].headerText;
+      }
+      datePtr += 1;
+    }
+
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    const isDateHeaderLine = dedupedDates.some(
+      (d) => d.index >= lineStart && d.end <= lineEnd + 1,
+    );
+    if (isDateHeaderLine) continue;
+
+    const isParsedLine = parsedSpans.some(
+      (s) => s.start <= lineEnd && s.end >= lineStart && lineEnd - lineStart > 0,
+    );
+    if (isParsedLine) continue;
+
+    if (CONFIG_LINE_RE.test(trimmed)) continue;
+    if (!UNRESOLVED_SCHEDULE_HINT_RE.test(trimmed)) continue;
+
+    const bucket = unresolvedGroups.get(activeDateHeader) || [];
+    bucket.push(trimmed);
+    unresolvedGroups.set(activeDateHeader, bucket);
+  }
+
+  for (const [dateHeader, groupLines] of unresolvedGroups.entries()) {
+    const block = dateHeader ? `${dateHeader}\n${groupLines.join('\n')}` : groupLines.join('\n');
+    unresolvedChunks.push(...splitTextIntoDateChunks(block, 30));
+  }
+
+  return { candidates, unresolvedChunks, validationErrors };
+}
+
+export function parseFlexibleScheduleText(
+  text: string,
+  timezone = 'Asia/Kolkata',
+  referenceIso?: string,
+): NormalizedScheduleCandidate[] {
+  return parseFlexibleScheduleWithSpans(text, timezone, referenceIso).candidates;
 }
 
 export function computeEventIdempotencyKey(
@@ -368,23 +462,35 @@ export async function extractScheduleEvents(params: {
 }): Promise<{ candidates: NormalizedScheduleCandidate[]; validationErrors: string[] }> {
   const candidates: NormalizedScheduleCandidate[] = [];
   const validationErrors: string[] = [];
+  const seenCandidateKeys = new Set<string>();
   const refIso = params.referenceIso || new Date().toISOString();
+
+  const pushUniqueCandidate = (c: NormalizedScheduleCandidate) => {
+    const startMs = new Date(c.startTime).getTime();
+    const endMs = new Date(c.endTime).getTime();
+    if (!c.title.trim() || Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+      validationErrors.push(`Invalid or zero/negative time range for "${c.title || 'unnamed event'}"`);
+      return;
+    }
+    const startIso = new Date(startMs).toISOString();
+    const endIso = new Date(endMs).toISOString();
+    const key = `${c.title.trim().toLowerCase()}|${startIso}|${endIso}`;
+    if (seenCandidateKeys.has(key)) return;
+    seenCandidateKeys.add(key);
+    candidates.push({ ...c, title: c.title.trim(), startTime: startIso, endTime: endIso });
+  };
 
   if (params.naturalLanguageText && params.naturalLanguageText.trim()) {
     const nl = params.naturalLanguageText.trim();
-    const deterministic = parseFlexibleScheduleText(nl, params.timezone, refIso);
-    if (deterministic.length > 0) {
-      candidates.push(...deterministic);
-      const hintedSlots = countTimeSlotHints(nl);
-      if (hintedSlots > deterministic.length) {
-        validationErrors.push(
-          `Detected ${hintedSlots} time slot(s) in input, extracted ${deterministic.length}.`,
-        );
-      }
-    } else {
+    const hybrid = parseFlexibleScheduleWithSpans(nl, params.timezone, refIso);
+    validationErrors.push(...hybrid.validationErrors);
+    for (const c of hybrid.candidates) {
+      pushUniqueCandidate(c);
+    }
+
+    if (hybrid.unresolvedChunks.length > 0) {
       const extractor = params.chunkExtractFn || parseQuickAddBatchWithGemini;
-      const chunks = splitTextIntoDateChunks(nl, 30);
-      for (const chunk of chunks) {
+      for (const chunk of hybrid.unresolvedChunks) {
         let lastErr: unknown;
         let parsedChunk: QuickAddParsedEvent[] | null = null;
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -398,16 +504,24 @@ export async function extractScheduleEvents(params: {
         }
         if (!parsedChunk) {
           validationErrors.push(
-            `Chunk extraction failed: ${lastErr instanceof Error ? lastErr.message : 'Unknown error'}`,
+            `Unresolved schedule chunk failed: ${lastErr instanceof Error ? lastErr.message : 'Unknown error'}`,
+          );
+          continue;
+        }
+        if (parsedChunk.length === 0) {
+          validationErrors.push(
+            `No events extracted from unresolved schedule lines: "${chunk.split('\n').slice(0, 2).join(' ').slice(0, 80)}"`,
           );
           continue;
         }
         for (const evt of parsedChunk) {
-          candidates.push({
+          const startIso = normalizeIsoInTimezone(evt.startTime, params.timezone) || evt.startTime;
+          const endIso = normalizeIsoInTimezone(evt.endTime, params.timezone) || evt.endTime;
+          pushUniqueCandidate({
             title: evt.title,
             description: evt.description || 'Created via Cadence AI',
-            startTime: evt.startTime,
-            endTime: evt.endTime,
+            startTime: startIso,
+            endTime: endIso,
             timezone: params.timezone,
             calendarId: evt.calendarId,
             subjectName: evt.subjectName,
@@ -415,6 +529,14 @@ export async function extractScheduleEvents(params: {
             sourceModule: evt.sourceModule,
           });
         }
+      }
+
+      // Soft heuristic check only when unresolved lines were present
+      const hintedSlots = countTimeSlotHints(nl);
+      if (hintedSlots > candidates.length) {
+        validationErrors.push(
+          `Heuristic note: detected ~${hintedSlots} time-range hint(s) in input, extracted ${candidates.length} valid event(s).`,
+        );
       }
     }
   }
@@ -434,7 +556,7 @@ export async function extractScheduleEvents(params: {
         validationErrors.push(`Invalid or zero/negative time range for "${title}"`);
         continue;
       }
-      candidates.push({
+      pushUniqueCandidate({
         title,
         description:
           typeof raw.description === 'string' && raw.description.trim()

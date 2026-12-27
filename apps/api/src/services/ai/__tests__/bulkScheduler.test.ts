@@ -563,9 +563,122 @@ describe('Cadence AI Bulk Calendar Scheduler', () => {
       naturalLanguageText: text,
       timezone: 'Asia/Kolkata',
       userId: testUser.id,
+      chunkExtractFn: async () => [],
     });
     expect(candidates).toHaveLength(2);
-    expect(validationErrors.some((e) => e.includes('Detected 3 time slot(s)'))).toBe(true);
+    expect(validationErrors.some((e) => e.includes('Heuristic note'))).toBe(true);
+  });
+
+  it('hybrid extraction passes only unresolved lines with date context to Gemini and avoids calls when complete', async () => {
+    // 1. Pure structured schedule -> 0 Gemini calls even with config/color headers
+    const pureStructured = [
+      'Calendar configuration:',
+      '- Time zone: Asia/Kolkata (IST)',
+      '- Operating Systems: Blue',
+      '26 December 2026 — Saturday',
+      '- 06:00 AM – 08:00 AM: OS – CPU Scheduling',
+      '- 10:00 PM – 12:00 AM: OS – Process Sync',
+    ].join('\n');
+
+    let geminiCalls = 0;
+    const pureRes = await bulkModule.extractScheduleEvents({
+      naturalLanguageText: pureStructured,
+      timezone: 'Asia/Kolkata',
+      userId: testUser.id,
+      chunkExtractFn: async () => {
+        geminiCalls += 1;
+        return [];
+      },
+    });
+    expect(geminiCalls).toBe(0);
+    expect(pureRes.candidates).toHaveLength(2);
+
+    // 2. Mixed structured + unstructured schedule -> only unresolved lines + date context sent to Gemini
+    const mixed = [
+      '26 December 2026 — Saturday',
+      '- 06:00 AM – 08:00 AM: OS – CPU Scheduling',
+      '- Also study DBMS from 3 PM to 5 PM',
+      '31 December 2026 — Thursday',
+      '- 10:30 PM – 1:00 AM: Compiler Design Midnight Session',
+      '- Evening wrap-up after 8pm for 1 hour',
+    ].join('\n');
+
+    const receivedChunks: string[] = [];
+    const mixedRes = await bulkModule.extractScheduleEvents({
+      naturalLanguageText: mixed,
+      timezone: 'Asia/Kolkata',
+      userId: testUser.id,
+      chunkExtractFn: async (chunk) => {
+        receivedChunks.push(chunk);
+        if (chunk.includes('26 December 2026')) {
+          return [
+            {
+              title: 'DBMS Study',
+              startTime: '2026-12-26T09:30:00.000Z',
+              endTime: '2026-12-26T11:30:00.000Z',
+              calendarId: 'cal-exam',
+              sourceModule: 'exam_planner',
+              generatedBy: 'gemini',
+            },
+            // Duplicate of deterministic 06:00-08:00 IST event -> must be deduplicated
+            {
+              title: 'OS – CPU Scheduling',
+              startTime: '2026-12-26T00:30:00.000Z',
+              endTime: '2026-12-26T02:30:00.000Z',
+              calendarId: 'cal-exam',
+              sourceModule: 'exam_planner',
+              generatedBy: 'gemini',
+            },
+          ];
+        }
+        return [
+          {
+            title: 'Evening Wrap-Up',
+            startTime: '2026-12-31T14:30:00.000Z',
+            endTime: '2026-12-31T15:30:00.000Z',
+            calendarId: 'cal-exam',
+            sourceModule: 'exam_planner',
+            generatedBy: 'gemini',
+          },
+        ];
+      },
+    });
+
+    expect(receivedChunks).toHaveLength(2);
+    expect(receivedChunks[0]).toContain('26 December 2026');
+    expect(receivedChunks[0]).toContain('Also study DBMS from 3 PM to 5 PM');
+    expect(receivedChunks[0]).not.toContain('OS – CPU Scheduling');
+    expect(receivedChunks[1]).toContain('31 December 2026');
+    expect(receivedChunks[1]).toContain('Evening wrap-up after 8pm for 1 hour');
+    expect(receivedChunks[1]).not.toContain('Compiler Design Midnight Session');
+
+    // 2 deterministic + 2 unique Gemini (duplicate OS skipped) = 4
+    expect(mixedRes.candidates).toHaveLength(4);
+    const midnightEvent = mixedRes.candidates.find((c) =>
+      c.title.includes('Compiler Design Midnight Session'),
+    );
+    expect(midnightEvent?.startTime).toBe('2026-12-31T17:00:00.000Z');
+    expect(midnightEvent?.endTime).toBe('2026-12-31T19:30:00.000Z');
+  });
+
+  it('rejects invalid calendar dates instead of silently rolling over', async () => {
+    const invalidText = [
+      '31 February 2026',
+      '- 06:00 AM – 08:00 AM: Invalid Date Event',
+      '2026-02-30',
+      '- 09:00 AM – 10:00 AM: Also Invalid',
+    ].join('\n');
+
+    const res = await bulkModule.extractScheduleEvents({
+      naturalLanguageText: invalidText,
+      timezone: 'UTC',
+      userId: testUser.id,
+      chunkExtractFn: async () => [],
+    });
+
+    expect(res.candidates).toHaveLength(0);
+    expect(res.validationErrors.some((e) => e.includes('31 February 2026'))).toBe(true);
+    expect(res.validationErrors.some((e) => e.includes('2026-02-30'))).toBe(true);
   });
 
   it('enforces auth and strict user ownership on bulk-plan HTTP endpoints', async () => {
