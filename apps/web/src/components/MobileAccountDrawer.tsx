@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Clock,
   Code2,
-  ExternalLink,
   GitBranch,
   GraduationCap,
   Heart,
@@ -44,11 +43,9 @@ export interface MobileAccountDrawerProps {
   ) => void;
   onOpenSettings: () => void;
   onOpenDonate: () => void;
+  onOpenContact: () => void;
   onSignOut: () => void;
 }
-
-const VERIFIED_DEVELOPER_ISSUES_URL =
-  'https://github.com/adityasinhaa01/cadence-ai/issues';
 
 let cachedCodingAnalytics: CodingAnalyticsDTO | null = null;
 let codingAnalyticsInFlight: Promise<CodingAnalyticsDTO | null> | null = null;
@@ -77,6 +74,7 @@ export function MobileAccountDrawer({
   onOpenModule,
   onOpenSettings,
   onOpenDonate,
+  onOpenContact,
   onSignOut,
 }: MobileAccountDrawerProps) {
   const [codingPeriod, setCodingPeriod] = useState<'today' | 'week'>('today');
@@ -599,16 +597,17 @@ export function MobileAccountDrawer({
                   <Heart className="w-3.5 h-3.5 text-rose-500" />
                   Donate
                 </button>
-                <a
-                  href={VERIFIED_DEVELOPER_ISSUES_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-h-[40px] px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5"
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenContact();
+                  }}
+                  className="min-h-[40px] px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   Contact
-                  <ExternalLink className="w-3 h-3 opacity-60" />
-                </a>
+                </button>
               </div>
 
               <div className="text-center text-[10.5px] font-mono-num text-[var(--text-muted)] pt-0.5">

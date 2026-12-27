@@ -125,6 +125,7 @@ describe('MobileAccountDrawer', () => {
         onOpenModule={vi.fn()}
         onOpenSettings={vi.fn()}
         onOpenDonate={vi.fn()}
+        onOpenContact={vi.fn()}
         onSignOut={vi.fn()}
       />
     );
@@ -157,6 +158,7 @@ describe('MobileAccountDrawer', () => {
         onOpenModule={vi.fn()}
         onOpenSettings={vi.fn()}
         onOpenDonate={vi.fn()}
+        onOpenContact={vi.fn()}
         onSignOut={vi.fn()}
       />
     );
