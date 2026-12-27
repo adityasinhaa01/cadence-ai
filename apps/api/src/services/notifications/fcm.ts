@@ -10,7 +10,13 @@ interface ServiceAccountCreds {
 let cachedAccessToken: { token: string; expiresAtMs: number } | null = null;
 
 function loadFirebaseServiceAccount(): ServiceAccountCreds | null {
-  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  let rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (
+    (rawJson.startsWith("'") && rawJson.endsWith("'")) ||
+    (rawJson.startsWith('"') && rawJson.endsWith('"'))
+  ) {
+    rawJson = rawJson.slice(1, -1).trim();
+  }
   if (rawJson) {
     try {
       const parsed = JSON.parse(rawJson) as {
@@ -150,49 +156,62 @@ export async function sendFcmPushToTokens(params: {
 
   await Promise.all(
     params.tokens.map(async (token) => {
-      try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            message: {
-              token,
-              notification: {
-                title: params.title,
-                body: params.body,
-              },
-              data: params.data || {},
-              android: {
-                priority: androidPriority,
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              message: {
+                token,
                 notification: {
-                  channel_id: `cadence_${params.channelId}`,
-                  icon: 'ic_stat_cadence',
-                  click_action: 'FCM_PLUGIN_ACTIVITY',
+                  title: params.title,
+                  body: params.body,
+                },
+                data: params.data || {},
+                android: {
+                  priority: androidPriority,
+                  notification: {
+                    channel_id: `cadence_${params.channelId}`,
+                    icon: 'ic_stat_cadence',
+                    click_action: 'FCM_PLUGIN_ACTIVITY',
+                  },
                 },
               },
-            },
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
+            }),
+            signal: AbortSignal.timeout(10_000),
+          });
 
-        if (res.ok) {
-          sent++;
+          if (res.ok) {
+            sent++;
+            return;
+          }
+          const errText = await res.text().catch(() => '');
+          if (
+            res.status === 404 ||
+            errText.includes('UNREGISTERED') ||
+            errText.includes('INVALID_ARGUMENT')
+          ) {
+            failed++;
+            invalidTokens.push(token);
+            return;
+          }
+          if (res.status >= 500 && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 500));
+            continue;
+          }
+          failed++;
           return;
+        } catch {
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 500));
+            continue;
+          }
+          failed++;
         }
-        failed++;
-        const errText = await res.text().catch(() => '');
-        if (
-          res.status === 404 ||
-          errText.includes('UNREGISTERED') ||
-          errText.includes('INVALID_ARGUMENT')
-        ) {
-          invalidTokens.push(token);
-        }
-      } catch {
-        failed++;
       }
     })
   );

@@ -504,6 +504,17 @@ export function App() {
       : undefined;
     if (!localNotifs || !currentUser) return;
 
+    const hasActiveFcmPush = Boolean(localStorage.getItem('cadence_push_token'));
+    if (hasActiveFcmPush) {
+      // FCM backend scheduler handles habit reminders; cancel local duplicates
+      void localNotifs
+        .cancel({
+          notifications: habits.slice(0, 20).map((_, idx) => ({ id: 9100 + idx })),
+        })
+        .catch(() => {});
+      return;
+    }
+
     (async () => {
       try {
         const perm = await localNotifs.checkPermissions();
@@ -688,9 +699,20 @@ export function App() {
               data?: { deepLinkModule?: string };
             };
             const target = notif.data?.deepLinkModule as ActiveModule | undefined;
-            if (target) setActiveModule(target);
+            if (target) {
+              sessionStorage.setItem('cadence_pending_deeplink', target);
+              setActiveModule(target);
+            }
           })
         );
+
+        const pendingDeepLink = sessionStorage.getItem('cadence_pending_deeplink') as
+          | ActiveModule
+          | null;
+        if (pendingDeepLink) {
+          sessionStorage.removeItem('cadence_pending_deeplink');
+          setActiveModule(pendingDeepLink);
+        }
 
         await push.register();
       } catch {

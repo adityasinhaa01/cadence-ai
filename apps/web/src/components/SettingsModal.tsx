@@ -58,6 +58,7 @@ export function SettingsModal({
   const [resumeBusy, setResumeBusy] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferencesDTO | null>(null);
   const [fcmConfigured, setFcmConfigured] = useState(false);
+  const [testNotifStatus, setTestNotifStatus] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -122,8 +123,22 @@ export function SettingsModal({
     }
   }
 
-  function triggerTestNotification() {
-    void api.sendTestNotification('leetcode').catch(() => { });
+  async function triggerTestNotification() {
+    setTestNotifStatus('Sending test notification…');
+    try {
+      const res = await api.sendTestNotification('leetcode');
+      if (res.delivered && res.item) {
+        setTestNotifStatus(
+          res.item.deliveryStatus === 'sent'
+            ? 'Sent via FCM push & saved to Notification Inbox.'
+            : 'Saved to Notification Inbox (no Android push token registered yet).'
+        );
+      } else {
+        setTestNotifStatus(`Skipped: ${res.skippedReason || 'disabled'}`);
+      }
+    } catch (err) {
+      setTestNotifStatus(err instanceof Error ? err.message : 'Test failed');
+    }
     if (window.cadenceDesktop?.notify) {
       window.cadenceDesktop.notify(
         'Cadence Habit Alarm',
@@ -612,10 +627,16 @@ export function SettingsModal({
           </div>
         )}
 
-        <div className="pt-2 flex items-center justify-between">
+        <div className="pt-2 space-y-2">
+          {testNotifStatus && (
+            <div className="text-[11px] px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300">
+              {testNotifStatus}
+            </div>
+          )}
+          <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={triggerTestNotification}
+            onClick={() => void triggerTestNotification()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             <Bell className="w-3.5 h-3.5" />
@@ -638,6 +659,7 @@ export function SettingsModal({
             >
               {saving ? 'Saving...' : 'Save Settings'}
             </button>
+          </div>
           </div>
         </div>
       </form>

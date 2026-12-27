@@ -279,6 +279,41 @@ export async function dispatchUserNotification(params: {
   const id = `notif-${crypto.randomUUID().slice(0, 8)}`;
   const nowIso = now.toISOString();
 
+  // Atomic claim: insert queued row first using UNIQUE(user_id, dedupe_key)
+  const row = {
+    id,
+    userId: params.userId,
+    category: params.category,
+    channelId: rendered.channelId,
+    title: rendered.title,
+    body: rendered.body,
+    deepLinkModule: params.deepLinkModule,
+    deepLinkId: params.deepLinkId || '',
+    dedupeKey: params.dedupeKey,
+    isRead: false,
+    deliveryStatus: 'queued',
+    errorMessage: '',
+    createdAt: nowIso,
+    readAt: '',
+  };
+  await db.insert(notificationInbox).values(row).onConflictDoNothing();
+
+  if (params.dedupeKey) {
+    const claimed = await db
+      .select({ id: notificationInbox.id })
+      .from(notificationInbox)
+      .where(
+        and(
+          eq(notificationInbox.userId, params.userId),
+          eq(notificationInbox.dedupeKey, params.dedupeKey)
+        )
+      )
+      .limit(1);
+    if (!claimed[0] || claimed[0].id !== id) {
+      return { delivered: false, skippedReason: 'deduplicated' };
+    }
+  }
+
   const activeDevices = await db
     .select()
     .from(pushTokens)
@@ -314,23 +349,10 @@ export async function dispatchUserNotification(params: {
     }
   }
 
-  const row = {
-    id,
-    userId: params.userId,
-    category: params.category,
-    channelId: rendered.channelId,
-    title: rendered.title,
-    body: rendered.body,
-    deepLinkModule: params.deepLinkModule,
-    deepLinkId: params.deepLinkId || '',
-    dedupeKey: params.dedupeKey,
-    isRead: false,
-    deliveryStatus,
-    errorMessage,
-    createdAt: nowIso,
-    readAt: '',
-  };
-  await db.insert(notificationInbox).values(row).onConflictDoNothing();
+  await db
+    .update(notificationInbox)
+    .set({ deliveryStatus, errorMessage })
+    .where(eq(notificationInbox.id, id));
 
   return {
     delivered: true,
@@ -437,9 +459,9 @@ export async function runScheduledNotificationChecks(): Promise<{ checkedUsers: 
         }
       }
 
-      // 2. LeetCode & GitHub streak-at-risk reminders at user's streakReminderTime
+      // 2. LeetCode & GitHub streak-at-risk reminders at or after user's streakReminderTime (with restart catch-up)
       const streakTargetMin = parseHmMinutes(prefs.streakReminderTime);
-      if (minutesOfDay >= streakTargetMin && minutesOfDay < streakTargetMin + 90) {
+      if (minutesOfDay >= streakTargetMin && minutesOfDay < 23 * 60 + 55) {
         const userHabits = await db
           .select()
           .from(habits)
@@ -540,6 +562,12 @@ let notifCronStarted = false;
 export function startNotificationScheduler(): void {
   if (notifCronStarted) return;
   notifCronStarted = true;
+  // Immediate startup recovery check for any reminders missed during dyno restart
+  setTimeout(() => {
+    void runScheduledNotificationChecks().catch((err) => {
+      console.error('[NotificationScheduler] startup recovery error:', err);
+    });
+  }, 5000);
   cron.schedule('*/5 * * * *', () => {
     void runScheduledNotificationChecks().catch((err) => {
       console.error('[NotificationScheduler] error:', err);

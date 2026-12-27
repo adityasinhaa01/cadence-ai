@@ -46,6 +46,21 @@ if (requireSigning) {
     );
     process.exit(1);
   }
+
+  const googleServicesPath = path.resolve(
+    process.cwd(),
+    'apps/mobile/android/app/google-services.json'
+  );
+  if (!fs.existsSync(googleServicesPath)) {
+    console.error(`ERROR: Missing Firebase Android config at ${googleServicesPath}`);
+    process.exit(1);
+  }
+  const gs = JSON.parse(fs.readFileSync(googleServicesPath, 'utf8'));
+  const pkgs = (gs.client || []).map((c) => c.client_info?.android_client_info?.package_name);
+  if (!pkgs.includes(appId)) {
+    console.error(`ERROR: google-services.json does not contain package ${appId}`);
+    process.exit(1);
+  }
 }
 
 console.log(

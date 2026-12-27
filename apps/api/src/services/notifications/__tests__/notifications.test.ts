@@ -159,4 +159,29 @@ describe('Cadence Notification Engine & Templates', () => {
     expect(capped.delivered).toBe(false);
     expect(capped.skippedReason).toBe('daily_cap_reached');
   });
+
+  it('claims notification dispatch atomically under concurrent calls', async () => {
+    await engineModule.saveNotificationPreferences(userId, {
+      maxPerDay: 20,
+      categories: { ...engineModule.DEFAULT_NOTIFICATION_PREFERENCES.categories },
+    });
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        engineModule.dispatchUserNotification({
+          userId,
+          category: 'calendar',
+          dedupeKey: 'cal:concurrent-claim-1',
+          deepLinkModule: 'calendar',
+          context: { title: 'OS Exam', timeLabel: '10:00 AM' },
+          bypassQuietHours: true,
+        })
+      )
+    );
+
+    const deliveredCount = results.filter((r) => r.delivered).length;
+    const dedupedCount = results.filter((r) => r.skippedReason === 'deduplicated').length;
+    expect(deliveredCount).toBe(1);
+    expect(dedupedCount).toBe(4);
+  });
 });

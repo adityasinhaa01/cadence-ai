@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "909074391083",
+    "project_id": "cadence-ai-ecbbc",
+    "storage_bucket": "cadence-ai-ecbbc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:909074391083:android:434443b547c2581c578a6e",
+        "android_client_info": {
+          "package_name": "com.cadence.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8uOQC1QXwAWS6qKcp-aNQQG5KDNO-dT8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
