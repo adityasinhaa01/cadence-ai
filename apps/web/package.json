@@ -12,6 +12,7 @@
   "dependencies": {
     "@cadence/shared": "workspace:*",
     "lucide-react": "^0.483.0",
+    "motion": "^15.0.3",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

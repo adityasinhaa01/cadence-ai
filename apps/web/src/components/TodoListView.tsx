@@ -1,4 +1,6 @@
 import { useMemo, useState, FormEvent } from 'react';
+import { motion } from 'motion/react';
+import { MOTION_SPRING } from '../lib/motion';
 import {
   CheckSquare,
   CheckCircle2,
@@ -609,19 +611,29 @@ export function TodoListView({
                   { id: 'all', label: 'All Tasks' },
                   { id: 'completed', label: 'Completed' },
                 ] as Array<{ id: DateScope; label: string }>
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setDateScope(s.id)}
-                  className={`px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer transition ${
-                    dateScope === s.id
-                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
+              ).map((s) => {
+                const active = dateScope === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => setDateScope(s.id)}
+                    className={`relative px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="todo-scope-pill"
+                        transition={MOTION_SPRING.snappy}
+                        className="absolute inset-0 rounded bg-[var(--bg-elevated)]"
+                      />
+                    )}
+                    <span className="relative z-10">{s.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">

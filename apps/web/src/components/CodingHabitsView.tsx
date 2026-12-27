@@ -1,4 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react';
+import { motion } from 'motion/react';
+import { MOTION_SPRING } from '../lib/motion';
 import {
   Terminal,
   RefreshCw,
@@ -548,20 +550,30 @@ export function CodingHabitsView({
               { id: 'github', label: 'GitHub' },
               { id: 'habits', label: 'Habits' },
             ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`px-3 py-1 rounded text-[12.5px] font-medium cursor-pointer transition ${
-                activeTab === t.id
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          ).map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`relative px-3 py-1 rounded text-[12.5px] font-medium cursor-pointer transition-colors ${
+                  active
+                    ? 'text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="coding-tab-pill"
+                    transition={MOTION_SPRING.snappy}
+                    className="absolute inset-0 rounded bg-[var(--bg-elevated)]"
+                  />
+                )}
+                <span className="relative z-10">{t.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Overview Compact Metrics */}

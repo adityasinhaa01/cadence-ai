@@ -1,4 +1,6 @@
 import { useState, FormEvent } from 'react';
+import { motion } from 'motion/react';
+import { MOTION_SPRING } from '../lib/motion';
 import {
   Briefcase,
   Plus,
@@ -214,26 +216,40 @@ export function InternshipCrmView({
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer ${
+              className={`relative inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer ${
                 viewMode === 'table'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                  ? 'text-[var(--text-primary)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Table2 className="w-3.5 h-3.5" />
-              Table
+              {viewMode === 'table' && (
+                <motion.span
+                  layoutId="crm-view-pill"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 rounded bg-[var(--bg-surface)] shadow-2xs"
+                />
+              )}
+              <Table2 className="w-3.5 h-3.5 relative z-10" />
+              <span className="relative z-10">Table</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('kanban')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer ${
+              className={`relative inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer ${
                 viewMode === 'kanban'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                  ? 'text-[var(--text-primary)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              Kanban
+              {viewMode === 'kanban' && (
+                <motion.span
+                  layoutId="crm-view-pill"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 rounded bg-[var(--bg-surface)] shadow-2xs"
+                />
+              )}
+              <LayoutGrid className="w-3.5 h-3.5 relative z-10" />
+              <span className="relative z-10">Kanban</span>
             </button>
           </div>
 

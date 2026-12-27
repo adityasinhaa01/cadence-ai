@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Sparkles, Download, X, Layers, Briefcase, Search, TrendingUp, Code2 } from 'lucide-react';
+import { MOTION_SPRING, MOTION_VARIANTS } from './lib/motion';
 import {
   ACCENT_COLORS,
   type AppSettingsDTO,
@@ -699,6 +701,7 @@ export function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
       <TopBar
         onQuickAdd={handleQuickAdd}
@@ -745,9 +748,12 @@ export function App() {
           onOpenDonate={() => setDonateModalOpen(true)}
         />
 
-        <div
+        <motion.div
           key={activeModule}
-          className="cadence-main-stage flex-1 flex min-w-0 min-h-0 overflow-hidden animate-cadence-tab"
+          initial={MOTION_VARIANTS.moduleView.initial}
+          animate={MOTION_VARIANTS.moduleView.animate}
+          transition={MOTION_VARIANTS.moduleView.transition}
+          className="cadence-main-stage flex-1 flex min-w-0 min-h-0 overflow-hidden"
         >
         <ErrorBoundary key={activeModule} onReset={() => setActiveModule('calendar')}>
         <Suspense
@@ -842,7 +848,7 @@ export function App() {
         )}
         </Suspense>
         </ErrorBoundary>
-        </div>
+        </motion.div>
 
         <RightSidebar
           collapsed={rightCollapsed}
@@ -869,51 +875,64 @@ export function App() {
       </div>
 
       {/* Mobile Workspace Popover Menu */}
-      {workspaceMenuOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Close workspace menu"
-            onClick={() => setWorkspaceMenuOpen(false)}
-            className="md:hidden fixed inset-0 z-40 bg-black/25 animate-cadence-fade-in"
-          />
-          <div className="md:hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 w-64 rounded-2xl border border-stone-200/90 dark:border-zinc-700/80 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-1 animate-cadence-pop">
-            {[
-              { id: 'habit_alarm' as ActiveModule, label: 'Coding & Habits', desc: 'LeetCode, GitHub & streaks', icon: Code2 },
-              { id: 'crm' as ActiveModule, label: 'CRM', desc: 'Internship pipeline', icon: Briefcase },
-              { id: 'scraper' as ActiveModule, label: 'Jobs', desc: 'Role scraper', icon: Search },
-              { id: 'market' as ActiveModule, label: 'Market Intel', desc: 'Trends & skill gap', icon: TrendingUp },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = activeModule === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveModule(item.id);
-                    setWorkspaceMenuOpen(false);
-                  }}
-                  className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-left transition cursor-pointer ${
-                    active
-                      ? 'bg-stone-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100'
-                      : 'text-zinc-700 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800/70'
-                  }`}
-                >
-                  <Icon
-                    className="w-4 h-4 shrink-0"
-                    style={active ? { color: 'var(--accent-color)' } : undefined}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold leading-tight">{item.label}</div>
-                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">{item.desc}</div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+      <AnimatePresence>
+        {workspaceMenuOpen && (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Close workspace menu"
+              initial={MOTION_VARIANTS.backdrop.initial}
+              animate={MOTION_VARIANTS.backdrop.animate}
+              exit={MOTION_VARIANTS.backdrop.exit}
+              transition={MOTION_VARIANTS.backdrop.transition}
+              onClick={() => setWorkspaceMenuOpen(false)}
+              className="md:hidden fixed inset-0 z-40 bg-black/25"
+            />
+            <motion.div
+              initial={MOTION_VARIANTS.popover.initial}
+              animate={MOTION_VARIANTS.popover.animate}
+              exit={MOTION_VARIANTS.popover.exit}
+              transition={MOTION_VARIANTS.popover.transition}
+              style={{ transformOrigin: 'bottom center' }}
+              className="md:hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 w-64 rounded-2xl border border-stone-200/90 dark:border-zinc-700/80 bg-white/95 dark:bg-[#161618]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-1"
+            >
+              {[
+                { id: 'habit_alarm' as ActiveModule, label: 'Coding & Habits', desc: 'LeetCode, GitHub & streaks', icon: Code2 },
+                { id: 'crm' as ActiveModule, label: 'CRM', desc: 'Internship pipeline', icon: Briefcase },
+                { id: 'scraper' as ActiveModule, label: 'Jobs', desc: 'Role scraper', icon: Search },
+                { id: 'market' as ActiveModule, label: 'Market Intel', desc: 'Trends & skill gap', icon: TrendingUp },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = activeModule === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveModule(item.id);
+                      setWorkspaceMenuOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-left transition cursor-pointer ${
+                      active
+                        ? 'bg-stone-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100'
+                        : 'text-zinc-700 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800/70'
+                    }`}
+                  >
+                    <Icon
+                      className="w-4 h-4 shrink-0"
+                      style={active ? { color: 'var(--accent-color)' } : undefined}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold leading-tight">{item.label}</div>
+                      <div className="text-[10px] text-zinc-500 dark:text-zinc-400">{item.desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Floating Pill Dock (symmetrical: Calendar, To-Do, [AI], Exam, Workspace) */}
       <nav
@@ -932,17 +951,24 @@ export function App() {
                 setWorkspaceMenuOpen(false);
                 setAiAssistantOpen(false);
               }}
-              className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
                 active
-                  ? 'text-zinc-900 dark:text-zinc-100 bg-stone-200/80 dark:bg-zinc-800 shadow-2xs'
+                  ? 'text-zinc-900 dark:text-zinc-100'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
               }`}
             >
+              {active && (
+                <motion.span
+                  layoutId="mobile-dock-active"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
+                />
+              )}
               <Icon
-                className="w-4 h-4"
+                className="w-4 h-4 relative z-10"
                 style={active ? { color: 'var(--accent-color)' } : undefined}
               />
-              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[52px]">
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[52px] relative z-10">
                 {m.label.split(' ')[0]}
               </span>
             </button>
@@ -950,19 +976,20 @@ export function App() {
         })}
 
         {/* Prominent Central AI Assistant Button */}
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.92 }}
           onClick={() => {
             setWorkspaceMenuOpen(false);
             setAiAssistantOpen(true);
           }}
           aria-label="Open Cadence AI Assistant"
-          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full text-white shadow-md border border-black/10 dark:border-white/15 transition-transform active:scale-95 cursor-pointer shrink-0"
+          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full text-white shadow-md border border-black/10 dark:border-white/15 cursor-pointer shrink-0"
           style={{ backgroundColor: 'var(--accent-color)' }}
         >
           <Sparkles className="w-4 h-4 text-white" />
           <span className="text-[9.5px] font-semibold leading-none mt-0.5 text-white">AI</span>
-        </button>
+        </motion.button>
 
         {MODULES.filter((m) => m.id === 'exam_planner').map((m) => {
           const Icon = m.icon;
@@ -976,52 +1003,64 @@ export function App() {
                 setWorkspaceMenuOpen(false);
                 setAiAssistantOpen(false);
               }}
-              className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
                 active
-                  ? 'text-zinc-900 dark:text-zinc-100 bg-stone-200/80 dark:bg-zinc-800 shadow-2xs'
+                  ? 'text-zinc-900 dark:text-zinc-100'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
               }`}
             >
+              {active && (
+                <motion.span
+                  layoutId="mobile-dock-active"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
+                />
+              )}
               <Icon
-                className="w-4 h-4"
+                className="w-4 h-4 relative z-10"
                 style={active ? { color: 'var(--accent-color)' } : undefined}
               />
-              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[52px]">
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[52px] relative z-10">
                 {m.label.split(' ')[0]}
               </span>
             </button>
           );
         })}
 
-        <button
-          type="button"
-          onClick={() => setWorkspaceMenuOpen((v) => !v)}
-          className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
+        {(() => {
+          const wsActive =
             workspaceMenuOpen ||
             activeModule === 'habit_alarm' ||
             activeModule === 'crm' ||
             activeModule === 'scraper' ||
-            activeModule === 'market'
-              ? 'text-zinc-900 dark:text-zinc-100 bg-stone-200/80 dark:bg-zinc-800 shadow-2xs'
-              : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
-          }`}
-        >
-          <Layers
-            className="w-4 h-4"
-            style={
-              workspaceMenuOpen ||
-              activeModule === 'habit_alarm' ||
-              activeModule === 'crm' ||
-              activeModule === 'scraper' ||
-              activeModule === 'market'
-                ? { color: 'var(--accent-color)' }
-                : undefined
-            }
-          />
-          <span className="text-[10px] font-medium mt-0.5 truncate max-w-[56px]">
-            Workspace
-          </span>
-        </button>
+            activeModule === 'market';
+          return (
+            <button
+              type="button"
+              onClick={() => setWorkspaceMenuOpen((v) => !v)}
+              className={`relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
+                wsActive
+                  ? 'text-zinc-900 dark:text-zinc-100'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              {wsActive && (
+                <motion.span
+                  layoutId="mobile-dock-active"
+                  transition={MOTION_SPRING.snappy}
+                  className="absolute inset-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
+                />
+              )}
+              <Layers
+                className="w-4 h-4 relative z-10"
+                style={wsActive ? { color: 'var(--accent-color)' } : undefined}
+              />
+              <span className="text-[10px] font-medium mt-0.5 truncate max-w-[56px] relative z-10">
+                Workspace
+              </span>
+            </button>
+          );
+        })()}
       </nav>
 
       {/* Application-Wide AI Assistant (Desktop bottom-right floating + Mobile full-screen sheet) */}
@@ -1161,6 +1200,7 @@ export function App() {
         </div>
       )}
     </div>
+    </MotionConfig>
   );
 }
 export default App;

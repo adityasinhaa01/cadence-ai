@@ -1,4 +1,6 @@
 import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
+import { motion } from 'motion/react';
+import { MOTION_SPRING } from '../lib/motion';
 import {
   TrendingUp,
   Upload,
@@ -621,20 +623,30 @@ export function MarketAnalysisView({
                   { id: "projects", label: "Project Recommendations" },
                   { id: "sources", label: `Sources (${report.crawledSources.length})` },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1 rounded text-[12px] font-medium cursor-pointer transition ${
-                    activeTab === tab.id
-                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative px-3 py-1 rounded text-[12px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="market-tab-pill"
+                        transition={MOTION_SPRING.snappy}
+                        className="absolute inset-0 rounded bg-[var(--bg-elevated)]"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {activeTab === "overview" && (

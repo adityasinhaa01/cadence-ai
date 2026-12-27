@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { MOTION_SPRING } from '../lib/motion';
 import {
   ChevronLeft,
   ChevronRight,
@@ -435,19 +437,29 @@ export function CalendarGrid({
 
           <div className="shrink-0 inline-flex items-center rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
             {(['day', 'week', 'month', 'pipeline'] as CalendarViewMode[]).map(
-              (v) => (
-                <button
-                  key={v}
-                  onClick={() => onChangeView(v)}
-                  className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-[12px] font-medium capitalize transition cursor-pointer whitespace-nowrap ${
-                    view === v
-                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {v}
-                </button>
-              )
+              (v) => {
+                const active = view === v;
+                return (
+                  <button
+                    key={v}
+                    onClick={() => onChangeView(v)}
+                    className={`relative px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-[12px] font-medium capitalize transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'text-zinc-900 dark:text-zinc-100'
+                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="calendar-view-pill"
+                        transition={MOTION_SPRING.snappy}
+                        className="absolute inset-0 rounded-md bg-white dark:bg-zinc-800 shadow-2xs"
+                      />
+                    )}
+                    <span className="relative z-10">{v}</span>
+                  </button>
+                );
+              }
             )}
           </div>
         </div>

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
+import { MOTION_VARIANTS } from '../../lib/motion';
 import { BottomSheet, useIsMobileViewport } from './Overlay';
 
 const MONTH_NAMES = [
@@ -218,16 +220,25 @@ export function DatePicker({
         <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
       </button>
 
-      {open && isMobile && (
+      {isMobile && (
         <BottomSheet open={open} onClose={() => setOpen(false)} title={label || 'Select Date'}>
           {calendarBody}
         </BottomSheet>
       )}
-      {open && !isMobile && (
-        <div className="absolute z-50 left-0 mt-1 w-[280px] rounded-[10px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-3 animate-cadence-pop">
-          {calendarBody}
-        </div>
-      )}
+      <AnimatePresence>
+        {open && !isMobile && (
+          <motion.div
+            initial={MOTION_VARIANTS.popover.initial}
+            animate={MOTION_VARIANTS.popover.animate}
+            exit={MOTION_VARIANTS.popover.exit}
+            transition={MOTION_VARIANTS.popover.transition}
+            style={{ transformOrigin: 'top left' }}
+            className="absolute z-50 left-0 mt-1 w-[280px] rounded-[10px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-3"
+          >
+            {calendarBody}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -397,16 +408,25 @@ export function TimePicker({
         <Clock className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
       </button>
 
-      {open && isMobile && (
+      {isMobile && (
         <BottomSheet open={open} onClose={() => setOpen(false)} title={label || 'Select Time'}>
           {pickerBody}
         </BottomSheet>
       )}
-      {open && !isMobile && (
-        <div className="absolute z-50 left-0 mt-1 w-[260px] rounded-[10px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-3 animate-cadence-pop">
-          {pickerBody}
-        </div>
-      )}
+      <AnimatePresence>
+        {open && !isMobile && (
+          <motion.div
+            initial={MOTION_VARIANTS.popover.initial}
+            animate={MOTION_VARIANTS.popover.animate}
+            exit={MOTION_VARIANTS.popover.exit}
+            transition={MOTION_VARIANTS.popover.transition}
+            style={{ transformOrigin: 'top left' }}
+            className="absolute z-50 left-0 mt-1 w-[260px] rounded-[10px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-3"
+          >
+            {pickerBody}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

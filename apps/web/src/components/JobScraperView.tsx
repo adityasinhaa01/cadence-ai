@@ -1,4 +1,6 @@
 import { useState, useEffect, ChangeEvent } from 'react';
+import { motion } from 'motion/react';
+import { MOTION_SPRING } from '../lib/motion';
 import {
   Search,
   RefreshCw,
@@ -108,7 +110,7 @@ export function JobScraperView({
           setSettingsResumeName(res.resume.fileName);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -928,22 +930,33 @@ export function JobScraperView({
                 { id: 'stretch', label: 'Stretch' },
                 { id: 'eligibility_unverified', label: 'Unverified' },
               ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setEligibilityFilter(tab.id);
-                  setPage(1);
-                }}
-                className={`px-2.5 py-1 rounded text-[11.5px] font-medium cursor-pointer transition ${eligibilityFilter === tab.id
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            ).map((tab) => {
+              const active = eligibilityFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setEligibilityFilter(tab.id);
+                    setPage(1);
+                  }}
+                  className={`relative px-2.5 py-1 rounded text-[11.5px] font-medium cursor-pointer transition-colors ${
+                    active
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="scraper-eligibility-pill"
+                      transition={MOTION_SPRING.snappy}
+                      className="absolute inset-0 rounded bg-[var(--bg-elevated)]"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {totalPages > 1 && (

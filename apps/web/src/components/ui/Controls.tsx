@@ -1,5 +1,13 @@
-import React from 'react';
-import { Check, Loader2, Minus } from 'lucide-react';
+import React, { useId } from 'react';
+import { motion } from 'motion/react';
+import { Loader2, Minus } from 'lucide-react';
+import {
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_SPRING,
+  MOTION_TAP,
+  MOTION_TAP_ICON,
+} from '../../lib/motion';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -35,20 +43,21 @@ export function Button({
           : 'bg-white dark:bg-[#1a1a1d] text-zinc-800 dark:text-zinc-100 border-stone-200 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-800';
 
   return (
-    <button
+    <motion.button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] border font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${sizeClass} ${variantClass} ${className}`}
+      whileTap={disabled || loading ? undefined : MOTION_TAP}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] border font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${sizeClass} ${variantClass} ${className}`}
       style={
         variant === 'primary'
           ? { backgroundColor: 'var(--accent-color)', ...style }
           : style
       }
-      {...rest}
+      {...(rest as React.ComponentPropsWithoutRef<typeof motion.button>)}
     >
       {loading && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -61,18 +70,21 @@ export function IconButton({
   className = '',
   children,
   type = 'button',
+  disabled,
   ...rest
 }: IconButtonProps) {
   return (
-    <button
+    <motion.button
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex items-center justify-center min-w-[48px] min-h-[48px] md:min-w-[34px] md:min-h-[34px] rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1a1a1d] text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50 ${className}`}
-      {...rest}
+      disabled={disabled}
+      whileTap={disabled ? undefined : MOTION_TAP_ICON}
+      className={`inline-flex items-center justify-center min-w-[48px] min-h-[48px] md:min-w-[34px] md:min-h-[34px] rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1a1a1d] text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors duration-150 cursor-pointer disabled:opacity-50 ${className}`}
+      {...(rest as React.ComponentPropsWithoutRef<typeof motion.button>)}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -83,7 +95,7 @@ export const Input = React.forwardRef<
   return (
     <input
       ref={ref}
-      className={`w-full min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-[13px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/60 transition-colors ${className}`}
+      className={`w-full min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141416] text-[13px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/60 transition-[border-color,box-shadow] duration-150 ${className}`}
       {...rest}
     />
   );
@@ -112,13 +124,14 @@ export function Checkbox({
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
       } ${className}`}
     >
-      <button
+      <motion.button
         type="button"
         role="checkbox"
         aria-checked={indeterminate ? 'mixed' : checked}
         disabled={disabled}
+        whileTap={disabled ? undefined : { scale: 0.9 }}
         onClick={() => !disabled && onChange(!checked)}
-        className={`w-5 h-5 shrink-0 rounded-[6px] border flex items-center justify-center transition-colors ${
+        className={`w-5 h-5 shrink-0 rounded-[6px] border flex items-center justify-center transition-colors duration-150 ${
           checked || indeterminate
             ? 'border-transparent text-white'
             : 'border-stone-300 dark:border-zinc-700 bg-white dark:bg-[#141416]'
@@ -130,9 +143,25 @@ export function Checkbox({
         {indeterminate ? (
           <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
         ) : checked ? (
-          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            className="w-3.5 h-3.5"
+            aria-hidden="true"
+          >
+            <motion.path
+              d="M3.5 8.5L6.5 11.5L12.5 4.5"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0, opacity: 0.4 }}
+              animate={{ pathLength: 1, opacity: 1 }}
+              transition={{ duration: MOTION_DURATION.control, ease: MOTION_EASE.out }}
+            />
+          </svg>
         ) : null}
-      </button>
+      </motion.button>
       {label && (
         <span className="text-[13px] text-zinc-700 dark:text-zinc-200">{label}</span>
       )}
@@ -155,13 +184,14 @@ export function Radio({ checked, disabled = false, onChange, label, className = 
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
       } ${className}`}
     >
-      <button
+      <motion.button
         type="button"
         role="radio"
         aria-checked={checked}
         disabled={disabled}
+        whileTap={disabled ? undefined : { scale: 0.92 }}
         onClick={() => !disabled && onChange()}
-        className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center transition-colors ${
+        className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center transition-colors duration-150 ${
           checked
             ? 'border-emerald-500'
             : 'border-stone-300 dark:border-zinc-700 bg-white dark:bg-[#141416]'
@@ -169,12 +199,15 @@ export function Radio({ checked, disabled = false, onChange, label, className = 
         style={checked ? { borderColor: 'var(--accent-color)' } : undefined}
       >
         {checked && (
-          <span
+          <motion.span
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={MOTION_SPRING.snappy}
             className="w-2.5 h-2.5 rounded-full"
             style={{ backgroundColor: 'var(--accent-color)' }}
           />
         )}
-      </button>
+      </motion.button>
       <span className="text-[13px] text-zinc-700 dark:text-zinc-200">{label}</span>
     </label>
   );
@@ -208,15 +241,15 @@ export function Switch({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
-        className={`relative w-10 h-6 shrink-0 rounded-full transition-colors ${
+        className={`relative w-10 h-6 shrink-0 rounded-full transition-colors duration-150 ${
           checked ? '' : 'bg-stone-300 dark:bg-zinc-700'
         }`}
         style={checked ? { backgroundColor: 'var(--accent-color)' } : undefined}
       >
-        <span
-          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-            checked ? 'translate-x-4' : 'translate-x-0'
-          }`}
+        <motion.span
+          animate={{ x: checked ? 16 : 0 }}
+          transition={MOTION_SPRING.snappy}
+          className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow"
         />
       </button>
     </label>
@@ -232,13 +265,18 @@ export function SegmentedControl<T extends string>({
   value,
   options,
   onChange,
+  layoutId,
   className = '',
 }: {
   value: T;
   options: SegmentedControlOption<T>[];
   onChange: (val: T) => void;
+  layoutId?: string;
   className?: string;
 }) {
+  const autoId = useId();
+  const indicatorId = layoutId || `seg-${autoId}`;
+
   return (
     <div
       className={`inline-flex items-center p-0.5 rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-stone-100/80 dark:bg-[#111113] overflow-x-auto max-w-full ${className}`}
@@ -253,13 +291,20 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`min-h-[38px] md:min-h-[30px] px-2.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`relative min-h-[38px] md:min-h-[30px] px-2.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer ${
               active
-                ? 'bg-white dark:bg-[#1e1e22] text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                ? 'text-zinc-900 dark:text-zinc-100'
                 : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
             }`}
           >
-            {opt.label}
+            {active && (
+              <motion.span
+                layoutId={indicatorId}
+                transition={MOTION_SPRING.snappy}
+                className="absolute inset-0 rounded-[6px] bg-white dark:bg-[#1e1e22] shadow-2xs"
+              />
+            )}
+            <span className="relative z-10">{opt.label}</span>
           </button>
         );
       })}
@@ -305,11 +350,15 @@ export function Toast({
         : 'border-stone-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100';
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 8, scale: 0.98 }}
+      transition={{ duration: MOTION_DURATION.card, ease: MOTION_EASE.out }}
       className={`px-3.5 py-2.5 rounded-[8px] border bg-white dark:bg-[#161618] shadow-lg text-[12px] font-medium ${colorCls}`}
       role="status"
     >
       {message}
-    </div>
+    </motion.div>
   );
 }

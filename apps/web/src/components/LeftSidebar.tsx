@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { MOTION_SPRING, MOTION_VARIANTS } from '../lib/motion';
 import {
   Calendar,
   CheckSquare,
@@ -161,7 +163,7 @@ export function LeftSidebar({
   const productivityItems = MODULES.filter((m) => m.group === 'productivity');
   const careerItems = MODULES.filter((m) => m.group === 'career');
 
-  const renderGroup = (label: string, items: typeof MODULES) => (
+  const renderGroup = (label: string, items: typeof MODULES, isMobileDrawer: boolean) => (
     <div className="space-y-0.5">
       <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
         {label}
@@ -177,17 +179,27 @@ export function LeftSidebar({
               onSelectModule(m.id);
               onCloseMobile?.();
             }}
-            className={`w-full px-2.5 py-1.5 rounded-md flex items-center gap-2.5 text-left transition cursor-pointer ${
+            className={`relative w-full px-2.5 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
               active
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-medium'
+                ? 'text-[var(--text-primary)] font-medium'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]'
             }`}
           >
+            {active && !isMobileDrawer && (
+              <motion.span
+                layoutId="sidebar-active-pill"
+                transition={MOTION_SPRING.snappy}
+                className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]"
+              />
+            )}
+            {active && isMobileDrawer && (
+              <span className="absolute inset-0 rounded-md bg-[var(--bg-elevated)]" />
+            )}
             <Icon
-              className="w-4 h-4 shrink-0"
+              className="w-4 h-4 shrink-0 relative z-10"
               style={active ? { color: 'var(--accent-color)' } : undefined}
             />
-            <span className="text-[13px] truncate">{m.label}</span>
+            <span className="text-[13px] truncate relative z-10">{m.label}</span>
           </button>
         );
       })}
@@ -217,8 +229,8 @@ export function LeftSidebar({
       </div>
 
       <nav className="px-2 space-y-3 py-1">
-        {renderGroup('Productivity', productivityItems)}
-        {renderGroup('Career & Development', careerItems)}
+        {renderGroup('Productivity', productivityItems, isMobileDrawer)}
+        {renderGroup('Career & Development', careerItems, isMobileDrawer)}
 
         {isAdmin && (
           <div className="space-y-0.5">
@@ -419,15 +431,29 @@ export function LeftSidebar({
   return (
     <>
       {renderSidebarContent(false)}
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-black/50 animate-cadence-fade-in"
-            onClick={onCloseMobile}
-          />
-          <div className="relative z-10 h-full">{renderSidebarContent(true)}</div>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="md:hidden fixed inset-0 z-50 flex">
+            <motion.div
+              initial={MOTION_VARIANTS.backdrop.initial}
+              animate={MOTION_VARIANTS.backdrop.animate}
+              exit={MOTION_VARIANTS.backdrop.exit}
+              transition={MOTION_VARIANTS.backdrop.transition}
+              className="fixed inset-0 bg-black/50"
+              onClick={onCloseMobile}
+            />
+            <motion.div
+              initial={MOTION_VARIANTS.drawerLeft.initial}
+              animate={MOTION_VARIANTS.drawerLeft.animate}
+              exit={MOTION_VARIANTS.drawerLeft.exit}
+              transition={MOTION_VARIANTS.drawerLeft.transition}
+              className="relative z-10 h-full"
+            >
+              {renderSidebarContent(true)}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, Search } from 'lucide-react';
+import { MOTION_VARIANTS } from '../../lib/motion';
 import { BottomSheet, useIsMobileViewport } from './Overlay';
 
 export interface SelectOption {
@@ -165,28 +167,37 @@ export function Select({
         <ChevronDown className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
       </button>
 
-      {open && isMobile && (
+      {isMobile && (
         <BottomSheet open={open} onClose={() => setOpen(false)} title={label || placeholder}>
           {listContent}
         </BottomSheet>
       )}
 
-      {open && !isMobile && menuPos && (() => {
+      {!isMobile && (() => {
         const menuNode = (
-          <div
-            ref={menuRef}
-            role="listbox"
-            style={{
-              position: 'fixed',
-              top: menuPos.openUp ? undefined : menuPos.top,
-              bottom: menuPos.openUp ? window.innerHeight - menuPos.top : undefined,
-              left: menuPos.left,
-              width: menuPos.width,
-            }}
-            className="z-[95] max-h-60 overflow-y-auto rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-1 animate-cadence-pop"
-          >
-            {listContent}
-          </div>
+          <AnimatePresence>
+            {open && menuPos && (
+              <motion.div
+                ref={menuRef}
+                role="listbox"
+                initial={MOTION_VARIANTS.popover.initial}
+                animate={MOTION_VARIANTS.popover.animate}
+                exit={MOTION_VARIANTS.popover.exit}
+                transition={MOTION_VARIANTS.popover.transition}
+                style={{
+                  position: 'fixed',
+                  top: menuPos.openUp ? undefined : menuPos.top,
+                  bottom: menuPos.openUp ? window.innerHeight - menuPos.top : undefined,
+                  left: menuPos.left,
+                  width: menuPos.width,
+                  transformOrigin: menuPos.openUp ? 'bottom left' : 'top left',
+                }}
+                className="z-[95] max-h-60 overflow-y-auto rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-1"
+              >
+                {listContent}
+              </motion.div>
+            )}
+          </AnimatePresence>
         );
         return typeof document !== 'undefined'
           ? createPortal(menuNode, document.body)

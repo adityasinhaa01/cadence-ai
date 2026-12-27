@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { MOTION_TAP, MOTION_VARIANTS } from '../lib/motion';
 import {
   Bot,
   History,
@@ -332,25 +334,6 @@ export function AiAssistant({
     );
   };
 
-  // Desktop floating Cadence AI button (clean, restrained, no neon/glow)
-  if (mode === 'desktop' && !isOpen) {
-    return (
-      <button
-        type="button"
-        onClick={() => onOpenChange(true)}
-        aria-label="Open Cadence AI Assistant"
-        className="hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-3.5 py-2 rounded-lg text-white shadow-md border border-black/10 dark:border-white/10 hover:opacity-95 transition cursor-pointer"
-        style={{ backgroundColor: 'var(--accent-color)' }}
-      >
-        <Sparkles className="w-4 h-4 text-white" />
-        <span className="text-[12.5px] font-semibold tracking-tight text-white">Cadence AI</span>
-        {isStreaming && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}
-      </button>
-    );
-  }
-
-  if (!isOpen) return null;
-
   const containerClass =
     mode === 'mobile'
       ? 'fixed inset-0 z-50 flex flex-col bg-[var(--bg-app)] text-[var(--text-primary)]'
@@ -360,18 +343,46 @@ export function AiAssistant({
           ? 'hidden md:flex fixed bottom-5 right-5 z-50 w-[min(780px,calc(100vw-40px))] h-[min(760px,calc(100vh-88px))] flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] shadow-xl overflow-hidden'
           : 'hidden md:flex fixed bottom-5 right-5 z-50 w-[410px] h-[580px] max-h-[calc(100vh-88px)] flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] shadow-xl overflow-hidden';
 
+  const panelMotion =
+    mode === 'mobile' ? MOTION_VARIANTS.bottomSheet : MOTION_VARIANTS.dialogDesktop;
+
   return (
-    <div
-      className={containerClass}
-      style={
-        mode === 'mobile'
-          ? {
-              paddingTop: 'env(safe-area-inset-top, 0px)',
-              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-            }
-          : undefined
-      }
-    >
+    <AnimatePresence mode="wait">
+      {mode === 'desktop' && !isOpen ? (
+        <motion.button
+          key="cadence-ai-fab"
+          type="button"
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.94 }}
+          whileTap={MOTION_TAP}
+          onClick={() => onOpenChange(true)}
+          aria-label="Open Cadence AI Assistant"
+          className="hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-3.5 py-2 rounded-lg text-white shadow-md border border-black/10 dark:border-white/10 hover:opacity-95 transition-opacity cursor-pointer"
+          style={{ backgroundColor: 'var(--accent-color)' }}
+        >
+          <Sparkles className="w-4 h-4 text-white" />
+          <span className="text-[12.5px] font-semibold tracking-tight text-white">Cadence AI</span>
+          {isStreaming && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}
+        </motion.button>
+      ) : isOpen ? (
+        <motion.div
+          key="cadence-ai-panel"
+          layout
+          initial={panelMotion.initial}
+          animate={panelMotion.animate}
+          exit={panelMotion.exit}
+          transition={panelMotion.transition}
+          className={containerClass}
+          style={
+            mode === 'mobile'
+              ? {
+                  paddingTop: 'env(safe-area-inset-top, 0px)',
+                  paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+                }
+              : undefined
+          }
+        >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -783,6 +794,8 @@ export function AiAssistant({
           )}
         </div>
       </div>
-    </div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
