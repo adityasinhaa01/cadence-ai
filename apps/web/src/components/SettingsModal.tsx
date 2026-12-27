@@ -8,7 +8,7 @@ import {
   type UserDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
-import { Checkbox, Select, TimePicker } from './ui';
+import { Checkbox, Dialog, Select, TimePicker } from './ui';
 import {
   formatHourShort,
   loadCalendarPreferences,
@@ -128,21 +128,13 @@ export function SettingsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-2xs flex items-center justify-center p-4 animate-cadence-fade-in">
-      <div className="w-full max-w-lg rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden animate-cadence-pop">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Settings & Preferences
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+    <Dialog
+      open={true}
+      onClose={onClose}
+      title="Settings & Preferences"
+      maxWidthClass="max-w-lg"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
           {/* Account & Profile Summary */}
           <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-950/60">
             <div className="flex items-center gap-3 min-w-0">
@@ -553,14 +545,14 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white shadow-xs hover:opacity-90 cursor-pointer"
+                className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-medium text-white shadow-xs hover:opacity-90 cursor-pointer"
                 style={{ backgroundColor: 'var(--accent-color)' }}
               >
                 {saving ? 'Saving...' : 'Save Settings'}
@@ -568,7 +560,6 @@ export function SettingsModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

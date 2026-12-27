@@ -62,7 +62,7 @@ export function Dialog({
 
   if (!open) return null;
 
-  return createPortal(
+  const dialogNode = (
     <div
       className="fixed inset-0 z-[80] flex items-end md:items-center justify-center bg-black/55 backdrop-blur-[2px] p-0 md:p-4 animate-cadence-fade-in"
       onClick={onClose}
@@ -109,9 +109,10 @@ export function Dialog({
           </div>
         )}
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialogNode, document.body) : dialogNode;
 }
 
 interface BottomSheetProps {
@@ -135,7 +136,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
 
   if (!open) return null;
 
-  return createPortal(
+  const sheetNode = (
     <div
       className="fixed inset-0 z-[90] flex items-end justify-center bg-black/55 backdrop-blur-[2px] animate-cadence-fade-in"
       onClick={onClose}
@@ -168,9 +169,10 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
         )}
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 min-h-0">{children}</div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(sheetNode, document.body) : sheetNode;
 }
 
 interface DropdownMenuProps {

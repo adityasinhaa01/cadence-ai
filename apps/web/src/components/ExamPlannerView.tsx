@@ -312,8 +312,35 @@ export function ExamPlannerView({
 
           return (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* Left Panel: Upcoming Examinations */}
-              <div className="lg:col-span-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+              {/* Mobile Horizontal Subject Switcher (avoids stacking full list above detail) */}
+              <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                {plans.map((p) => {
+                  const done = p.topics.filter((t) => t.status === 'completed').length;
+                  const tot = p.topics.length;
+                  const pPct = tot > 0 ? Math.round((done / tot) * 100) : 0;
+                  const selected = p.id === activePlan.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setSelectedPlanId(p.id)}
+                      className={`shrink-0 min-h-[40px] px-3 py-1.5 rounded-lg border text-left transition cursor-pointer ${
+                        selected
+                          ? 'border-emerald-500/60 bg-emerald-500/10 text-[var(--text-primary)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      <div className="text-[12px] font-semibold whitespace-nowrap">{p.subject}</div>
+                      <div className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                        {pPct}% · {p.examDate}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Left Panel: Upcoming Examinations (Desktop) */}
+              <div className="hidden lg:block lg:col-span-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
                 <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] text-[12px] font-semibold text-[var(--text-secondary)]">
                   Examinations ({plans.length})
                 </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { X, Heart } from 'lucide-react';
 import QRCode from 'qrcode';
+import { Dialog } from './ui';
 
 interface DonateModalProps {
   open: boolean;
@@ -68,26 +68,8 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Heart className="w-4 h-4 text-rose-500" />
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              Support Cadence
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close donation dialog"
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4">
+    <Dialog open={open} onClose={onClose} title="Support Cadence" maxWidthClass="max-w-sm">
+        <div className="space-y-4">
           <div className="space-y-2">
             <label
               htmlFor="donate-amount-input"
@@ -155,7 +137,6 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

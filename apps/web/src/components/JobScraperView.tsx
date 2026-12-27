@@ -14,6 +14,7 @@ import {
   Trash2,
   Activity,
   EyeOff,
+  MoreVertical,
 } from 'lucide-react';
 import type {
   JobEligibilityStatus,
@@ -23,7 +24,7 @@ import type {
   ScrapedJobDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
-import { Select } from './ui';
+import { BottomSheet, DropdownMenu, Select, useIsMobileViewport } from './ui';
 
 interface JobScraperViewProps {
   jobs: ScrapedJobDTO[];
@@ -84,6 +85,8 @@ export function JobScraperView({
   const [newSkill, setNewSkill] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isMobile = useIsMobileViewport();
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [scanMode, setScanMode] = useState<JobScanMode>('deep');
   const [scanStats, setScanStats] = useState<JobScanStatsDTO | null>(null);
@@ -341,7 +344,115 @@ export function JobScraperView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          {/* Mobile Action Bar + Overflow Menu */}
+          <div className="flex md:hidden items-center gap-2 w-full">
+            {scraping || scrapeProgress?.isRunning ? (
+              <button
+                onClick={handleStopScrape}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-[8px] text-[13px] font-medium bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                Stop ({scrapeProgress?.sourcesDone ?? 0}/{scrapeProgress?.totalSources ?? 30})
+              </button>
+            ) : (
+              <button
+                onClick={handleScrapeNow}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-[8px] text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-color)' }}
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                Scrape Roles
+              </button>
+            )}
+
+            <DropdownMenu
+              open={mobileMenuOpen}
+              onOpenChange={setMobileMenuOpen}
+              title="Job Scraper Actions"
+              trigger={
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="More scraper actions"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+              }
+            >
+              <div className="space-y-2">
+                <div>
+                  <div className="text-[11px] font-medium text-[var(--text-muted)] mb-1">
+                    Scan Mode
+                  </div>
+                  <Select
+                    label="Scan Mode"
+                    value={scanMode}
+                    disabled={scraping || scrapeProgress?.isRunning}
+                    onChange={(val) => setScanMode(val as JobScanMode)}
+                    options={[
+                      { value: 'quick', label: 'Quick Scan' },
+                      { value: 'deep', label: 'Deep Scan' },
+                      { value: 'comprehensive', label: 'Comprehensive' },
+                    ]}
+                  />
+                </div>
+                <label className="w-full min-h-[44px] px-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center gap-2 text-[13px] font-medium cursor-pointer">
+                  <Upload className="w-4 h-4 shrink-0" />
+                  <span>{uploadingResume ? 'Extracting…' : 'Upload Resume'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.txt,.md"
+                    onChange={(e) => {
+                      setMobileMenuOpen(false);
+                      void handleResumeUpload(e);
+                    }}
+                    className="hidden"
+                    disabled={uploadingResume}
+                  />
+                </label>
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenSettings();
+                    }}
+                    className="w-full min-h-[44px] px-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-app)] text-left text-[13px] font-medium cursor-pointer"
+                  >
+                    {hasFirecrawlKey ? 'Firecrawl Settings ✓' : 'Configure Firecrawl'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openDiagnosticsDrawer();
+                  }}
+                  className="w-full min-h-[44px] px-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center gap-2 text-[13px] font-medium cursor-pointer"
+                >
+                  <Activity className="w-4 h-4 shrink-0" />
+                  <span>Source Diagnostics</span>
+                </button>
+                {jobs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void handleClearJobs();
+                    }}
+                    className="w-full min-h-[44px] px-3 rounded-[8px] border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center gap-2 text-[13px] font-medium cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>Clear All Jobs</span>
+                  </button>
+                )}
+              </div>
+            </DropdownMenu>
+          </div>
+
+          {/* Desktop Action Toolbar */}
+          <div className="hidden md:flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <label className="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer">
               <Upload className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -546,7 +657,110 @@ export function JobScraperView({
             </span>
           </div>
 
-          {showFilters && (
+          {showFilters && isMobile && (
+            <BottomSheet
+              open={showFilters}
+              onClose={() => setShowFilters(false)}
+              title="Filter Jobs"
+            >
+              <div className="space-y-4 text-[12px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Combine filters
+                  </span>
+                  {activeFilterCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocationFilters([]);
+                        setExpFilters([]);
+                        setWorkModeFilters([]);
+                      }}
+                      className="text-[12px] text-rose-600 dark:text-rose-400 font-medium cursor-pointer"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <div className="font-semibold text-zinc-700 dark:text-zinc-300">
+                    Area / Country
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { id: 'india', label: 'India' },
+                        { id: 'outside_india', label: 'Outside India' },
+                        { id: 'usa', label: 'USA' },
+                        { id: 'europe', label: 'Europe / UK' },
+                        { id: 'worldwide', label: 'Worldwide' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = locationFilters.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setLocationFilters((prev) => toggleInList(prev, opt.id))
+                          }
+                          className={`min-h-[38px] px-3 py-1.5 rounded-[8px] font-medium border transition cursor-pointer ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 border-stone-200 dark:border-zinc-700'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <div className="font-semibold text-zinc-700 dark:text-zinc-300">
+                    Work Mode
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { id: 'remote', label: 'Remote' },
+                        { id: 'hybrid', label: 'Hybrid' },
+                        { id: 'onsite', label: 'On-site' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = workModeFilters.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setWorkModeFilters((prev) => toggleInList(prev, opt.id))
+                          }
+                          className={`min-h-[38px] px-3 py-1.5 rounded-[8px] font-medium border transition cursor-pointer ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 border-stone-200 dark:border-zinc-700'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(false)}
+                  className="w-full min-h-[44px] rounded-[8px] text-[13px] font-medium text-white cursor-pointer"
+                  style={{ backgroundColor: 'var(--accent-color)' }}
+                >
+                  Show {filtered.length} Role(s)
+                </button>
+              </div>
+            </BottomSheet>
+          )}
+
+          {showFilters && !isMobile && (
             <div className="p-3.5 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">

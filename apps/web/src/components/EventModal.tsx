@@ -2,7 +2,7 @@ import { useState, FormEvent } from 'react';
 import { X, Trash2 } from 'lucide-react';
 import type { CalendarDTO, CalendarEventDTO, EventStatus } from '@cadence/shared';
 import { toLocalDateTimeInput } from '../lib/dateUtils';
-import { DateTimePicker, Select } from './ui';
+import { DateTimePicker, Dialog, Select } from './ui';
 
 interface EventModalProps {
   calendars: CalendarDTO[];
@@ -69,21 +69,13 @@ export function EventModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            {initialEvent ? 'Edit Event' : 'New Calendar Event'}
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+    <Dialog
+      open={true}
+      onClose={onClose}
+      title={initialEvent ? 'Edit Event' : 'New Calendar Event'}
+      maxWidthClass="max-w-md"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
               htmlFor="event-modal-title"
@@ -194,14 +186,14 @@ export function EventModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-white shadow-xs hover:opacity-90 cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-medium text-white shadow-xs hover:opacity-90 cursor-pointer disabled:opacity-50"
                 style={{ backgroundColor: 'var(--accent-color)' }}
               >
                 {saving ? 'Saving...' : 'Save Event'}
@@ -209,7 +201,6 @@ export function EventModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }
