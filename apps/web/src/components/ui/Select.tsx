@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { BottomSheet, useIsMobileViewport } from './Overlay';
 
@@ -35,6 +36,13 @@ export function Select({
   const [query, setQuery] = useState('');
   const isMobile = useIsMobileViewport();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuPos, setMenuPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    openUp: boolean;
+  } | null>(null);
 
   const selectedOption = options.find((o) => o.value === value);
   const showSearch = searchable ?? options.length > 8;
@@ -45,23 +53,49 @@ export function Select({
     return options.filter((o) => o.label.toLowerCase().includes(q));
   }, [options, query]);
 
+  const updateMenuPosition = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 220 && rect.top > spaceBelow;
+    const width = Math.max(rect.width, 170);
+    const left = Math.min(rect.left, Math.max(8, window.innerWidth - width - 8));
+    setMenuPos({
+      top: openUp ? rect.top - 4 : rect.bottom + 4,
+      left,
+      width,
+      openUp,
+    });
+  }, []);
+
   useEffect(() => {
     if (!open || isMobile) return;
+    updateMenuPosition();
     const onDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const onReposition = () => updateMenuPosition();
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
     return () => {
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
     };
-  }, [open, isMobile]);
+  }, [open, isMobile, updateMenuPosition]);
 
   const handleSelect = (val: string) => {
     onChange(val);
@@ -137,14 +171,27 @@ export function Select({
         </BottomSheet>
       )}
 
-      {open && !isMobile && (
-        <div
-          role="listbox"
-          className="absolute z-50 left-0 right-0 min-w-[170px] mt-1 max-h-60 overflow-y-auto rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-1 animate-cadence-pop"
-        >
-          {listContent}
-        </div>
-      )}
+      {open && !isMobile && menuPos && (() => {
+        const menuNode = (
+          <div
+            ref={menuRef}
+            role="listbox"
+            style={{
+              position: 'fixed',
+              top: menuPos.openUp ? undefined : menuPos.top,
+              bottom: menuPos.openUp ? window.innerHeight - menuPos.top : undefined,
+              left: menuPos.left,
+              width: menuPos.width,
+            }}
+            className="z-[95] max-h-60 overflow-y-auto rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161618] shadow-xl p-1 animate-cadence-pop"
+          >
+            {listContent}
+          </div>
+        );
+        return typeof document !== 'undefined'
+          ? createPortal(menuNode, document.body)
+          : menuNode;
+      })()}
     </div>
   );
 }
