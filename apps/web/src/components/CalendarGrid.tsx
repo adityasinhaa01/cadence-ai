@@ -2,14 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { MOTION_SPRING } from '../lib/motion';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
   Clock,
+  Layers,
+  Plus,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import type { CalendarDTO, CalendarEventDTO } from '@cadence/shared';
-import { Select } from './ui';
+import { BottomSheet, Select } from './ui';
 import {
   addDays,
   formatTimeShort,
@@ -46,6 +50,9 @@ interface CalendarGridProps {
   onClickEvent: (event: CalendarEventDTO) => void;
   onToggleEventStatus: (event: CalendarEventDTO) => void;
   onResetCalendar: () => Promise<void>;
+  onToggleCalendar?: (cal: CalendarDTO) => void;
+  onDeleteCalendar?: (cal: CalendarDTO) => void;
+  onOpenNewCalendar?: () => void;
 }
 
 interface PositionedEvent {
@@ -188,8 +195,12 @@ export function CalendarGrid({
   onClickEvent,
   onToggleEventStatus,
   onResetCalendar,
+  onToggleCalendar,
+  onDeleteCalendar,
+  onOpenNewCalendar,
 }: CalendarGridProps) {
   const [resetting, setResetting] = useState(false);
+  const [mobileCalendarsOpen, setMobileCalendarsOpen] = useState(false);
   const [internalPrefs, setInternalPrefs] = useState<CalendarPreferences>(() =>
     loadCalendarPreferences()
   );
@@ -373,6 +384,17 @@ export function CalendarGrid({
           <h1 className="text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 ml-1">
             {headerLabel}
           </h1>
+          {onToggleCalendar && (
+            <button
+              type="button"
+              onClick={() => setMobileCalendarsOpen(true)}
+              aria-label="Manage calendars"
+              className="md:hidden ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Calendars</span>
+            </button>
+          )}
         </div>
 
         {/* View Switcher + Smart View + Reset (symmetrical row on mobile) */}
@@ -866,6 +888,79 @@ export function CalendarGrid({
             })}
           </div>
         </div>
+      )}
+
+      {/* Mobile Calendar Visibility & Management Sheet */}
+      {onToggleCalendar && (
+        <BottomSheet
+          open={mobileCalendarsOpen}
+          onClose={() => setMobileCalendarsOpen(false)}
+          title="Calendars & Visibility"
+        >
+          <div className="space-y-2 pb-2">
+            {calendars.map((cal) => {
+              const isDefault =
+                cal.name === 'Exam Study & Revision' ||
+                cal.name === 'LeetCode & GitHub Habits' ||
+                cal.name === 'Internship Deadlines & OAs' ||
+                cal.name === 'Job Scraper Recommendations' ||
+                cal.name === 'Personal & Tasks';
+              return (
+                <div
+                  key={cal.id}
+                  className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleCalendar(cal)}
+                    className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <span
+                      className="w-4 h-4 rounded flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: cal.isVisible ? cal.color : 'transparent',
+                        border: `1.5px solid ${cal.color}`,
+                      }}
+                    >
+                      {cal.isVisible && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                    </span>
+                    <span
+                      className={`text-[13px] text-[var(--text-primary)] truncate ${
+                        cal.isVisible ? '' : 'opacity-50 line-through'
+                      }`}
+                    >
+                      {cal.name}
+                    </span>
+                  </button>
+                  {!isDefault && onDeleteCalendar && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteCalendar(cal)}
+                      className="p-1.5 rounded text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                      aria-label={`Delete calendar ${cal.name}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {onOpenNewCalendar && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileCalendarsOpen(false);
+                  onOpenNewCalendar();
+                }}
+                className="w-full min-h-[44px] mt-1 px-3 py-2 rounded-lg border border-dashed border-[var(--border-subtle)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add New Calendar
+              </button>
+            )}
+          </div>
+        </BottomSheet>
       )}
     </div>
   );

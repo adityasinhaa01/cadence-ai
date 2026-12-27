@@ -432,40 +432,13 @@ export function LeftSidebar({
   );
 
   return (
-    <>
-      <motion.aside
-        initial={false}
-        animate={{ width: collapsed ? 56 : 212 }}
-        transition={MOTION_SPRING.snappy}
-        className="hidden md:flex shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex-col overflow-x-hidden overflow-y-auto"
-      >
-        {collapsed ? renderCollapsedDesktopContent() : renderSidebarBody(false)}
-      </motion.aside>
-      <AnimatePresence>
-        {mobileOpen && (
-          <div className="md:hidden fixed inset-0 z-50 flex">
-            <motion.div
-              initial={MOTION_VARIANTS.backdrop.initial}
-              animate={MOTION_VARIANTS.backdrop.animate}
-              exit={MOTION_VARIANTS.backdrop.exit}
-              transition={MOTION_VARIANTS.backdrop.transition}
-              className="fixed inset-0 bg-black/50"
-              onClick={onCloseMobile}
-            />
-            <motion.div
-              initial={MOTION_VARIANTS.drawerLeft.initial}
-              animate={MOTION_VARIANTS.drawerLeft.animate}
-              exit={MOTION_VARIANTS.drawerLeft.exit}
-              transition={MOTION_VARIANTS.drawerLeft.transition}
-              className="relative z-10 h-full"
-            >
-              <aside className="w-72 max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col overflow-y-auto shadow-2xl">
-                {renderSidebarBody(true)}
-              </aside>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-    </>
+    <motion.aside
+      initial={false}
+      animate={{ width: collapsed ? 56 : 212 }}
+      transition={MOTION_SPRING.snappy}
+      className="hidden md:flex shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex-col overflow-x-hidden overflow-y-auto"
+    >
+      {collapsed ? renderCollapsedDesktopContent() : renderSidebarBody(false)}
+    </motion.aside>
   );
 }

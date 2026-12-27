@@ -26,6 +26,7 @@ import { TopBar } from './components/TopBar';
 import { LandingPage } from './components/LandingPage';
 import { DesktopAuthScreen } from './components/DesktopAuthScreen';
 import { LeftSidebar, MODULES, type ActiveModule } from './components/LeftSidebar';
+import { MobileAccountDrawer } from './components/MobileAccountDrawer';
 import { RightSidebar } from './components/RightSidebar';
 import { CalendarGrid, type CalendarViewMode } from './components/CalendarGrid';
 import {
@@ -760,6 +761,23 @@ export function App() {
           onOpenDonate={() => setDonateModalOpen(true)}
         />
 
+        <MobileAccountDrawer
+          open={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+          currentUser={currentUser}
+          settings={settings}
+          apiConnected={apiConnected}
+          appVersion={APP_VERSION}
+          habits={habits}
+          events={events}
+          examPlans={examPlans}
+          isAdmin={currentUser.role === 'admin'}
+          onOpenModule={setActiveModule}
+          onOpenSettings={() => setSettingsModalOpen(true)}
+          onOpenDonate={() => setDonateModalOpen(true)}
+          onSignOut={handleSignOut}
+        />
+
         <motion.div
           key={activeModule}
           initial={MOTION_VARIANTS.moduleView.initial}
@@ -798,6 +816,12 @@ export function App() {
               setEventModalState({ open: true, event: evt })
             }
             onToggleEventStatus={handleToggleEventStatus}
+            onToggleCalendar={handleToggleCalendar}
+            onDeleteCalendar={async (cal) => {
+              await api.deleteCalendar(cal.id);
+              await loadAll();
+            }}
+            onOpenNewCalendar={() => setCalendarModalOpen(true)}
             onResetCalendar={async () => {
               await api.resetEvents();
               await loadAll();
