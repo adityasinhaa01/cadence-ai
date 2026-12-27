@@ -97,21 +97,21 @@ function detectCountryAndRemote(
 
   let country = 'unknown';
   if (INDIA_REGEX.test(locLower)) country = 'India';
-  else if (/\b(usa|united states|u\.s\.|san francisco|new york|austin|seattle|boston|california)\b/i.test(locLower)) country = 'USA';
-  else if (/\b(uk|united kingdom|london)\b/i.test(locLower)) country = 'UK';
-  else if (/\b(germany|berlin|munich)\b/i.test(locLower)) country = 'Germany';
+  else if (/\b(usa|united states|u\.s\.|us only|usa only|san francisco|new york|austin|seattle|boston|california)\b/i.test(locLower)) country = 'USA';
+  else if (/\b(uk|united kingdom|london|uk only)\b/i.test(locLower)) country = 'UK';
+  else if (/\b(germany|deutschland|berlin|munich|münchen|köln|cologne|hamburg|frankfurt|stuttgart|düsseldorf)\b/i.test(locLower)) country = 'Germany';
   else if (/\b(canada|toronto|vancouver)\b/i.test(locLower)) country = 'Canada';
   else if (/\b(worldwide|global|anywhere)\b/i.test(locLower)) country = 'Worldwide';
 
   let remoteEligibility: RemoteEligibility = 'unknown';
   if (workMode !== 'remote') {
     remoteEligibility = workMode === 'unknown' ? 'unknown' : 'onsite_hybrid';
+  } else if (/\b(us only|usa only|united states only|u\.s\. only|emea|eu only|north america|apac|latam)\b/i.test(text)) {
+    remoteEligibility = 'remote_region';
   } else if (/\b(worldwide|anywhere in the world|global remote|work from anywhere)\b/i.test(text)) {
     remoteEligibility = 'remote_worldwide';
   } else if (country !== 'unknown' && country !== 'Worldwide') {
     remoteEligibility = 'remote_country';
-  } else if (/\b(us only|united states only|emea|eu only|north america|apac|latam)\b/i.test(text)) {
-    remoteEligibility = 'remote_region';
   }
 
   return { country, workMode, remoteEligibility };
@@ -231,8 +231,16 @@ export function normalizeAndScoreJob(
   const matchScore = Math.max(10, Math.min(99, rawScore));
 
   // Separate Hard Eligibility Classification
+  const hasExplicitForeignRestriction =
+    wantsIndia &&
+    /\b(us only|usa only|united states only|u\.s\. only|north america only|eu only|uk only)\b/i.test(
+      `${raw.location || ''} ${fullLower}`
+    );
+
   let eligibilityStatus: JobEligibilityStatus;
   if (isSenior && prefs.maxExperienceYears <= 2) {
+    eligibilityStatus = 'ineligible';
+  } else if (hasExplicitForeignRestriction) {
     eligibilityStatus = 'ineligible';
   } else if (!geoAligned && !geoUnverified && wantsIndia && country !== 'India' && workMode !== 'remote') {
     eligibilityStatus = 'ineligible';

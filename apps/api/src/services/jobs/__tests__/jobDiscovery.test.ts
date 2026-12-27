@@ -259,4 +259,88 @@ describe('Cadence Job Discovery Engine', () => {
       );
     expect(rows[0]?.status).toBe('interrupted');
   });
+
+  it('prevents duplicate rows under concurrent deduplicateAndPersistBatch calls', async () => {
+    const resume = {
+      hash: 'h-conc',
+      demonstratedSkills: ['TypeScript', 'Node.js'],
+      inferredSkills: [],
+      normalizedSkills: ['TypeScript', 'Node.js'],
+      roleFamilies: ['Software Engineering'],
+      experienceLevel: 'fresher_0_1',
+      graduationYear: '2026',
+      generatedQueries: ['Software Engineer Intern'],
+      updatedAt: new Date().toISOString(),
+    };
+    const sharedJob = normalizeAndScoreJob(
+      {
+        sourceJobId: 'conc-1',
+        company: 'Concurrent Corp',
+        role: 'Software Engineer Intern',
+        location: 'Bengaluru, India',
+        source: 'greenhouse-ats',
+        url: 'https://example.com/jobs/concurrent-1?utm_source=test',
+        description: 'TypeScript and Node.js backend internship.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    )!;
+
+    const results = await Promise.all([
+      pipelineModule.deduplicateAndPersistBatch(userId, [sharedJob]),
+      pipelineModule.deduplicateAndPersistBatch(userId, [{ ...sharedJob, source: 'linkedin' }]),
+      pipelineModule.deduplicateAndPersistBatch(userId, [{ ...sharedJob, source: 'remotive' }]),
+      pipelineModule.deduplicateAndPersistBatch(userId, [{ ...sharedJob, source: 'jobicy' }]),
+    ]);
+
+    const totalInserted = results.reduce((s, r) => s + r.inserted, 0);
+    const totalMerged = results.reduce((s, r) => s + r.merged, 0);
+    expect(totalInserted).toBe(1);
+    expect(totalMerged).toBe(3);
+
+    const stored = await pipelineModule.queryUserJobs(userId, { q: 'Concurrent Corp' });
+    expect(stored.totalCount).toBe(1);
+  });
+
+  it('marks explicit US-only and German onsite listings as ineligible for India-only preferences', () => {
+    const resume = {
+      hash: 'h-geo',
+      demonstratedSkills: ['Python', 'TypeScript'],
+      inferredSkills: [],
+      normalizedSkills: ['Python', 'TypeScript'],
+      roleFamilies: ['Software Engineering'],
+      experienceLevel: 'fresher_0_1',
+      graduationYear: '2026',
+      generatedQueries: ['Software Engineer'],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const usOnly = normalizeAndScoreJob(
+      {
+        company: 'Unisys',
+        role: 'Systems Administrator',
+        location: 'US Only',
+        source: 'remoteok',
+        url: 'https://example.com/jobs/us-only-loc',
+        description: 'Entry level position.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    );
+    expect(usOnly?.eligibilityStatus).toBe('ineligible');
+
+    const germanOnsite = normalizeAndScoreJob(
+      {
+        company: 'PlanetHome',
+        role: 'Software Developer',
+        location: 'Köln, Nordrhein-Westfalen, Deutschland',
+        source: 'arbeitnow',
+        url: 'https://example.com/jobs/koln-onsite',
+        description: 'Onsite role in Cologne.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    );
+    expect(germanOnsite?.eligibilityStatus).toBe('ineligible');
+  });
 });

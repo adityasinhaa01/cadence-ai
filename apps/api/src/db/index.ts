@@ -307,6 +307,7 @@ async function initPostgresDatabase(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_scraped_jobs_user_canonical_unique ON scraped_jobs(user_id, canonical_url) WHERE canonical_url <> '';
     ALTER TABLE events ADD COLUMN IF NOT EXISTS idempotency_key TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_events_user_idempotency
       ON events(user_id, idempotency_key) WHERE idempotency_key <> '';
@@ -610,6 +611,7 @@ async function initTursoDatabase(): Promise<void> {
   await libsqlClient.executeMultiple(`
     CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_scraped_jobs_user_canonical_unique ON scraped_jobs(user_id, canonical_url) WHERE canonical_url <> '';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_events_user_idempotency
       ON events(user_id, idempotency_key) WHERE idempotency_key <> '';
 
@@ -724,6 +726,24 @@ function initSqliteDatabase(): void {
   sqlite.exec(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_events_user_idempotency ON events(user_id, idempotency_key) WHERE idempotency_key <> ''`,
   );
+
+  try {
+    sqlite.exec(`
+      DELETE FROM scraped_jobs
+      WHERE canonical_url <> ''
+        AND rowid NOT IN (
+          SELECT MIN(rowid)
+          FROM scraped_jobs
+          WHERE canonical_url <> ''
+          GROUP BY user_id, canonical_url
+        )
+    `);
+    sqlite.exec(
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_scraped_jobs_user_canonical_unique ON scraped_jobs(user_id, canonical_url) WHERE canonical_url <> ''`
+    );
+  } catch {
+    // ignore if table migration is not yet complete
+  }
 
   const settingsCols = sqlite
     .prepare(`PRAGMA table_info(settings)`)

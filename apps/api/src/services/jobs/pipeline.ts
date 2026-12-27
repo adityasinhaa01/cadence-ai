@@ -29,6 +29,69 @@ import {
 const activeScanStats = new Map<string, JobScanStatsDTO>();
 const activeControllers = new Map<string, AbortController>();
 const scanListeners = new Map<string, Set<(stats: JobScanStatsDTO) => void>>();
+const userPersistLocks = new Map<string, Promise<unknown>>();
+
+async function withUserPersistLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = userPersistLocks.get(userId) || Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  userPersistLocks.set(userId, prev.then(() => next));
+  try {
+    await prev;
+    return await fn();
+  } finally {
+    release();
+    if (userPersistLocks.get(userId) === next) {
+      userPersistLocks.delete(userId);
+    }
+  }
+}
+
+function reconcileScanAggregates(
+  stats: JobScanStatsDTO,
+  adapterIds: Set<string>
+): void {
+  let queriesExecuted = 0;
+  let rawDiscovered = 0;
+  let duplicatesMerged = 0;
+  let newJobsFound = 0;
+  let sourcesDone = 0;
+  let sourcesSucceeded = 0;
+  let sourceFailures = 0;
+
+  for (const d of stats.diagnostics) {
+    if (!adapterIds.has(d.sourceId)) continue;
+    queriesExecuted += d.queriesExecuted;
+    rawDiscovered += d.rawResults;
+    duplicatesMerged += d.existingDuplicates ?? 0;
+    newJobsFound += d.uniqueResults;
+    if (d.status !== 'queued' && d.status !== 'running') {
+      sourcesDone++;
+    }
+    if (d.status === 'completed' || d.status === 'completed_empty' || d.status === 'working') {
+      sourcesSucceeded++;
+    }
+    if (
+      d.status === 'failed' ||
+      d.status === 'timed_out' ||
+      d.status === 'rate_limited' ||
+      d.status === 'unavailable'
+    ) {
+      sourceFailures++;
+    }
+  }
+
+  stats.queriesExecuted = queriesExecuted;
+  stats.rawDiscovered = rawDiscovered;
+  stats.duplicatesMerged = duplicatesMerged;
+  stats.newJobsFound = newJobsFound;
+  stats.relevantUnique = newJobsFound;
+  stats.sourcesDone = sourcesDone;
+  stats.sourcesSucceeded = sourcesSucceeded;
+  stats.sourceFailures = sourceFailures;
+}
 
 function emitScanUpdate(userId: string, stats: JobScanStatsDTO): void {
   const listeners = scanListeners.get(userId);
@@ -156,10 +219,11 @@ export async function deduplicateAndPersistBatch(
 ): Promise<{ inserted: number; merged: number }> {
   if (normalizedBatch.length === 0) return { inserted: 0, merged: 0 };
 
-  const existing = await db
-    .select()
-    .from(scrapedJobs)
-    .where(eq(scrapedJobs.userId, userId));
+  return withUserPersistLock(userId, async () => {
+    const existing = await db
+      .select()
+      .from(scrapedJobs)
+      .where(eq(scrapedJobs.userId, userId));
 
   const bySourceId = new Map<string, typeof scrapedJobs.$inferSelect>();
   const byCanonicalUrl = new Map<string, typeof scrapedJobs.$inferSelect>();
@@ -266,7 +330,10 @@ export async function deduplicateAndPersistBatch(
   }
 
   for (let i = 0; i < toInsert.length; i += 50) {
-    await db.insert(scrapedJobs).values(toInsert.slice(i, i + 50));
+    await db
+      .insert(scrapedJobs)
+      .values(toInsert.slice(i, i + 50))
+      .onConflictDoNothing();
   }
 
   // Cap per-batch metadata updates to keep Turso roundtrips fast
@@ -278,6 +345,7 @@ export async function deduplicateAndPersistBatch(
   }
 
   return { inserted, merged };
+  });
 }
 
 function estimatePlannedQueries(
@@ -451,6 +519,7 @@ export async function startJobDiscoveryScan(params: {
 
   const maxAgeMs = Math.max(1, effectivePrefs.maxPostingAgeDays) * 86_400_000;
   const sourceTimeoutMs = mode === 'quick' ? 25_000 : mode === 'deep' ? 45_000 : 65_000;
+  const selectedAdapterIds = new Set(selectedAdapters.map((a) => a.id));
 
   (async () => {
     try {
@@ -490,24 +559,15 @@ export async function startJobDiscoveryScan(params: {
             clearTimeout(timeoutHandle);
             const timedOut = sourceController.signal.aborted && !controller.signal.aborted;
 
-            stats.queriesExecuted += res.queriesExecuted;
-            stats.rawDiscovered += res.jobs.length;
-            if (
-              timedOut ||
-              res.status === 'failed' ||
-              res.status === 'unavailable' ||
-              res.status === 'restricted' ||
-              res.status === 'rate_limited'
-            ) {
-              stats.sourceFailures++;
-            }
-
             const normalizedBatch: NormalizedScoredJob[] = [];
             let rejected = 0;
             for (const raw of res.jobs) {
               if (raw.postedAt) {
                 const age = Date.now() - new Date(raw.postedAt).getTime();
-                if (!Number.isNaN(age) && age > maxAgeMs) continue;
+                if (!Number.isNaN(age) && age > maxAgeMs) {
+                  rejected++;
+                  continue;
+                }
               }
               const norm = normalizeAndScoreJob(raw, resume, effectivePrefs);
               if (!norm || norm.eligibilityStatus === 'ineligible') {
@@ -522,10 +582,7 @@ export async function startJobDiscoveryScan(params: {
               normalizedBatch
             );
 
-            stats.duplicatesMerged += merged;
             stats.rejectedByEligibility += rejected;
-            stats.newJobsFound += inserted;
-            stats.relevantUnique += inserted;
 
             if (diag) {
               diag.status = timedOut ? 'timed_out' : res.status;
@@ -546,7 +603,6 @@ export async function startJobDiscoveryScan(params: {
           } catch (err) {
             clearTimeout(timeoutHandle);
             const timedOut = sourceController.signal.aborted && !controller.signal.aborted;
-            stats.sourceFailures++;
             if (diag) {
               diag.status = timedOut ? 'timed_out' : 'failed';
               diag.durationMs = Date.now() - sourceStart;
@@ -558,7 +614,7 @@ export async function startJobDiscoveryScan(params: {
             }
           } finally {
             controller.signal.removeEventListener('abort', onParentAbort);
-            stats.sourcesDone++;
+            reconcileScanAggregates(stats, selectedAdapterIds);
             stats.elapsedMs = Date.now() - new Date(startedAt).getTime();
             emitScanUpdate(userId, stats);
             // Persist incremental progress so interrupted scans keep diagnostics
@@ -581,6 +637,7 @@ export async function startJobDiscoveryScan(params: {
           diag.error = diag.error || (controller.signal.aborted ? 'Cancelled by user' : 'Skipped');
         }
       }
+      reconcileScanAggregates(stats, selectedAdapterIds);
       stats.isRunning = false;
       stats.finishedAt = new Date().toISOString();
       stats.elapsedMs = Date.now() - new Date(startedAt).getTime();

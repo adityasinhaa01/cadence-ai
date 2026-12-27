@@ -476,6 +476,7 @@ export interface JobScanStatsDTO {
   isRunning: boolean;
   currentSource: string;
   sourcesDone: number;
+  sourcesSucceeded?: number;
   totalSources: number;
   queriesExecuted: number;
   rawDiscovered: number;

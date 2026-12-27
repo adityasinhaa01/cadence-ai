@@ -1,7 +1,8 @@
+import asyncio
 from datetime import datetime, timezone
 from typing import List, Optional
 import math
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from jobspy import scrape_jobs
 
@@ -28,7 +29,8 @@ def health():
 
 
 @app.get("/jobs/search")
-def search_jobs(
+async def search_jobs(
+    request: Request,
     q: str = Query("software intern", description="Search query"),
     location: str = Query("India", description="Target location"),
     country: str = Query("India", description="country_indeed value"),
@@ -38,24 +40,36 @@ def search_jobs(
     offset: int = Query(0, ge=0, le=500),
     sites: Optional[str] = Query("indeed,google,naukri,glassdoor", description="Comma-separated sites"),
 ):
+    if await request.is_disconnected():
+        return {"jobs": [], "total": 0, "warnings": ["Client disconnected before scrape"]}
+
     site_list = [s.strip() for s in (sites or "indeed,google,naukri,glassdoor").split(",") if s.strip()]
     results: List[dict] = []
     warnings: List[str] = []
 
     try:
-        df = scrape_jobs(
-            site_name=site_list,
-            search_term=q,
-            google_search_term=f"{q} {location} jobs",
-            location=location,
-            results_wanted=results_wanted,
-            offset=offset,
-            hours_old=hours_old,
-            country_indeed=country,
-            job_type=job_type if job_type in {"fulltime", "parttime", "internship", "contract"} else None,
+        df = await asyncio.wait_for(
+            asyncio.to_thread(
+                scrape_jobs,
+                site_name=site_list,
+                search_term=q,
+                google_search_term=f"{q} {location} jobs",
+                location=location,
+                results_wanted=results_wanted,
+                offset=offset,
+                hours_old=hours_old,
+                country_indeed=country,
+                job_type=job_type if job_type in {"fulltime", "parttime", "internship", "contract"} else None,
+            ),
+            timeout=25.0,
         )
+    except asyncio.TimeoutError:
+        return {"jobs": [], "total": 0, "error": "JobSpy query timed out after 25s", "warnings": ["Timeout"]}
     except Exception as exc:
         return {"jobs": [], "total": 0, "error": str(exc), "warnings": [str(exc)]}
+
+    if await request.is_disconnected():
+        return {"jobs": [], "total": 0, "warnings": ["Client disconnected"]}
 
     if df is not None and not df.empty:
         for _, row in df.iterrows():
