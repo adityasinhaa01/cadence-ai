@@ -226,22 +226,26 @@ export async function deduplicateAndPersistBatch(
       .from(scrapedJobs)
       .where(eq(scrapedJobs.userId, userId));
 
-  const bySourceId = new Map<string, typeof scrapedJobs.$inferSelect>();
-  const byCanonicalUrl = new Map<string, typeof scrapedJobs.$inferSelect>();
-  const byDedupeKey = new Map<string, typeof scrapedJobs.$inferSelect>();
+    const bySourceId = new Map<string, typeof scrapedJobs.$inferSelect>();
+    const byCanonicalUrl = new Map<string, typeof scrapedJobs.$inferSelect>();
+    const byApplyUrl = new Map<string, typeof scrapedJobs.$inferSelect>();
+    const byDedupeKey = new Map<string, typeof scrapedJobs.$inferSelect>();
 
-  for (const row of existing) {
-    if (row.sourceJobId) bySourceId.set(row.sourceJobId, row);
-    const cUrl = row.canonicalUrl || canonicalizeJobUrl(row.url);
-    if (cUrl) byCanonicalUrl.set(cUrl, row);
-    const dKey = `${row.company.toLowerCase().replace(/[^a-z0-9]/g, '')}|${row.role
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')}|${row.location
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .slice(0, 20)}`;
-    byDedupeKey.set(dKey, row);
-  }
+    for (const row of existing) {
+      if (row.sourceJobId) bySourceId.set(row.sourceJobId, row);
+      const cUrl = row.canonicalUrl || canonicalizeJobUrl(row.url);
+      if (cUrl) byCanonicalUrl.set(cUrl, row);
+      const aUrl = row.applyUrl ? canonicalizeJobUrl(row.applyUrl) : '';
+      if (aUrl) byApplyUrl.set(aUrl, row);
+      const normLoc = (row.country && row.country !== 'unknown' ? row.country : row.location || 'remote')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 20);
+      const dKey = `${row.company.toLowerCase().replace(/[^a-z0-9]/g, '')}|${row.role
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')}|${normLoc}|${row.employmentType || 'unknown'}`;
+      byDedupeKey.set(dKey, row);
+    }
 
   const now = new Date().toISOString();
   let inserted = 0;
@@ -253,6 +257,7 @@ export async function deduplicateAndPersistBatch(
     const match =
       (job.sourceJobId ? bySourceId.get(job.sourceJobId) : undefined) ||
       byCanonicalUrl.get(job.canonicalUrl) ||
+      (job.applyUrl ? byApplyUrl.get(job.applyUrl) : undefined) ||
       byDedupeKey.get(job.dedupeKey);
 
     if (match) {
@@ -326,6 +331,7 @@ export async function deduplicateAndPersistBatch(
     toInsert.push(row);
     if (row.sourceJobId) bySourceId.set(row.sourceJobId, row as typeof scrapedJobs.$inferSelect);
     byCanonicalUrl.set(job.canonicalUrl, row as typeof scrapedJobs.$inferSelect);
+    if (job.applyUrl) byApplyUrl.set(job.applyUrl, row as typeof scrapedJobs.$inferSelect);
     byDedupeKey.set(job.dedupeKey, row as typeof scrapedJobs.$inferSelect);
     inserted++;
   }

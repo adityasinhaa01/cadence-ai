@@ -69,7 +69,13 @@ const INDIA_REGEX =
 export function canonicalizeJobUrl(rawUrl: string): string {
   try {
     const u = new URL(rawUrl.trim());
-    const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref', 'trk', 'fbclid', 'gh_src'];
+    u.hostname = u.hostname.toLowerCase();
+    const dropParams = [
+      'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+      'ref', 'refId', 'trackingId', 'trk', 'fbclid', 'gclid', 'gh_src',
+      'tk', 'bb', 'vjs', 'from', 'advn', 'alid', 'ad', 'pos', 'position',
+      'pageNum', 'eBP', 'currentJobId', 'src',
+    ];
     for (const p of dropParams) u.searchParams.delete(p);
     u.hash = '';
     const s = u.toString().replace(/\/+$/, '');
@@ -245,7 +251,7 @@ export function normalizeAndScoreJob(
   } else if (!geoAligned && !geoUnverified && wantsIndia && country !== 'India' && workMode !== 'remote') {
     eligibilityStatus = 'ineligible';
   } else if (geoUnverified || experienceLevel === 'unknown') {
-    eligibilityStatus = matchScore >= 75 ? 'good_match' : 'eligibility_unverified';
+    eligibilityStatus = 'eligibility_unverified';
   } else if (matchScore >= 80 && matchingSkills.length >= 2) {
     eligibilityStatus = 'strong_match';
   } else if (matchScore >= 65) {
@@ -257,7 +263,7 @@ export function normalizeAndScoreJob(
   const normCompany = company.toLowerCase().replace(/[^a-z0-9]/g, '');
   const normRole = role.toLowerCase().replace(/[^a-z0-9]/g, '');
   const normLoc = (country !== 'unknown' ? country : raw.location || 'remote').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
-  const dedupeKey = `${normCompany}|${normRole}|${normLoc}`;
+  const dedupeKey = `${normCompany}|${normRole}|${normLoc}|${employmentType}`;
 
   return {
     sourceJobId: raw.sourceJobId || '',

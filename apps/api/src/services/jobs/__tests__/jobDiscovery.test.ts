@@ -343,4 +343,65 @@ describe('Cadence Job Discovery Engine', () => {
     );
     expect(germanOnsite?.eligibilityStatus).toBe('ineligible');
   });
+
+  it('distinguishes internship vs fulltime dedupeKeys and strips rotating tracking params', () => {
+    expect(
+      canonicalizeJobUrl('https://IN.Indeed.com/viewjob?jk=abc123&tk=rot1&bb=xyz&vjs=3&from=serp')
+    ).toBe('https://in.indeed.com/viewjob?jk=abc123');
+
+    const resume = {
+      hash: 'h-id',
+      demonstratedSkills: ['TypeScript', 'Node.js'],
+      inferredSkills: [],
+      normalizedSkills: ['TypeScript', 'Node.js'],
+      roleFamilies: ['Software Engineering'],
+      experienceLevel: 'fresher_0_1',
+      graduationYear: '2026',
+      generatedQueries: ['Software Engineer'],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const internJob = normalizeAndScoreJob(
+      {
+        company: 'Acme',
+        role: 'Software Engineer Intern',
+        location: 'Bengaluru, India',
+        source: 'linkedin',
+        url: 'https://acme.com/intern',
+        description: 'Internship in TypeScript.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    )!;
+    const ftJob = normalizeAndScoreJob(
+      {
+        company: 'Acme',
+        role: 'Software Engineer',
+        location: 'Bengaluru, India',
+        source: 'linkedin',
+        url: 'https://acme.com/ft',
+        description: 'Entry-level full-time role in TypeScript.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    )!;
+
+    expect(internJob.employmentType).toBe('internship');
+    expect(ftJob.employmentType).toBe('fulltime');
+    expect(internJob.dedupeKey).not.toBe(ftJob.dedupeKey);
+
+    const unknownGeo = normalizeAndScoreJob(
+      {
+        company: 'Mystery Co',
+        role: 'Software Engineer Intern',
+        location: 'Remote',
+        source: 'remotive',
+        url: 'https://mystery.co/jobs/1',
+        description: 'TypeScript, Node.js, React, Python, PostgreSQL.',
+      },
+      resume,
+      DEFAULT_JOB_PREFERENCES
+    )!;
+    expect(unknownGeo.eligibilityStatus).toBe('eligibility_unverified');
+  });
 });
