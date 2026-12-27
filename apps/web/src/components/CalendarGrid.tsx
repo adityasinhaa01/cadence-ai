@@ -373,8 +373,8 @@ export function CalendarGrid({
           </h1>
         </div>
 
-        {/* View Switcher + Smart View + Reset (single compact row on mobile) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-full overflow-x-auto">
+        {/* View Switcher + Smart View + Reset (symmetrical row on mobile) */}
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 min-w-0 max-w-full">
           <button
             onClick={async () => {
               if (resetting) return;
@@ -413,7 +413,7 @@ export function CalendarGrid({
                   { value: 'active', label: 'Active Hours' },
                   { value: 'full', label: 'Full Day' },
                 ]}
-                className="shrink-0 w-[94px] sm:w-[116px]"
+                className="shrink-0 w-[104px] sm:w-[116px]"
               />
               <Select
                 label="Calendar density"
@@ -511,18 +511,22 @@ export function CalendarGrid({
                 <button
                   type="button"
                   onClick={() => setExpandedNight(true)}
-                  className="w-full px-3 py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/80 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition"
+                  className="w-full py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/80 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-start sm:justify-center cursor-pointer transition"
                 >
-                  <span>12 AM – {formatHourShort(startHour)} · Inactive hours (click to expand)</span>
+                  <span className="sticky left-0 px-3 sm:static truncate max-w-[calc(100vw-24px)] sm:max-w-none">
+                    12 AM – {formatHourShort(startHour)} · Inactive hours (click to expand)
+                  </span>
                 </button>
               )}
               {expandedNight && prefs.timeRangeMode !== 'full' && prefs.activeStartHour > 0 && (
                 <button
                   type="button"
                   onClick={() => setExpandedNight(false)}
-                  className="w-full px-3 py-1 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition"
+                  className="w-full py-1 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-start sm:justify-center cursor-pointer transition"
                 >
-                  <span>Collapse 12 AM – {formatHourShort(prefs.activeStartHour)} inactive hours</span>
+                  <span className="sticky left-0 px-3 sm:static truncate max-w-[calc(100vw-24px)] sm:max-w-none">
+                    Collapse 12 AM – {formatHourShort(prefs.activeStartHour)} inactive hours
+                  </span>
                 </button>
               )}
 
