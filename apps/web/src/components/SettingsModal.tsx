@@ -1,13 +1,10 @@
 import React, { useEffect, useState, FormEvent } from 'react';
-import { X, Bell, Sun, Moon, LogOut, FileText, Upload, Trash2 } from 'lucide-react';
+import { X, Bell, LogOut, FileText, Upload, Trash2 } from 'lucide-react';
 import {
-  ACCENT_COLORS,
-  type AccentPreset,
   type AppSettingsDTO,
   type NotificationCategory,
   type NotificationPreferencesDTO,
   type NotificationTone,
-  type ThemeMode,
   type UserDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -73,7 +70,7 @@ export function SettingsModal({
         setNotifPrefs(res.preferences);
         setFcmConfigured(res.fcm.configured);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const handleResumeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -116,7 +113,7 @@ export function SettingsModal({
       saveCalendarPreferences(calForm);
       onSaveCalendarPrefs?.(calForm);
       if (notifPrefs) {
-        await api.updateNotificationPreferences(notifPrefs).catch(() => {});
+        await api.updateNotificationPreferences(notifPrefs).catch(() => { });
       }
       await onSave(form);
       onClose();
@@ -126,7 +123,7 @@ export function SettingsModal({
   }
 
   function triggerTestNotification() {
-    void api.sendTestNotification('leetcode').catch(() => {});
+    void api.sendTestNotification('leetcode').catch(() => { });
     if (window.cadenceDesktop?.notify) {
       window.cadenceDesktop.notify(
         'Cadence Habit Alarm',
@@ -193,68 +190,6 @@ export function SettingsModal({
             Sign out
           </button>
         </div>
-
-        {/* Appearance */}
-        <div className="space-y-3">
-          <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-            Appearance
-          </h4>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Theme
-              </label>
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
-                {(['light', 'dark'] as ThemeMode[]).map((mode) => {
-                  const active = form.theme === mode;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => {
-                        setForm({ ...form, theme: mode });
-                        void onSave({ theme: mode });
-                      }}
-                      className={`inline-flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${active
-                        ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                        }`}
-                    >
-                      {mode === 'light' ? (
-                        <Sun className="w-3.5 h-3.5" />
-                      ) : (
-                        <Moon className="w-3.5 h-3.5" />
-                      )}
-                      {mode === 'light' ? 'Light' : 'Dark'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Accent Color
-              </label>
-              <div className="flex items-center gap-2 h-9">
-                {(Object.keys(ACCENT_COLORS) as AccentPreset[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setForm({ ...form, accentColor: key })}
-                    title={ACCENT_COLORS[key].label}
-                    className={`w-6 h-6 rounded-full cursor-pointer transition ${form.accentColor === key
-                      ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-offset-slate-900 scale-110'
-                      : ''
-                      }`}
-                    style={{ backgroundColor: ACCENT_COLORS[key].hex }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="h-px bg-slate-200 dark:bg-slate-800" />
 
         {/* Profile */}
         <div className="grid grid-cols-3 gap-3">
@@ -544,131 +479,138 @@ export function SettingsModal({
           </div>
         </div>
 
-          {notifPrefs && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Notifications &amp; Personality
-                </h3>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${
-                    fcmConfigured
-                      ? 'bg-emerald-500/15 text-emerald-500'
-                      : 'bg-amber-500/15 text-amber-500'
+        {notifPrefs && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Notifications &amp; Personality
+              </h3>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${fcmConfigured
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : 'bg-amber-500/15 text-amber-500'
                   }`}
-                >
-                  {fcmConfigured ? 'FCM Push Active' : 'FCM Env Pending'}
-                </span>
-              </div>
+              >
+                {fcmConfigured ? 'FCM Push Active' : 'FCM Env Pending'}
+              </span>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Checkbox
-                  checked={notifPrefs.masterEnabled}
-                  onChange={(checked) =>
-                    setNotifPrefs({ ...notifPrefs, masterEnabled: checked })
-                  }
-                  label="Enable background notifications"
-                />
-                <Select
-                  label="Notification Personality"
-                  size="sm"
-                  value={notifPrefs.tone}
+            <Checkbox
+              checked={notifPrefs.masterEnabled}
+              onChange={(checked) =>
+                setNotifPrefs({ ...notifPrefs, masterEnabled: checked })
+              }
+              label="Enable background notifications"
+            />
+
+            <div
+              aria-disabled={!notifPrefs.masterEnabled}
+              className={
+                notifPrefs.masterEnabled
+                  ? 'space-y-3 transition-opacity'
+                  : 'space-y-3 opacity-40 pointer-events-none select-none transition-opacity'
+              }
+            >
+              <Select
+                label="Notification Personality"
+                size="sm"
+                value={notifPrefs.tone}
+                onChange={(val) =>
+                  setNotifPrefs({ ...notifPrefs, tone: val as NotificationTone })
+                }
+                options={[
+                  { value: 'witty', label: 'Witty (Default)' },
+                  { value: 'friendly', label: 'Friendly' },
+                  { value: 'professional', label: 'Professional' },
+                ]}
+              />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Quiet Hours Start
+                </label>
+                <TimePicker
+                  value={notifPrefs.quietHoursStart}
                   onChange={(val) =>
-                    setNotifPrefs({ ...notifPrefs, tone: val as NotificationTone })
+                    setNotifPrefs({ ...notifPrefs, quietHoursStart: val })
                   }
-                  options={[
-                    { value: 'witty', label: 'Witty (Default)' },
-                    { value: 'friendly', label: 'Friendly' },
-                    { value: 'professional', label: 'Professional' },
-                  ]}
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                    Quiet Hours Start
-                  </label>
-                  <TimePicker
-                    value={notifPrefs.quietHoursStart}
-                    onChange={(val) =>
-                      setNotifPrefs({ ...notifPrefs, quietHoursStart: val })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                    Quiet Hours End
-                  </label>
-                  <TimePicker
-                    value={notifPrefs.quietHoursEnd}
-                    onChange={(val) =>
-                      setNotifPrefs({ ...notifPrefs, quietHoursEnd: val })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                    Streak Reminder
-                  </label>
-                  <TimePicker
-                    value={notifPrefs.streakReminderTime}
-                    onChange={(val) =>
-                      setNotifPrefs({ ...notifPrefs, streakReminderTime: val })
-                    }
-                  />
-                </div>
-                <Select
-                  label="Calendar Lead Time"
-                  size="sm"
-                  value={String(notifPrefs.calendarReminderMinutes)}
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Quiet Hours End
+                </label>
+                <TimePicker
+                  value={notifPrefs.quietHoursEnd}
                   onChange={(val) =>
-                    setNotifPrefs({
-                      ...notifPrefs,
-                      calendarReminderMinutes: Number(val),
-                    })
+                    setNotifPrefs({ ...notifPrefs, quietHoursEnd: val })
                   }
-                  options={[
-                    { value: '5', label: '5 minutes' },
-                    { value: '10', label: '10 minutes' },
-                    { value: '15', label: '15 minutes' },
-                    { value: '30', label: '30 minutes' },
-                    { value: '60', label: '60 minutes' },
-                  ]}
                 />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-                {(
-                  [
-                    ['leetcode', 'LeetCode'],
-                    ['github', 'GitHub'],
-                    ['tasks', 'Tasks'],
-                    ['calendar', 'Calendar'],
-                    ['exams', 'Exams'],
-                    ['jobs', 'Job Matches'],
-                    ['crm', 'CRM Deadlines'],
-                    ['achievements', 'Achievements'],
-                  ] as Array<[NotificationCategory, string]>
-                ).map(([cat, label]) => (
-                  <Checkbox
-                    key={cat}
-                    checked={notifPrefs.categories[cat] !== false}
-                    onChange={(checked) =>
-                      setNotifPrefs({
-                        ...notifPrefs,
-                        categories: { ...notifPrefs.categories, [cat]: checked },
-                      })
-                    }
-                    label={label}
-                  />
-                ))}
               </div>
             </div>
-          )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Streak Reminder
+                </label>
+                <TimePicker
+                  value={notifPrefs.streakReminderTime}
+                  onChange={(val) =>
+                    setNotifPrefs({ ...notifPrefs, streakReminderTime: val })
+                  }
+                />
+              </div>
+              <Select
+                label="Calendar Lead Time"
+                size="sm"
+                value={String(notifPrefs.calendarReminderMinutes)}
+                onChange={(val) =>
+                  setNotifPrefs({
+                    ...notifPrefs,
+                    calendarReminderMinutes: Number(val),
+                  })
+                }
+                options={[
+                  { value: '5', label: '5 minutes' },
+                  { value: '10', label: '10 minutes' },
+                  { value: '15', label: '15 minutes' },
+                  { value: '30', label: '30 minutes' },
+                  { value: '60', label: '60 minutes' },
+                ]}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+              {(
+                [
+                  ['leetcode', 'LeetCode'],
+                  ['github', 'GitHub'],
+                  ['tasks', 'Tasks'],
+                  ['calendar', 'Calendar'],
+                  ['exams', 'Exams'],
+                  ['jobs', 'Job Matches'],
+                  ['crm', 'CRM Deadlines'],
+                  ['achievements', 'Achievements'],
+                ] as Array<[NotificationCategory, string]>
+              ).map(([cat, label]) => (
+                <Checkbox
+                  key={cat}
+                  checked={notifPrefs.categories[cat] !== false}
+                  onChange={(checked) =>
+                    setNotifPrefs({
+                      ...notifPrefs,
+                      categories: { ...notifPrefs.categories, [cat]: checked },
+                    })
+                  }
+                  label={label}
+                />
+              ))}
+            </div>
+            </div>
+          </div>
+        )}
 
         <div className="pt-2 flex items-center justify-between">
           <button

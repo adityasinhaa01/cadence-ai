@@ -76,19 +76,21 @@ jobs:
       - name: Build Android APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          CADENCE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          CADENCE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          CADENCE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CADENCE_KEYSTORE_PASSWORD: ${{ secrets.CADENCE_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CADENCE_KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          CADENCE_KEY_PASSWORD: ${{ secrets.CADENCE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd apps/mobile/android
           chmod +x gradlew
           mkdir -p ../../../release-artifacts
+          trap 'rm -f release.keystore' EXIT
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$CADENCE_KEYSTORE_PASSWORD" ] || [ -z "$CADENCE_KEY_ALIAS" ] || [ -z "$CADENCE_KEY_PASSWORD" ]; then
             echo "ERROR: Missing Android release signing secrets (ANDROID_KEYSTORE_BASE64, CADENCE_KEYSTORE_PASSWORD, CADENCE_KEY_ALIAS, CADENCE_KEY_PASSWORD)."
             echo "Refusing to fall back to assembleDebug because ephemeral debug keys break in-place APK updates ('App not installed')."
             exit 1
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
+          keytool -list -keystore release.keystore -storepass "$CADENCE_KEYSTORE_PASSWORD" -alias "$CADENCE_KEY_ALIAS" >/dev/null
           export CADENCE_KEYSTORE_PATH="$(pwd)/release.keystore"
           export CADENCE_VERSION_CODE="${ANDROID_VERSION_CODE}"
           export CADENCE_VERSION_NAME="${APP_VERSION}"
@@ -101,7 +103,6 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs "$APK_OUT"
-          rm -f release.keystore
 
       - uses: actions/upload-artifact@v4
         with:

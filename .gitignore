@@ -13,6 +13,10 @@ out/
 .env
 .env.local
 .env.*.local
+*.keystore
+*.jks
+*.p12
+*.pfx
 
 # Local SQLite database
 data/

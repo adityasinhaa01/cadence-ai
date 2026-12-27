@@ -14,6 +14,9 @@ import {
   ChevronDown,
   LogOut,
   Bell,
+  MessageSquare,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import type { UserDTO } from '@cadence/shared';
 import { CadenceLogo } from './CadenceLogo';
@@ -27,7 +30,10 @@ interface TopBarProps {
   onOpenNewEvent: () => void;
   onOpenSettings: () => void;
   onOpenDonate?: () => void;
+  onOpenContact?: () => void;
   onSignOut?: () => void;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
   onToggleRightPanel?: () => void;
   rightPanelOpen?: boolean;
   onOpenCodingNotifications?: () => void;
@@ -46,7 +52,10 @@ export function TopBar({
   onOpenNewEvent,
   onOpenSettings,
   onOpenDonate,
+  onOpenContact,
   onSignOut,
+  theme = 'dark',
+  onToggleTheme,
   onToggleRightPanel,
   rightPanelOpen = false,
   onOpenCodingNotifications,
@@ -214,6 +223,19 @@ export function TopBar({
           <span className="hidden sm:inline">New</span>
         </motion.button>
 
+        {onToggleTheme && (
+          <motion.button
+            type="button"
+            whileTap={MOTION_TAP}
+            onClick={onToggleTheme}
+            className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </motion.button>
+        )}
+
         {onOpenCodingNotifications && (
           <button
             type="button"
@@ -318,6 +340,19 @@ export function TopBar({
                   >
                     <Heart className="w-3.5 h-3.5 text-rose-500" />
                     <span>Support Cadence</span>
+                  </button>
+                )}
+                {onOpenContact && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onOpenContact();
+                    }}
+                    className="w-full px-3 py-1.5 text-left text-[12.5px] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Contact Developer</span>
                   </button>
                 )}
                 {onSignOut && (

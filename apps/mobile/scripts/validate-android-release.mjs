@@ -28,8 +28,9 @@ if (versionName && !/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(versionName)) {
 
 if (versionCodeRaw) {
   const code = Number(versionCodeRaw);
-  if (!Number.isInteger(code) || code < 1) {
-    console.error(`ERROR: CADENCE_VERSION_CODE must be an integer >= 1, got "${versionCodeRaw}"`);
+  const minCode = Number(process.env.CADENCE_MIN_VERSION_CODE || '1');
+  if (!Number.isInteger(code) || code < minCode) {
+    console.error(`ERROR: CADENCE_VERSION_CODE must be an integer >= ${minCode}, got "${versionCodeRaw}"`);
     process.exit(1);
   }
 }

@@ -556,7 +556,7 @@ export function App() {
     } else {
       root.classList.remove('dark');
     }
-    const accent = ACCENT_COLORS[settings.accentColor] || ACCENT_COLORS.indigo;
+    const accent = ACCENT_COLORS.emerald;
     root.style.setProperty('--accent-color', accent.hex);
   }, [settings.theme, settings.accentColor]);
 
@@ -804,7 +804,14 @@ export function App() {
         }
         onOpenSettings={() => setSettingsModalOpen(true)}
         onOpenDonate={() => setDonateModalOpen(true)}
+        onOpenContact={() => setContactModalOpen(true)}
         onSignOut={handleSignOut}
+        theme={settings.theme}
+        onToggleTheme={() =>
+          void handleSaveSettings({
+            theme: settings.theme === 'dark' ? 'light' : 'dark',
+          })
+        }
         onToggleRightPanel={toggleRightPanel}
         rightPanelOpen={!rightCollapsed}
         onOpenCodingNotifications={() => setNotifInboxOpen(true)}
@@ -1249,6 +1256,8 @@ export function App() {
       <DonateModal
         open={donateModalOpen}
         onClose={() => setDonateModalOpen(false)}
+        userName={currentUser?.name}
+        userEmail={currentUser?.email}
       />
 
       <ContactDeveloperModal

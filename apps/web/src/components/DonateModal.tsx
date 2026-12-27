@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Dialog } from './ui';
+import { Checkbox, Dialog } from './ui';
 
 interface DonateModalProps {
   open: boolean;
   onClose: () => void;
+  userName?: string;
+  userEmail?: string;
 }
 
 const UPI_ID = 'adityasinhaaxis@naviaxis';
@@ -12,8 +14,9 @@ const MIN_AMOUNT = 10;
 const MAX_AMOUNT = 10000;
 const PRESET_AMOUNTS = [50, 100, 250, 500];
 
-export function DonateModal({ open, onClose }: DonateModalProps) {
+export function DonateModal({ open, onClose, userName, userEmail }: DonateModalProps) {
   const [amount, setAmount] = useState<string>('100');
+  const [hideUserDetails, setHideUserDetails] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const parsed = Number(amount);
@@ -28,10 +31,16 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
     : parsed;
 
   const formattedAmount = clampedAmount.toFixed(2).replace(/\.00$/, '');
+  const hasUserDetails = Boolean((userName && userName.trim()) || (userEmail && userEmail.trim()));
+  const userDetailNote = [userName?.trim(), userEmail?.trim()].filter(Boolean).join(' · ');
+  const transactionNote =
+    !hideUserDetails && hasUserDetails
+      ? `Cadence (${userDetailNote})`
+      : 'Support Cadence';
   const upiUri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(
     'Aditya Sinha'
   )}&am=${encodeURIComponent(formattedAmount)}&cu=INR&tn=${encodeURIComponent(
-    'Cadence Support'
+    transactionNote
   )}`;
 
   const warningMessage = isBelowMin
@@ -110,6 +119,19 @@ export function DonateModal({ open, onClose }: DonateModalProps) {
               />
             </div>
           </div>
+
+          {hasUserDetails && (
+            <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/50 px-3 py-2 space-y-1">
+              <Checkbox
+                checked={hideUserDetails}
+                onChange={setHideUserDetails}
+                label="Hide user details"
+              />
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-7 break-all">
+                Note: <span className="font-mono-num">{transactionNote}</span>
+              </div>
+            </div>
+          )}
 
           <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/70 p-4 flex flex-col items-center gap-3">
             {qrDataUrl && (
