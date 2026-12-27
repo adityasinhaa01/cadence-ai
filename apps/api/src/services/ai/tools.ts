@@ -410,7 +410,9 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
                   {
                     planId: plan.id,
                     status: plan.status,
+                    requestedCount: plan.totalEvents,
                     totalEvents: plan.totalEvents,
+                    createdCount: newlyCreated,
                     completedCount: plan.completedCount,
                     failedCount: plan.failedCount,
                     skippedDuplicates,

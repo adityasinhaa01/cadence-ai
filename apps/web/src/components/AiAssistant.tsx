@@ -15,11 +15,13 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AiActionCardDTO,
   AiBulkProgressDTO,
   AiContextPayloadDTO,
   AiConversationDTO,
   AiMessageDTO,
   AiPendingConfirmationDTO,
+  BulkSchedulePlanDTO,
 } from '@cadence/shared';
 import { api, streamAssistantChat } from '../lib/api';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -78,6 +80,7 @@ export function AiAssistant({
   const [lastFailedMessage, setLastFailedMessage] = useState<string | null>(null);
   const [resumeName, setResumeName] = useState<string | null>(null);
   const [uploadingResume, setUploadingResume] = useState(false);
+  const [bulkPlans, setBulkPlans] = useState<BulkSchedulePlanDTO[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -103,12 +106,22 @@ export function AiAssistant({
     }
   }, []);
 
+  const loadBulkPlans = useCallback(async () => {
+    try {
+      const res = await api.listBulkSchedulePlans();
+      setBulkPlans(res.plans);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   useEffect(() => {
     if (isOpen) {
       void loadConversations();
       void loadResumeMeta();
+      void loadBulkPlans();
     }
-  }, [isOpen, loadConversations, loadResumeMeta]);
+  }, [isOpen, loadConversations, loadResumeMeta, loadBulkPlans]);
 
   useEffect(() => {
     if (mode !== 'mobile' || !isOpen) return;
@@ -251,6 +264,7 @@ export function AiAssistant({
               ev.message,
             ]);
             void loadConversations();
+            void loadBulkPlans();
             if (ev.mutatedModules.length > 0) {
               onRefreshModules(ev.mutatedModules);
             }
@@ -507,6 +521,63 @@ export function AiAssistant({
       ) : (
         /* Messages Area */
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-3.5 space-y-3">
+          {(() => {
+            const visibleCardPlanIds = new Set<string>();
+            for (const m of messages) {
+              for (const c of m.cards || []) {
+                if (c.type === 'bulk_schedule') {
+                  for (const it of c.items || []) {
+                    if (it.planId) visibleCardPlanIds.add(String(it.planId));
+                  }
+                }
+              }
+            }
+            const unattachedPlans = bulkPlans
+              .filter((p) => !p.undone && p.completedCount > 0 && !visibleCardPlanIds.has(p.id))
+              .slice(0, 3);
+            if (unattachedPlans.length === 0) return null;
+            const bulkPlansMap = Object.fromEntries(bulkPlans.map((p) => [p.id, p]));
+            const cards: AiActionCardDTO[] = unattachedPlans.map((p) => ({
+              id: `recent-bulk-${p.id}`,
+              type: 'bulk_schedule',
+              title: `Bulk Schedule (${p.completedCount}/${p.totalEvents})`,
+              subtitle: `${p.totalBatches} batch(es) · DB-verified`,
+              items: [
+                {
+                  planId: p.id,
+                  status: p.status,
+                  requestedCount: p.totalEvents,
+                  totalEvents: p.totalEvents,
+                  createdCount: p.completedCount,
+                  completedCount: p.completedCount,
+                  failedCount: p.failedCount,
+                  skippedDuplicates: 0,
+                  undone: p.undone,
+                },
+              ],
+              action: { label: 'Open Calendar', module: 'calendar' },
+            }));
+            return (
+              <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1a1a1d] p-2.5 shadow-2xs">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 px-0.5">
+                  Active Bulk Schedules
+                </div>
+                <AiActionCards
+                  cards={cards}
+                  bulkPlansById={bulkPlansMap}
+                  onNavigateModule={(mod) => {
+                    onNavigateModule(mod);
+                    if (mode === 'mobile') onOpenChange(false);
+                  }}
+                  onRefreshModules={onRefreshModules}
+                  onUpdateConfirmation={() => {}}
+                  onBulkPlanUpdated={(updated) =>
+                    setBulkPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+                  }
+                />
+              </div>
+            );
+          })()}
           {messages.length === 0 && !isStreaming && (
             <div className="py-2 space-y-4">
               <div className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1a1a1d] p-3.5 shadow-2xs">
@@ -560,6 +631,7 @@ export function AiAssistant({
                     <AiActionCards
                       cards={msg.cards}
                       pendingConfirmation={msg.pendingConfirmation}
+                      bulkPlansById={Object.fromEntries(bulkPlans.map((p) => [p.id, p]))}
                       onNavigateModule={(mod) => {
                         onNavigateModule(mod);
                         if (mode === 'mobile') onOpenChange(false);
@@ -567,6 +639,9 @@ export function AiAssistant({
                       onRefreshModules={onRefreshModules}
                       onUpdateConfirmation={(updated) =>
                         handleUpdateConfirmation(msg.id, updated)
+                      }
+                      onBulkPlanUpdated={(updated) =>
+                        setBulkPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
                       }
                     />
                   </>

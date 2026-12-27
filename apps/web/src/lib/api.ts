@@ -540,6 +540,8 @@ export const api = {
       summary: string;
       mutatedModules: string[];
     }>(`/assistant/undo/${confirmationId}`, { method: 'POST' }),
+  listBulkSchedulePlans: () =>
+    request<{ plans: BulkSchedulePlanDTO[] }>('/assistant/bulk-plans'),
   getBulkSchedulePlan: (planId: string) =>
     request<{ plan: BulkSchedulePlanDTO }>(`/assistant/bulk-plans/${planId}`),
   retryBulkSchedulePlan: (planId: string) =>

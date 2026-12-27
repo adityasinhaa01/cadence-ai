@@ -15,15 +15,21 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { AiActionCardDTO, AiPendingConfirmationDTO } from '@cadence/shared';
+import type {
+  AiActionCardDTO,
+  AiPendingConfirmationDTO,
+  BulkSchedulePlanDTO,
+} from '@cadence/shared';
 import { api } from '../lib/api';
 
 interface AiActionCardsProps {
   cards?: AiActionCardDTO[];
   pendingConfirmation?: AiPendingConfirmationDTO | null;
+  bulkPlansById?: Record<string, BulkSchedulePlanDTO>;
   onNavigateModule: (module: string) => void;
   onRefreshModules: (modules: string[]) => void;
   onUpdateConfirmation: (updated: AiPendingConfirmationDTO, summary?: string) => void;
+  onBulkPlanUpdated?: (plan: BulkSchedulePlanDTO) => void;
 }
 
 function getCardIcon(type: AiActionCardDTO['type']) {
@@ -53,16 +59,19 @@ function getCardIcon(type: AiActionCardDTO['type']) {
 export function AiActionCards({
   cards,
   pendingConfirmation,
+  bulkPlansById,
   onNavigateModule,
   onRefreshModules,
   onUpdateConfirmation,
+  onBulkPlanUpdated,
 }: AiActionCardsProps) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [savedJobs, setSavedJobs] = useState<Record<string, boolean>>({});
   const [completedTasks, setCompletedTasks] = useState<Record<string, boolean>>({});
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [confirmUndoPlanId, setConfirmUndoPlanId] = useState<string | null>(null);
   const [bulkPlanOverrides, setBulkPlanOverrides] = useState<
-    Record<string, { completedCount: number; failedCount: number; totalEvents: number; undone: boolean }>
+    Record<string, BulkSchedulePlanDTO>
   >({});
 
   const handleSaveJob = async (jobId: string) => {
@@ -264,28 +273,54 @@ export function AiActionCards({
 
               if (card.type === 'bulk_schedule') {
                 const planId = String(item.planId || '');
-                const override = bulkPlanOverrides[planId];
-                const totalEvents = override?.totalEvents ?? Number(item.totalEvents ?? 0);
-                const completedCount = override?.completedCount ?? Number(item.completedCount ?? 0);
-                const failedCount = override?.failedCount ?? Number(item.failedCount ?? 0);
-                const undone = override?.undone ?? Boolean(item.undone);
+                const livePlan = bulkPlanOverrides[planId] || bulkPlansById?.[planId];
+                const requestedCount =
+                  livePlan?.totalEvents ?? Number(item.requestedCount ?? item.totalEvents ?? 0);
                 const skippedDup = Number(item.skippedDuplicates ?? 0);
+                const completedCount =
+                  livePlan?.completedCount ?? Number(item.completedCount ?? 0);
+                const createdCount = livePlan
+                  ? Math.max(0, livePlan.completedCount - skippedDup)
+                  : Number(item.createdCount ?? Math.max(0, completedCount - skippedDup));
+                const failedCount = livePlan?.failedCount ?? Number(item.failedCount ?? 0);
+                const undone = livePlan?.undone ?? Boolean(item.undone);
+                const status = undone
+                  ? 'undone'
+                  : (livePlan?.status ?? String(item.status || 'completed'));
+                const isConfirmingUndo = confirmUndoPlanId === planId;
 
                 return (
                   <div
                     key={planId || idx}
-                    className="p-2 rounded-md bg-white dark:bg-[#1a1a1d] border border-stone-200/80 dark:border-zinc-800 space-y-2"
+                    className="p-2.5 rounded-md bg-white dark:bg-[#1a1a1d] border border-stone-200/80 dark:border-zinc-800 space-y-2"
                   >
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-num text-zinc-600 dark:text-zinc-300">
-                      <span>Total: {totalEvents}</span>
-                      <span className="text-emerald-600 dark:text-emerald-400">
-                        Created: {undone ? 0 : completedCount}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                        Plan: {planId}
                       </span>
-                      {skippedDup > 0 && <span>Duplicates skipped: {skippedDup}</span>}
-                      {failedCount > 0 && (
-                        <span className="text-rose-500">Failed: {failedCount}</span>
-                      )}
-                      {undone && <span className="text-amber-500 font-sans">Undone</span>}
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${
+                          status === 'completed'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            : status === 'undone'
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : status === 'partial' || status === 'cancelled'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {status}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-num text-zinc-600 dark:text-zinc-300">
+                      <span>Requested: {requestedCount}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Created: {undone ? 0 : createdCount}
+                      </span>
+                      <span>Duplicates: {skippedDup}</span>
+                      <span className={failedCount > 0 ? 'text-rose-500' : ''}>
+                        Failed: {failedCount}
+                      </span>
                     </div>
                     {planId && (
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -299,13 +334,9 @@ export function AiActionCards({
                                 const res = await api.retryBulkSchedulePlan(planId);
                                 setBulkPlanOverrides((prev) => ({
                                   ...prev,
-                                  [planId]: {
-                                    totalEvents: res.plan.totalEvents,
-                                    completedCount: res.plan.completedCount,
-                                    failedCount: res.plan.failedCount,
-                                    undone: res.plan.undone,
-                                  },
+                                  [planId]: res.plan,
                                 }));
+                                onBulkPlanUpdated?.(res.plan);
                                 setActionFeedback(res.summary);
                                 if (res.mutatedModules.length > 0) {
                                   onRefreshModules(res.mutatedModules);
@@ -318,44 +349,65 @@ export function AiActionCards({
                                 setBusyAction(null);
                               }
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-stone-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-stone-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
                           >
                             <RotateCcw className="w-3 h-3" />
                             <span>Retry Failed</span>
                           </button>
                         )}
-                        {completedCount > 0 && !undone && (
+                        {completedCount > 0 && !undone && !isConfirmingUndo && (
                           <button
                             type="button"
                             disabled={busyAction === `bulk-undo-${planId}`}
-                            onClick={async () => {
-                              setBusyAction(`bulk-undo-${planId}`);
-                              try {
-                                const res = await api.undoBulkSchedulePlan(planId);
-                                setBulkPlanOverrides((prev) => ({
-                                  ...prev,
-                                  [planId]: {
-                                    totalEvents: res.plan.totalEvents,
-                                    completedCount: res.plan.completedCount,
-                                    failedCount: res.plan.failedCount,
-                                    undone: true,
-                                  },
-                                }));
-                                setActionFeedback(res.summary);
-                                onRefreshModules(res.mutatedModules);
-                              } catch (err) {
-                                setActionFeedback(
-                                  err instanceof Error ? err.message : 'Undo failed',
-                                );
-                              } finally {
-                                setBusyAction(null);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-500/40 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            onClick={() => setConfirmUndoPlanId(planId)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-500/40 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                           >
                             <RotateCcw className="w-3 h-3" />
                             <span>Undo Bulk Schedule</span>
                           </button>
+                        )}
+                        {completedCount > 0 && !undone && isConfirmingUndo && (
+                          <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-200/80 dark:border-zinc-800">
+                            <span className="text-[11px] text-rose-600 dark:text-rose-400">
+                              Remove {completedCount} event(s) from this plan?
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busyAction === `bulk-undo-${planId}`}
+                                onClick={async () => {
+                                  setBusyAction(`bulk-undo-${planId}`);
+                                  try {
+                                    const res = await api.undoBulkSchedulePlan(planId);
+                                    setBulkPlanOverrides((prev) => ({
+                                      ...prev,
+                                      [planId]: res.plan,
+                                    }));
+                                    onBulkPlanUpdated?.(res.plan);
+                                    setConfirmUndoPlanId(null);
+                                    setActionFeedback(res.summary);
+                                    onRefreshModules(res.mutatedModules);
+                                  } catch (err) {
+                                    setActionFeedback(
+                                      err instanceof Error ? err.message : 'Undo failed',
+                                    );
+                                  } finally {
+                                    setBusyAction(null);
+                                  }
+                                }}
+                                className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-medium cursor-pointer"
+                              >
+                                {busyAction === `bulk-undo-${planId}` ? 'Removing...' : 'Confirm Undo'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmUndoPlanId(null)}
+                                className="px-2 py-0.5 rounded border border-stone-200 dark:border-zinc-700 text-[11px] text-zinc-600 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     )}
