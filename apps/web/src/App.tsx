@@ -916,7 +916,10 @@ export function App() {
       )}
 
       {/* Mobile Floating Pill Dock (symmetrical: Calendar, To-Do, [AI], Exam, Workspace) */}
-      <nav className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-20px)] rounded-full border border-stone-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-xl shadow-lg shadow-black/15 dark:shadow-black/50 px-2 py-1 flex items-center gap-1">
+      <nav
+        className="md:hidden fixed left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-20px)] rounded-full border border-stone-200/90 dark:border-zinc-700/80 bg-white/90 dark:bg-[#161618]/90 backdrop-blur-xl shadow-lg shadow-black/15 dark:shadow-black/50 px-2 py-1 flex items-center gap-0.5 sm:gap-1"
+        style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
+      >
         {MODULES.filter((m) => m.id === 'calendar' || m.id === 'todo').map((m) => {
           const Icon = m.icon;
           const active = activeModule === m.id && !workspaceMenuOpen && !aiAssistantOpen;

@@ -8,6 +8,7 @@ import {
   type UserDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
+import { Checkbox, Select, TimePicker } from './ui';
 import {
   formatHourShort,
   loadCalendarPreferences,
@@ -394,13 +395,10 @@ export function SettingsModal({
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Warning Time
                 </label>
-                <input
-                  type="time"
+                <TimePicker
+                  label="Warning Time"
                   value={form.habitWarningTime}
-                  onChange={(e) =>
-                    setForm({ ...form, habitWarningTime: e.target.value })
-                  }
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                  onChange={(val) => setForm({ ...form, habitWarningTime: val })}
                 />
               </div>
             </div>
@@ -413,101 +411,90 @@ export function SettingsModal({
             <h4 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               Calendar Preferences
             </h4>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Active Start
                 </label>
-                <select
-                  value={calForm.activeStartHour}
-                  onChange={(e) => {
-                    const nextStart = Number(e.target.value);
+                <Select
+                  label="Active Start"
+                  value={String(calForm.activeStartHour)}
+                  onChange={(val) => {
+                    const nextStart = Number(val);
                     setCalForm((prev) => ({
                       ...prev,
                       activeStartHour: nextStart,
                       activeEndHour: Math.max(prev.activeEndHour, nextStart + 1),
                     }));
                   }}
-                  className="w-full px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  {Array.from({ length: 23 }, (_, h) => (
-                    <option key={h} value={h}>
-                      {formatHourShort(h)}
-                    </option>
-                  ))}
-                </select>
+                  options={Array.from({ length: 23 }, (_, h) => ({
+                    value: String(h),
+                    label: formatHourShort(h),
+                  }))}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Active End
                 </label>
-                <select
-                  value={calForm.activeEndHour}
-                  onChange={(e) =>
+                <Select
+                  label="Active End"
+                  value={String(calForm.activeEndHour)}
+                  onChange={(val) =>
                     setCalForm((prev) => ({
                       ...prev,
-                      activeEndHour: Math.max(prev.activeStartHour + 1, Number(e.target.value)),
+                      activeEndHour: Math.max(prev.activeStartHour + 1, Number(val)),
                     }))
                   }
-                  className="w-full px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  {Array.from({ length: 24 }, (_, i) => i + 1)
+                  options={Array.from({ length: 24 }, (_, i) => i + 1)
                     .filter((h) => h > calForm.activeStartHour)
-                    .map((h) => (
-                      <option key={h} value={h}>
-                        {h === 24 ? '12 AM (End)' : formatHourShort(h)}
-                      </option>
-                    ))}
-                </select>
+                    .map((h) => ({
+                      value: String(h),
+                      label: h === 24 ? '12 AM (End)' : formatHourShort(h),
+                    }))}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                   Density
                 </label>
-                <select
+                <Select
+                  label="Density"
                   value={calForm.density}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setCalForm((prev) => ({
                       ...prev,
-                      density: e.target.value as CalendarDensity,
+                      density: val as CalendarDensity,
                     }))
                   }
-                  className="w-full px-2 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  <option value="compact">Compact (36px)</option>
-                  <option value="normal">Normal (48px)</option>
-                  <option value="comfortable">Comfortable (64px)</option>
-                  <option value="fit">Fit to Screen</option>
-                </select>
+                  options={[
+                    { value: 'compact', label: 'Compact (36px)' },
+                    { value: 'normal', label: 'Normal (48px)' },
+                    { value: 'comfortable', label: 'Comfortable (64px)' },
+                    { value: 'fit', label: 'Fit to Screen' },
+                  ]}
+                />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 pt-1">
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={calForm.smartAutoScroll}
-                  onChange={(e) =>
-                    setCalForm((prev) => ({ ...prev, smartAutoScroll: e.target.checked }))
-                  }
-                  className="rounded"
-                />
-                Smart auto-scroll
-              </label>
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={calForm.collapseInactiveHours}
-                  onChange={(e) =>
-                    setCalForm((prev) => ({
-                      ...prev,
-                      collapseInactiveHours: e.target.checked,
-                    }))
-                  }
-                  className="rounded"
-                />
-                Collapse inactive hours
-              </label>
+              <Checkbox
+                checked={calForm.smartAutoScroll}
+                onChange={(checked) =>
+                  setCalForm((prev) => ({ ...prev, smartAutoScroll: checked }))
+                }
+                label="Smart auto-scroll"
+              />
+              <Checkbox
+                checked={calForm.collapseInactiveHours}
+                onChange={(checked) =>
+                  setCalForm((prev) => ({
+                    ...prev,
+                    collapseInactiveHours: checked,
+                  }))
+                }
+                label="Collapse inactive hours"
+              />
             </div>
           </div>
 

@@ -7,6 +7,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { CalendarDTO, CalendarEventDTO } from '@cadence/shared';
+import { Select } from './ui';
 import {
   addDays,
   formatTimeShort,
@@ -373,7 +374,7 @@ export function CalendarGrid({
         </div>
 
         {/* View Switcher + Reset */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <button
             onClick={async () => {
               if (resetting) return;
@@ -397,35 +398,39 @@ export function CalendarGrid({
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             {(view === 'day' || view === 'week') && (
               <>
-                <select
-                  aria-label="Calendar time range"
+                <Select
+                  label="Calendar time range"
+                  size="sm"
                   value={prefs.timeRangeMode}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     setExpandedNight(false);
-                    updatePrefs({ timeRangeMode: e.target.value as CalendarTimeRangeMode });
+                    updatePrefs({ timeRangeMode: val as CalendarTimeRangeMode });
                   }}
-                  className="px-2 py-1 rounded-md text-[11.5px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] cursor-pointer"
-                >
-                  <option value="smart">Smart View</option>
-                  <option value="active">Active Hours</option>
-                  <option value="full">Full Day</option>
-                </select>
-                <select
-                  aria-label="Calendar density"
+                  options={[
+                    { value: 'smart', label: 'Smart View' },
+                    { value: 'active', label: 'Active Hours' },
+                    { value: 'full', label: 'Full Day' },
+                  ]}
+                  className="w-[116px]"
+                />
+                <Select
+                  label="Calendar density"
+                  size="sm"
                   value={prefs.density}
-                  onChange={(e) =>
-                    updatePrefs({ density: e.target.value as CalendarDensity })
+                  onChange={(val) =>
+                    updatePrefs({ density: val as CalendarDensity })
                   }
-                  className="hidden sm:block px-2 py-1 rounded-md text-[11.5px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-primary)] cursor-pointer"
-                >
-                  <option value="compact">Compact</option>
-                  <option value="normal">Normal</option>
-                  <option value="comfortable">Comfortable</option>
-                  <option value="fit">Fit to Screen</option>
-                </select>
+                  options={[
+                    { value: 'compact', label: 'Compact' },
+                    { value: 'normal', label: 'Normal' },
+                    { value: 'comfortable', label: 'Comfortable' },
+                    { value: 'fit', label: 'Fit to Screen' },
+                  ]}
+                  className="hidden sm:block w-[118px]"
+                />
               </>
             )}
 

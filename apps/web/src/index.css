@@ -2,6 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --accent-color: #059669;
   --bg-app: #f7f8fa;
   --bg-sidebar: #f3f4f6;
@@ -11,12 +12,15 @@
   --text-primary: #111827;
   --text-secondary: #52525b;
   --text-muted: #71717a;
+  --radius-control: 8px;
+  --radius-modal: 12px;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-serif: 'Instrument Serif', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 .dark {
+  color-scheme: dark;
   --bg-app: #111113;
   --bg-sidebar: #0c0c0e;
   --bg-surface: #161618;
@@ -34,6 +38,12 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body,
+#root {
+  overflow-x: clip;
 }
 
 body {

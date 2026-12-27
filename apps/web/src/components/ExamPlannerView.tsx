@@ -23,6 +23,7 @@ import type {
   ExamTopicDTO,
   StudySourceType,
 } from '@cadence/shared';
+import { DatePicker } from './ui';
 import { api } from '../lib/api';
 
 interface ExamPlannerViewProps {
@@ -624,41 +625,35 @@ export function ExamPlannerView({
                       className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Start Date
                       </label>
-                      <input
-                        type="date"
-                        required
+                      <DatePicker
+                        label="Start Date"
                         value={prepStartDate}
-                        onChange={(e) => setPrepStartDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                        onChange={setPrepStartDate}
                       />
                     </div>
                     <div>
                       <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Syllabus End Date
                       </label>
-                      <input
-                        type="date"
-                        required
+                      <DatePicker
+                        label="Syllabus End Date"
                         value={syllabusEndDate}
-                        onChange={(e) => setSyllabusEndDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                        onChange={setSyllabusEndDate}
                       />
                     </div>
                     <div>
                       <label className="block text-[12px] font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         Final Exam Date
                       </label>
-                      <input
-                        type="date"
-                        required
+                      <DatePicker
+                        label="Final Exam Date"
                         value={examDate}
-                        onChange={(e) => setExamDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[13px]"
+                        onChange={setExamDate}
                       />
                     </div>
                     <div>

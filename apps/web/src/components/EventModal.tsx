@@ -2,6 +2,7 @@ import { useState, FormEvent } from 'react';
 import { X, Trash2 } from 'lucide-react';
 import type { CalendarDTO, CalendarEventDTO, EventStatus } from '@cadence/shared';
 import { toLocalDateTimeInput } from '../lib/dateUtils';
+import { DateTimePicker, Select } from './ui';
 
 interface EventModalProps {
   calendars: CalendarDTO[];
@@ -102,64 +103,56 @@ export function EventModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                 Start
               </label>
-              <input
-                type="datetime-local"
-                required
+              <DateTimePicker
+                label="Start"
                 value={startLocal}
-                onChange={(e) => setStartLocal(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-900 dark:text-zinc-100"
+                onChange={setStartLocal}
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                 End
               </label>
-              <input
-                type="datetime-local"
-                required
+              <DateTimePicker
+                label="End"
                 value={endLocal}
-                onChange={(e) => setEndLocal(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-900 dark:text-zinc-100"
+                onChange={setEndLocal}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                 Calendar
               </label>
-              <select
+              <Select
+                label="Calendar"
                 value={calendarId}
-                onChange={(e) => setCalendarId(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-900 dark:text-zinc-100"
-              >
-                {calendars.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setCalendarId}
+                options={calendars.map((c) => ({ value: c.id, label: c.name }))}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                 Status
               </label>
-              <select
+              <Select
+                label="Status"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as EventStatus)}
-                className="w-full px-2.5 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#111113] text-xs text-zinc-900 dark:text-zinc-100"
-              >
-                <option value="scheduled">Scheduled</option>
-                <option value="completed">Completed</option>
-                <option value="missed">Missed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
+                onChange={(val) => setStatus(val as EventStatus)}
+                options={[
+                  { value: 'scheduled', label: 'Scheduled' },
+                  { value: 'completed', label: 'Completed' },
+                  { value: 'missed', label: 'Missed' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                ]}
+              />
             </div>
           </div>
 

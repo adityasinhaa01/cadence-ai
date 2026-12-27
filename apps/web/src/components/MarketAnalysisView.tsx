@@ -20,6 +20,7 @@ import type {
   MarketTechStackTrendDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
+import { Select } from './ui';
 
 interface MarketAnalysisViewProps {
   hasFirecrawlKey: boolean;
@@ -481,19 +482,12 @@ export function MarketAnalysisView({
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                 Experience Level
               </label>
-              <select
+              <Select
+                label="Experience Level"
                 value={experienceLevel}
-                onChange={(e) =>
-                  setExperienceLevel(e.target.value as MarketExperienceLevel)
-                }
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-900 dark:text-zinc-100"
-              >
-                {EXPERIENCE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setExperienceLevel(val as MarketExperienceLevel)}
+                options={EXPERIENCE_OPTIONS}
+              />
             </div>
 
             <div>

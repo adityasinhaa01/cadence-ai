@@ -24,6 +24,7 @@ import type {
   ExamPlanDTO,
   HabitDTO,
 } from '@cadence/shared';
+import { Checkbox, DatePicker, Select, TimePicker } from './ui';
 import { api } from '../lib/api';
 import { formatTimeShort, isSameDay } from '../lib/dateUtils';
 
@@ -540,69 +541,57 @@ export function TodoListView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                   <span>Start Date</span>
-                  <input
-                    type="date"
-                    required
+                  <DatePicker
+                    label="Start Date"
                     value={startDate}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onChange={(next) => {
                       setStartDate(next);
                       if (endDate < next) setEndDate(next);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
                   />
-                </label>
-                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                </div>
+                <div className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                   <span>Start Time</span>
-                  <input
-                    type="time"
-                    required
+                  <TimePicker
+                    label="Start Time"
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                    onChange={setStartTime}
                   />
-                </label>
-                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                </div>
+                <div className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                   <span>End Date</span>
-                  <input
-                    type="date"
-                    required
-                    min={startDate}
+                  <DatePicker
+                    label="End Date"
+                    minDate={startDate}
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                    onChange={setEndDate}
                   />
-                </label>
-                <label className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                </div>
+                <div className="flex flex-col gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                   <span>End Time</span>
-                  <input
-                    type="time"
-                    required
+                  <TimePicker
+                    label="End Time"
                     value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px] text-zinc-900 dark:text-zinc-100 font-mono-num"
+                    onChange={setEndTime}
                   />
-                </label>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 text-[12px]">
-                <label className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
-                  <span>Calendar:</span>
-                  <select
+                <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400 min-w-[200px] flex-1 sm:flex-initial">
+                  <span className="shrink-0">Calendar:</span>
+                  <Select
+                    label="Calendar"
+                    size="sm"
                     value={resolvedCalendarId}
-                    onChange={(e) => setCalendarId(e.target.value)}
-                    className="px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-zinc-950 text-[12px]"
-                  >
-                    {calendars.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={setCalendarId}
+                    options={calendars.map((c) => ({ value: c.id, label: c.name }))}
+                    className="flex-1 min-w-[160px]"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -660,39 +649,41 @@ export function TodoListView({
 
           {showFilters && (
             <div className="p-3 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900/60 flex flex-wrap items-center justify-between gap-3 text-[12px]">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <Select
+                  label="Source Filter"
+                  size="sm"
                   value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
-                  className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
-                >
-                  <option value="all">All Sources</option>
-                  <option value="personal">Personal & Tasks</option>
-                  <option value="exam_planner">Exam Planner</option>
-                  <option value="habit_alarm">Coding & Habits</option>
-                  <option value="crm">CRM & Job Scraper</option>
-                </select>
+                  onChange={(val) => setSourceFilter(val as SourceFilter)}
+                  options={[
+                    { value: 'all', label: 'All Sources' },
+                    { value: 'personal', label: 'Personal & Tasks' },
+                    { value: 'exam_planner', label: 'Exam Planner' },
+                    { value: 'habit_alarm', label: 'Coding & Habits' },
+                    { value: 'crm', label: 'CRM & Job Scraper' },
+                  ]}
+                  className="flex-1 sm:w-[165px]"
+                />
 
-                <select
+                <Select
+                  label="Sort By"
+                  size="sm"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12px]"
-                >
-                  <option value="time">Sort: Time</option>
-                  <option value="status">Sort: Pending First</option>
-                  <option value="source">Sort: Module</option>
-                </select>
+                  onChange={(val) => setSortBy(val as SortBy)}
+                  options={[
+                    { value: 'time', label: 'Sort: Time' },
+                    { value: 'status', label: 'Sort: Pending First' },
+                    { value: 'source', label: 'Sort: Module' },
+                  ]}
+                  className="flex-1 sm:w-[155px]"
+                />
               </div>
 
-              <label className="inline-flex items-center gap-1.5 text-[12px] text-zinc-600 dark:text-zinc-400 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showCompleted}
-                  onChange={(e) => setShowCompleted(e.target.checked)}
-                  className="rounded"
-                />
-                Show completed
-              </label>
+              <Checkbox
+                checked={showCompleted}
+                onChange={setShowCompleted}
+                label="Show completed"
+              />
             </div>
           )}
         </div>
@@ -799,69 +790,57 @@ export function TodoListView({
                                 className="w-full px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] resize-y"
                               />
 
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                                <div className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                                   <span>Start Date</span>
-                                  <input
-                                    type="date"
-                                    required
+                                  <DatePicker
+                                    label="Start Date"
                                     value={editStartDate}
-                                    onChange={(e) => {
-                                      const next = e.target.value;
+                                    onChange={(next) => {
                                       setEditStartDate(next);
                                       if (editEndDate < next) setEditEndDate(next);
                                     }}
-                                    className="px-2 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] font-mono-num"
                                   />
-                                </label>
-                                <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                                </div>
+                                <div className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                                   <span>Start Time</span>
-                                  <input
-                                    type="time"
-                                    required
+                                  <TimePicker
+                                    label="Start Time"
                                     value={editStartTime}
-                                    onChange={(e) => setEditStartTime(e.target.value)}
-                                    className="px-2 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] font-mono-num"
+                                    onChange={setEditStartTime}
                                   />
-                                </label>
-                                <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                                </div>
+                                <div className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                                   <span>End Date</span>
-                                  <input
-                                    type="date"
-                                    required
-                                    min={editStartDate}
+                                  <DatePicker
+                                    label="End Date"
+                                    minDate={editStartDate}
                                     value={editEndDate}
-                                    onChange={(e) => setEditEndDate(e.target.value)}
-                                    className="px-2 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] font-mono-num"
+                                    onChange={setEditEndDate}
                                   />
-                                </label>
-                                <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                                </div>
+                                <div className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                                   <span>End Time</span>
-                                  <input
-                                    type="time"
-                                    required
+                                  <TimePicker
+                                    label="End Time"
                                     value={editEndTime}
-                                    onChange={(e) => setEditEndTime(e.target.value)}
-                                    className="px-2 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] font-mono-num"
+                                    onChange={setEditEndTime}
                                   />
-                                </label>
+                                </div>
                               </div>
 
                               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                <label className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
-                                  <span>Calendar:</span>
-                                  <select
+                                <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)] flex-1 sm:flex-initial">
+                                  <span className="shrink-0">Calendar:</span>
+                                  <Select
+                                    label="Calendar"
+                                    size="sm"
                                     value={editCalendarId}
-                                    onChange={(e) => setEditCalendarId(e.target.value)}
-                                    className="px-2 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px]"
-                                  >
-                                    {calendars.map((c) => (
-                                      <option key={c.id} value={c.id}>
-                                        {c.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
+                                    onChange={setEditCalendarId}
+                                    options={calendars.map((c) => ({ value: c.id, label: c.name }))}
+                                    className="flex-1 min-w-[150px]"
+                                  />
+                                </div>
 
                                 <div className="flex items-center gap-2">
                                   <button

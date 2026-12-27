@@ -23,6 +23,7 @@ import type {
   ScrapedJobDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
+import { Select } from './ui';
 
 interface JobScraperViewProps {
   jobs: ScrapedJobDTO[];
@@ -340,9 +341,9 @@ export function JobScraperView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <label className="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-[13px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer">
+              <Upload className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {uploadingResume ? 'Extracting…' : 'Upload Resume'}
               </span>
@@ -359,7 +360,7 @@ export function JobScraperView({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="px-3 py-1.5 rounded-lg text-[12px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-[12px] font-medium border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
                 title="Configure Firecrawl API Key & Target Career URLs"
               >
                 {hasFirecrawlKey ? 'Firecrawl ✓' : 'Firecrawl'}
@@ -370,52 +371,54 @@ export function JobScraperView({
               <button
                 type="button"
                 onClick={handleClearJobs}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-[12px] font-medium border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
                 title="Clear all fetched jobs"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 Clear
               </button>
             )}
 
-            <select
+            <Select
+              label="Scan Mode"
+              size="sm"
               value={scanMode}
-              onChange={(e) => setScanMode(e.target.value as JobScanMode)}
               disabled={scraping || scrapeProgress?.isRunning}
-              className="px-2.5 py-1.5 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-              title="Scan depth"
-            >
-              <option value="quick">Quick Scan</option>
-              <option value="deep">Deep Scan</option>
-              <option value="comprehensive">Comprehensive</option>
-            </select>
+              onChange={(val) => setScanMode(val as JobScanMode)}
+              options={[
+                { value: 'quick', label: 'Quick Scan' },
+                { value: 'deep', label: 'Deep Scan' },
+                { value: 'comprehensive', label: 'Comprehensive' },
+              ]}
+              className="w-[140px]"
+            />
 
             <button
               type="button"
               onClick={openDiagnosticsDrawer}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[40px] md:min-h-[34px] px-2.5 py-1.5 rounded-md text-[12px] font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
               title="View source diagnostics"
             >
-              <Activity className="w-3.5 h-3.5" />
+              <Activity className="w-3.5 h-3.5 shrink-0" />
               Sources
             </button>
 
             {scraping || scrapeProgress?.isRunning ? (
               <button
                 onClick={handleStopScrape}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-lg text-[13px] font-medium bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
               >
-                <Square className="w-3.5 h-3.5 fill-current" />
+                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
                 Stop ({scrapeProgress?.sourcesDone ?? 0}/
                 {scrapeProgress?.totalSources ?? 30})
               </button>
             ) : (
               <button
                 onClick={handleScrapeNow}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] px-3.5 py-1.5 rounded-lg text-[13px] font-medium text-white hover:opacity-90 cursor-pointer"
                 style={{ backgroundColor: 'var(--accent-color)' }}
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
                 Scrape Fresh Roles
               </button>
             )}
@@ -515,16 +518,19 @@ export function JobScraperView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search company, role, location, or tech stack…"
-              className="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[13px]"
+              className="w-full sm:flex-1 sm:min-w-[200px] min-h-[44px] md:min-h-[36px] px-3.5 py-2 rounded-[8px] border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[13px]"
             />
-            <select
+            <Select
+              label="Sort jobs"
+              size="sm"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as JobSortBy)}
-              className="px-2.5 py-2 rounded-xl border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 text-[12px] font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              <option value="newest">Sort: Newest Posted</option>
-              <option value="match">Sort: Best Match</option>
-            </select>
+              onChange={(val) => setSortBy(val as JobSortBy)}
+              options={[
+                { value: 'newest', label: 'Sort: Newest Posted' },
+                { value: 'match', label: 'Sort: Best Match' },
+              ]}
+              className="flex-1 sm:flex-initial sm:w-[170px]"
+            />
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
