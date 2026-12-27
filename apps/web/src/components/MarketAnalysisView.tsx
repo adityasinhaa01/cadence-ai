@@ -330,6 +330,7 @@ export function MarketAnalysisView({
     useState<MarketExperienceLevel>('fresher_0_1');
   const [targetRole, setTargetRole] = useState('Full-Stack / Backend SDE');
   const [resumeText, setResumeText] = useState('');
+  const [settingsResumeName, setSettingsResumeName] = useState<string | null>(null);
   const [projectsText, setProjectsText] = useState('');
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -341,23 +342,27 @@ export function MarketAnalysisView({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .getLatestMarketAnalysis()
-      .then((res) => {
-        if (res.report) {
-          setReport(res.report);
-          setShowConfig(false);
+    Promise.allSettled([api.getLatestMarketAnalysis(), api.getResume()]).then(
+      ([marketRes, resumeRes]) => {
+        if (marketRes.status === 'fulfilled') {
+          const res = marketRes.value;
+          if (res.report) {
+            setReport(res.report);
+            setShowConfig(false);
+          }
+          if (res.savedInputs) {
+            setExperienceLevel(res.savedInputs.experienceLevel);
+            setTargetRole(res.savedInputs.targetRole);
+            setResumeText(res.savedInputs.resumeText);
+            setProjectsText(res.savedInputs.projectsText);
+          }
         }
-        if (res.savedInputs) {
-          setExperienceLevel(res.savedInputs.experienceLevel);
-          setTargetRole(res.savedInputs.targetRole);
-          setResumeText(res.savedInputs.resumeText);
-          setProjectsText(res.savedInputs.projectsText);
+        if (resumeRes.status === 'fulfilled' && resumeRes.value.resume?.rawText) {
+          setSettingsResumeName(resumeRes.value.resume.fileName);
+          setResumeText((prev) => prev.trim() ? prev : resumeRes.value.resume!.rawText);
         }
-      })
-      .catch(() => {
-        // ignore initial load error
-      });
+      },
+    );
   }, []);
 
   async function handleResumeFile(e: ChangeEvent<HTMLInputElement>) {
@@ -509,29 +514,51 @@ export function MarketAnalysisView({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  Your Resume (Paste text or upload PDF)
+                  Your Resume
                 </label>
-                <label className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                  <Upload className="w-3 h-3" />
-                  {uploadingPdf ? 'Extracting PDF…' : 'Upload PDF/TXT'}
-                  <input
-                    type="file"
-                    accept=".pdf,.txt,.md"
-                    onChange={handleResumeFile}
-                    className="hidden"
-                    disabled={uploadingPdf}
-                  />
-                </label>
+                {!settingsResumeName && (
+                  <label className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+                    <Upload className="w-3 h-3" />
+                    {uploadingPdf ? 'Extracting PDF…' : 'Upload PDF/TXT'}
+                    <input
+                      type="file"
+                      accept=".pdf,.txt,.md"
+                      onChange={handleResumeFile}
+                      className="hidden"
+                      disabled={uploadingPdf}
+                    />
+                  </label>
+                )}
               </div>
-              <textarea
-                rows={5}
-                required
-                minLength={10}
-                value={resumeText}
-                onChange={(e) => setResumeText(e.target.value)}
-                placeholder="Paste your resume content (skills, coursework, internships, tools)..."
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-900 dark:text-zinc-100"
-              />
+              {settingsResumeName ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                      Using resume from Settings: {settingsResumeName}
+                    </div>
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      Automatically synced with your profile.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="shrink-0 px-2.5 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-[var(--bg-elevated)] cursor-pointer"
+                  >
+                    Manage
+                  </button>
+                </div>
+              ) : (
+                <textarea
+                  rows={5}
+                  required
+                  minLength={10}
+                  value={resumeText}
+                  onChange={(e) => setResumeText(e.target.value)}
+                  placeholder="Paste your resume content (skills, coursework, internships, tools)..."
+                  className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-900 dark:text-zinc-100"
+                />
+              )}
             </div>
 
             <div>

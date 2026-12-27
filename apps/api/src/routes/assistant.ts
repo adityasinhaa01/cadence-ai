@@ -15,6 +15,7 @@ import {
   runAssistantTurn,
 } from '../services/ai/orchestrator.js';
 import { extractResumeFileText } from '../services/ai/resumeParser.js';
+import { getUnifiedResumeIntelligence } from '../services/jobs/resumeIntelligence.js';
 import {
   executeBulkPlanBatches,
   getBulkSchedulePlan,
@@ -124,6 +125,15 @@ export async function assistantRoutes(app: FastifyInstance) {
       userResumeFileName: fileName,
       userResumeUpdatedAt: updatedAt,
     });
+    const intel = await getUnifiedResumeIntelligence(user.id);
+    const mergedSkills = Array.from(
+      new Set([...intel.demonstratedSkills, ...intel.inferredSkills]),
+    );
+    if (mergedSkills.length > 0) {
+      await upsertUserSettings(user.id, {
+        resumeSkills: mergedSkills.join(', '),
+      });
+    }
 
     const resume: UserResumeDTO = {
       fileName,

@@ -18,7 +18,7 @@ const AnalyzeSchema = z.object({
     'senior_5_plus',
   ]),
   targetRole: z.string().max(120).default('Software Engineer'),
-  resumeText: z.string().min(10).max(50000),
+  resumeText: z.string().max(50000).optional().default(''),
   projectsText: z.string().min(5).max(30000),
 });
 
@@ -82,10 +82,18 @@ export async function marketRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const map = await getUserSettingsMap(user.id);
+    const resolvedResumeText =
+      (parsed.data.resumeText || '').trim() || (map.userResumeText || '').trim();
+    if (resolvedResumeText.length < 10) {
+      return reply.status(400).send({
+        error: 'Resume text is required. Upload your resume in Settings or paste it below.',
+      });
+    }
+
     const report = await runMarketAnalysis({
       experienceLevel: parsed.data.experienceLevel,
       targetRole: parsed.data.targetRole,
-      resumeText: parsed.data.resumeText,
+      resumeText: resolvedResumeText,
       projectsText: parsed.data.projectsText,
       firecrawlApiKey: map.firecrawlApiKey || process.env.FIRECRAWL_API_KEY || '',
       geminiApiKey: map.geminiApiKey || process.env.GEMINI_API_KEY || '',
@@ -93,7 +101,10 @@ export async function marketRoutes(app: FastifyInstance): Promise<void> {
     });
 
     await upsertUserSettings(user.id, {
-      marketAnalysisInputs: JSON.stringify(parsed.data),
+      marketAnalysisInputs: JSON.stringify({
+        ...parsed.data,
+        resumeText: resolvedResumeText,
+      }),
       marketAnalysisReport: JSON.stringify(report),
     });
 
