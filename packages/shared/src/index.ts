@@ -647,7 +647,8 @@ export type AiActionCardType =
   | 'market_summary'
   | 'resume_review'
   | 'daily_briefing'
-  | 'confirmation_preview';
+  | 'confirmation_preview'
+  | 'bulk_schedule';
 
 export interface AiActionCardDTO {
   id: string;
@@ -704,6 +705,64 @@ export interface AiContextPayloadDTO {
   selectedJobId?: string;
   selectedApplicationId?: string;
   timezone?: string;
+}
+
+export type BulkScheduleItemStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type BulkSchedulePlanStatus =
+  | 'pending'
+  | 'running'
+  | 'completed'
+  | 'partial'
+  | 'failed'
+  | 'cancelled';
+
+export interface BulkScheduleItemDTO {
+  id: string;
+  idempotencyKey: string;
+  title: string;
+  description?: string;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+  calendarId?: string;
+  subjectName?: string;
+  subjectColor?: string;
+  sourceModule: SourceModule;
+  status: BulkScheduleItemStatus;
+  createdEventId?: string;
+  error?: string;
+  attempts: number;
+  conflictWarning?: string;
+}
+
+export interface BulkSchedulePlanDTO {
+  id: string;
+  status: BulkSchedulePlanStatus;
+  totalEvents: number;
+  completedCount: number;
+  failedCount: number;
+  pendingCount: number;
+  currentBatch: number;
+  totalBatches: number;
+  batchSize: number;
+  createdEventIds: string[];
+  createdCalendarIds: string[];
+  undone: boolean;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiBulkProgressDTO {
+  planId: string;
+  status: BulkSchedulePlanStatus;
+  totalEvents: number;
+  completedCount: number;
+  failedCount: number;
+  remainingCount: number;
+  currentBatch: number;
+  totalBatches: number;
+  message?: string;
 }
 
 export interface UserResumeDTO {

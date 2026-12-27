@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AiBulkProgressDTO,
   AiContextPayloadDTO,
   AiConversationDTO,
   AiMessageDTO,
@@ -71,6 +72,7 @@ export function AiAssistant({
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
+  const [bulkProgress, setBulkProgress] = useState<AiBulkProgressDTO | null>(null);
   const [streamingText, setStreamingText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastFailedMessage, setLastFailedMessage] = useState<string | null>(null);
@@ -229,12 +231,18 @@ export function AiAssistant({
             setActiveConvId(ev.conversationId);
           } else if (ev.type === 'status') {
             setStatusLabel(ev.label);
+          } else if (ev.type === 'bulk_progress') {
+            setBulkProgress(ev.progress);
+            if (ev.progress.completedCount > 0) {
+              onRefreshModules(['calendar', 'todo']);
+            }
           } else if (ev.type === 'delta') {
             setStatusLabel(null);
             setStreamingText((prev) => prev + ev.text);
           } else if (ev.type === 'done') {
             setIsStreaming(false);
             setStatusLabel(null);
+            setBulkProgress(null);
             setStreamingText('');
             setActiveConvId(ev.conversation.id);
             setMessages((prev) => [
@@ -251,6 +259,7 @@ export function AiAssistant({
             setLastFailedMessage(trimmed);
             setIsStreaming(false);
             setStatusLabel(null);
+            setBulkProgress(null);
           }
         },
       });
@@ -576,6 +585,46 @@ export function AiAssistant({
                       style={{ backgroundColor: 'var(--accent-color)' }}
                     />
                     <span>{statusLabel}</span>
+                  </div>
+                )}
+                {bulkProgress && (
+                  <div className="mb-2 rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-[#141416] p-2.5 text-[11px] space-y-1.5 min-w-[230px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        Bulk Scheduling · Batch {bulkProgress.currentBatch}/{bulkProgress.totalBatches}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleStop}
+                        className="px-1.5 py-0.5 rounded border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                      <div
+                        className="h-full transition-all duration-200"
+                        style={{
+                          width: `${Math.min(100, Math.round(((bulkProgress.completedCount + bulkProgress.failedCount) / Math.max(1, bulkProgress.totalEvents)) * 100))}%`,
+                          backgroundColor: 'var(--accent-color)',
+                        }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-zinc-600 dark:text-zinc-400 font-mono-num">
+                      <span>Total: {bulkProgress.totalEvents}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Created: {bulkProgress.completedCount}
+                      </span>
+                      <span>Remaining: {bulkProgress.remainingCount}</span>
+                      {bulkProgress.failedCount > 0 && (
+                        <span className="text-rose-500">Failed: {bulkProgress.failedCount}</span>
+                      )}
+                    </div>
+                    {bulkProgress.message && (
+                      <div className="text-zinc-500 dark:text-zinc-400 truncate">
+                        {bulkProgress.message}
+                      </div>
+                    )}
                   </div>
                 )}
                 {streamingText && <MarkdownRenderer content={streamingText} />}

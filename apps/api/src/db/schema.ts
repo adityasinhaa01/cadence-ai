@@ -236,6 +236,23 @@ const sqliteAiMessages = sqliteTable('ai_messages', {
   createdAt: text('created_at').notNull(),
 });
 
+const sqliteBulkSchedulePlans = sqliteTable('bulk_schedule_plans', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default('legacy-local'),
+  conversationId: text('conversation_id').notNull().default(''),
+  status: text('status').notNull().default('pending'),
+  batchSize: integer('batch_size').notNull().default(15),
+  totalEvents: integer('total_events').notNull().default(0),
+  completedCount: integer('completed_count').notNull().default(0),
+  failedCount: integer('failed_count').notNull().default(0),
+  itemsJson: text('items_json').notNull().default('[]'),
+  createdCalendarIdsJson: text('created_calendar_ids_json').notNull().default('[]'),
+  undone: integer('undone', { mode: 'boolean' }).notNull().default(false),
+  error: text('error').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 // ── PostgreSQL Table Definitions (Neon / Render production) ─────────────────
 
 const pgUsers = pgTable('users', {
@@ -446,6 +463,23 @@ const pgAiMessages = pgTable('ai_messages', {
   createdAt: pgText('created_at').notNull(),
 });
 
+const pgBulkSchedulePlans = pgTable('bulk_schedule_plans', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default('legacy-local'),
+  conversationId: pgText('conversation_id').notNull().default(''),
+  status: pgText('status').notNull().default('pending'),
+  batchSize: pgInteger('batch_size').notNull().default(15),
+  totalEvents: pgInteger('total_events').notNull().default(0),
+  completedCount: pgInteger('completed_count').notNull().default(0),
+  failedCount: pgInteger('failed_count').notNull().default(0),
+  itemsJson: pgText('items_json').notNull().default('[]'),
+  createdCalendarIdsJson: pgText('created_calendar_ids_json').notNull().default('[]'),
+  undone: pgBoolean('undone').notNull().default(false),
+  error: pgText('error').notNull().default(''),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
 // Unified runtime exports (typed against SQLite schema shape for Drizzle compatibility)
 export const users = (isPostgres ? pgUsers : sqliteUsers) as unknown as typeof sqliteUsers;
 export const sessions = (isPostgres ? pgSessions : sqliteSessions) as unknown as typeof sqliteSessions;
@@ -461,3 +495,4 @@ export const jobScans = (isPostgres ? pgJobScans : sqliteJobScans) as unknown as
 export const atsBoards = (isPostgres ? pgAtsBoards : sqliteAtsBoards) as unknown as typeof sqliteAtsBoards;
 export const aiConversations = (isPostgres ? pgAiConversations : sqliteAiConversations) as unknown as typeof sqliteAiConversations;
 export const aiMessages = (isPostgres ? pgAiMessages : sqliteAiMessages) as unknown as typeof sqliteAiMessages;
+export const bulkSchedulePlans = (isPostgres ? pgBulkSchedulePlans : sqliteBulkSchedulePlans) as unknown as typeof sqliteBulkSchedulePlans;

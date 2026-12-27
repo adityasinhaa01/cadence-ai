@@ -1,6 +1,7 @@
 import type {
   AdminOverviewDTO,
   AdminUserDetailDTO,
+  AiBulkProgressDTO,
   AiContextPayloadDTO,
   AiConversationDTO,
   AiMessageDTO,
@@ -9,6 +10,7 @@ import type {
   ApplicationStage,
   AppSettingsDTO,
   AuthResponseDTO,
+  BulkSchedulePlanDTO,
   CalendarDTO,
   CalendarEventDTO,
   CalendarType,
@@ -538,11 +540,27 @@ export const api = {
       summary: string;
       mutatedModules: string[];
     }>(`/assistant/undo/${confirmationId}`, { method: 'POST' }),
+  getBulkSchedulePlan: (planId: string) =>
+    request<{ plan: BulkSchedulePlanDTO }>(`/assistant/bulk-plans/${planId}`),
+  retryBulkSchedulePlan: (planId: string) =>
+    request<{
+      plan: BulkSchedulePlanDTO;
+      summary: string;
+      mutatedModules: string[];
+    }>(`/assistant/bulk-plans/${planId}/retry`, { method: 'POST' }),
+  undoBulkSchedulePlan: (planId: string) =>
+    request<{
+      plan: BulkSchedulePlanDTO;
+      deletedCount: number;
+      summary: string;
+      mutatedModules: string[];
+    }>(`/assistant/bulk-plans/${planId}/undo`, { method: 'POST' }),
 };
 
 export type AssistantStreamEvent =
   | { type: 'meta'; conversationId: string; title: string }
   | { type: 'status'; label: string; tool?: string }
+  | { type: 'bulk_progress'; progress: AiBulkProgressDTO }
   | { type: 'delta'; text: string }
   | {
       type: 'done';

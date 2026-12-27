@@ -3,6 +3,7 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
   AiActionCardDTO,
+  AiBulkProgressDTO,
   AiPendingConfirmationDTO,
   ApplicationStage,
   CalendarEventDTO,
@@ -18,13 +19,13 @@ import {
   scrapedJobs,
 } from '../../db/schema.js';
 import { getUserSettingsMap, resolveUserCalendarId, upsertUserSettings } from '../auth.js';
-import { parseQuickAddBatchWithGemini } from '../gemini.js';
 import {
   fetchGitHubAnalytics,
   fetchLeetCodeAnalytics,
   runHabitVerificationAndAlarmCheck,
 } from '../verifiers.js';
 import { queryUserJobs, startJobDiscoveryScan } from '../jobs/pipeline.js';
+import { createAndExecuteBulkSchedulePlan } from './bulkScheduler.js';
 import type { AiToolDeclaration } from './provider.js';
 
 export interface ToolExecutionContext {
@@ -32,6 +33,9 @@ export interface ToolExecutionContext {
   userEmail: string;
   userName: string;
   timezone: string;
+  conversationId?: string;
+  signal?: AbortSignal;
+  onBulkProgress?: (progress: AiBulkProgressDTO) => void;
 }
 
 export interface ToolResult {
@@ -323,13 +327,14 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
     declaration: {
       name: 'create_calendar_events',
       description:
-        'Create one or more calendar events (supports natural-language schedule text OR structured event list).',
+        'Create one or many calendar events (supports full multi-day natural-language schedules OR structured event arrays). Handles automatic batching, retries, idempotency, and DB verification internally — always pass the complete schedule without asking the user to split it.',
       parameters: {
         type: 'object',
         properties: {
           naturalLanguageText: {
             type: 'string',
-            description: 'Optional natural-language event or multi-day schedule text to parse and create',
+            description:
+              'Complete natural-language event or multi-day schedule text (pass the entire schedule verbatim; backend handles chunking & batching).',
           },
           events: {
             type: 'array',
@@ -337,116 +342,106 @@ export const CADENCE_TOOLS: RegisteredTool[] = [
             description:
               'Optional array of JSON strings: {"title":"...","startTime":"ISO","endTime":"ISO","description":"..."}',
           },
+          batchSize: {
+            type: 'number',
+            description: 'Optional batch size (default 15, range 1-50).',
+          },
         },
       },
     },
-    statusLabel: 'Creating calendar events...',
+    statusLabel: 'Scheduling calendar events...',
     execute: async (args, ctx) => {
       const nl = typeof args.naturalLanguageText === 'string' ? args.naturalLanguageText.trim() : '';
       const rawArr = Array.isArray(args.events) ? args.events : [];
+      const batchSize =
+        typeof args.batchSize === 'number' && Number.isFinite(args.batchSize)
+          ? Math.max(1, Math.min(50, Math.round(args.batchSize)))
+          : 15;
 
-      const created: Array<Record<string, unknown>> = [];
-      const skippedErrors: string[] = [];
-      const now = new Date().toISOString();
-      const existingEvents = await db.select().from(events).where(eq(events.userId, ctx.userId));
-      const existingKeys = new Set(
-        existingEvents.map((e) => `${e.title.toLowerCase()}|${e.startTime}|${e.endTime}`)
-      );
-
-      if (nl) {
-        const parsed = await parseQuickAddBatchWithGemini(nl, now, ctx.userId);
-        for (const item of parsed) {
-          const sMs = new Date(item.startTime).getTime();
-          const eMs = new Date(item.endTime).getTime();
-          if (Number.isNaN(sMs) || Number.isNaN(eMs) || eMs <= sMs) {
-            skippedErrors.push(`Invalid time range for "${item.title}"`);
-            continue;
-          }
-          const sIso = new Date(sMs).toISOString();
-          const eIso = new Date(eMs).toISOString();
-          const dupKey = `${item.title.toLowerCase()}|${sIso}|${eIso}`;
-          if (existingKeys.has(dupKey)) {
-            skippedErrors.push(`Duplicate skipped: "${item.title}"`);
-            continue;
-          }
-          existingKeys.add(dupKey);
-          const calId = await resolveUserCalendarId(ctx.userId, 'exam');
-          const row = {
-            id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-            userId: ctx.userId,
-            calendarId: calId,
-            title: item.title,
-            description: item.description || 'Created via Cadence AI',
-            startTime: sIso,
-            endTime: eIso,
-            allDay: false,
-            status: 'scheduled',
-            sourceModule: item.sourceModule || 'calendar',
-            metadataJson: JSON.stringify({ createdBy: 'assistant' }),
-            createdAt: now,
-            updatedAt: now,
-          };
-          await db.insert(events).values(row);
-          created.push(row);
-        }
-      }
-
+      const structuredEvents: Array<Record<string, unknown>> = [];
+      const parseErrors: string[] = [];
       for (const rawItem of rawArr) {
         try {
           const obj = typeof rawItem === 'string' ? JSON.parse(rawItem) : rawItem;
-          const valid = z
-            .object({
-              title: z.string().trim().min(1),
-              startTime: z.string().min(1),
-              endTime: z.string().min(1),
-              description: z.string().optional(),
-            })
-            .parse(obj);
-          const sMs = new Date(valid.startTime).getTime();
-          const eMs = new Date(valid.endTime).getTime();
-          if (Number.isNaN(sMs) || Number.isNaN(eMs) || eMs <= sMs) {
-            skippedErrors.push(`Invalid or zero/negative duration for "${valid.title}"`);
-            continue;
+          if (obj && typeof obj === 'object') {
+            structuredEvents.push(obj as Record<string, unknown>);
           }
-          const sIso = new Date(sMs).toISOString();
-          const eIso = new Date(eMs).toISOString();
-          const dupKey = `${valid.title.toLowerCase()}|${sIso}|${eIso}`;
-          if (existingKeys.has(dupKey)) {
-            skippedErrors.push(`Duplicate skipped: "${valid.title}"`);
-            continue;
-          }
-          existingKeys.add(dupKey);
-          const calId = await resolveUserCalendarId(ctx.userId, 'personal');
-          const row = {
-            id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-            userId: ctx.userId,
-            calendarId: calId,
-            title: valid.title,
-            description: valid.description || 'Created via Cadence AI',
-            startTime: sIso,
-            endTime: eIso,
-            allDay: false,
-            status: 'scheduled',
-            sourceModule: 'calendar',
-            metadataJson: JSON.stringify({ createdBy: 'assistant' }),
-            createdAt: now,
-            updatedAt: now,
-          };
-          await db.insert(events).values(row);
-          created.push(row);
         } catch {
-          skippedErrors.push('Malformed event entry skipped');
+          parseErrors.push('Malformed JSON event entry skipped');
         }
       }
 
+      const result = await createAndExecuteBulkSchedulePlan({
+        userId: ctx.userId,
+        conversationId: ctx.conversationId,
+        naturalLanguageText: nl || undefined,
+        structuredEvents: structuredEvents.length > 0 ? structuredEvents : undefined,
+        timezone: ctx.timezone || 'Asia/Kolkata',
+        batchSize,
+        signal: ctx.signal,
+        onProgress: ctx.onBulkProgress,
+      });
+
+      const { plan, validationErrors, skippedDuplicates, conflictCount, verifiedCount } = result;
+      const allErrors = [...parseErrors, ...validationErrors];
+      const newlyCreated = Math.max(0, plan.completedCount - skippedDuplicates);
+
+      const summaryParts = [
+        `Verified ${verifiedCount}/${plan.totalEvents} event(s) in calendar`,
+        skippedDuplicates > 0 ? `${skippedDuplicates} duplicate(s) skipped idempotently` : null,
+        plan.failedCount > 0 ? `${plan.failedCount} failed` : null,
+        conflictCount > 0 ? `${conflictCount} overlap warning(s)` : null,
+      ].filter(Boolean);
+
+      const cards: AiActionCardDTO[] =
+        plan.totalEvents >= 2 || plan.failedCount > 0
+          ? [
+              {
+                id: `card-bulk-${plan.id}`,
+                type: 'bulk_schedule',
+                title:
+                  plan.status === 'completed'
+                    ? `Scheduled ${plan.completedCount} Events`
+                    : plan.status === 'cancelled'
+                      ? `Schedule Cancelled (${plan.completedCount}/${plan.totalEvents} Saved)`
+                      : `Schedule Partially Completed (${plan.completedCount}/${plan.totalEvents})`,
+                subtitle: `${plan.totalBatches} batch(es) · Verified in DB`,
+                items: [
+                  {
+                    planId: plan.id,
+                    status: plan.status,
+                    totalEvents: plan.totalEvents,
+                    completedCount: plan.completedCount,
+                    failedCount: plan.failedCount,
+                    skippedDuplicates,
+                    conflictCount,
+                    undone: plan.undone,
+                  },
+                ],
+                action: { label: 'Open Calendar', module: 'calendar' },
+              },
+            ]
+          : [];
+
       return {
-        ok: created.length > 0,
-        summary:
-          created.length > 0
-            ? `Created ${created.length} event(s) on your calendar.${skippedErrors.length ? ` (${skippedErrors.length} skipped)` : ''}`
-            : skippedErrors[0] || 'No valid events were provided to create.',
-        data: { createdCount: created.length, skippedErrors, events: created },
-        mutatedModules: created.length > 0 ? ['calendar', 'todo'] : [],
+        ok: newlyCreated > 0,
+        summary: `${summaryParts.join(' · ')}.`,
+        data: {
+          planId: plan.id,
+          status: plan.status,
+          totalEvents: plan.totalEvents,
+          createdCount: newlyCreated,
+          completedCount: plan.completedCount,
+          newlyCreatedCount: newlyCreated,
+          verifiedCount,
+          skippedDuplicateCount: skippedDuplicates,
+          failedCount: plan.failedCount,
+          conflictCount,
+          skippedErrors: allErrors.slice(0, 10),
+          validationErrors: allErrors.slice(0, 5),
+        },
+        cards,
+        mutatedModules: newlyCreated > 0 ? ['calendar', 'todo'] : [],
       };
     },
   },

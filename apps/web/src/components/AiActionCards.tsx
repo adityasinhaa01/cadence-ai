@@ -61,6 +61,9 @@ export function AiActionCards({
   const [savedJobs, setSavedJobs] = useState<Record<string, boolean>>({});
   const [completedTasks, setCompletedTasks] = useState<Record<string, boolean>>({});
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [bulkPlanOverrides, setBulkPlanOverrides] = useState<
+    Record<string, { completedCount: number; failedCount: number; totalEvents: number; undone: boolean }>
+  >({});
 
   const handleSaveJob = async (jobId: string) => {
     setBusyAction(`job-${jobId}`);
@@ -255,6 +258,107 @@ export function AiActionCards({
                     <span className="text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0 font-mono-num">
                       {String(item.startTime || '').slice(0, 16).replace('T', ' ')}
                     </span>
+                  </div>
+                );
+              }
+
+              if (card.type === 'bulk_schedule') {
+                const planId = String(item.planId || '');
+                const override = bulkPlanOverrides[planId];
+                const totalEvents = override?.totalEvents ?? Number(item.totalEvents ?? 0);
+                const completedCount = override?.completedCount ?? Number(item.completedCount ?? 0);
+                const failedCount = override?.failedCount ?? Number(item.failedCount ?? 0);
+                const undone = override?.undone ?? Boolean(item.undone);
+                const skippedDup = Number(item.skippedDuplicates ?? 0);
+
+                return (
+                  <div
+                    key={planId || idx}
+                    className="p-2 rounded-md bg-white dark:bg-[#1a1a1d] border border-stone-200/80 dark:border-zinc-800 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-num text-zinc-600 dark:text-zinc-300">
+                      <span>Total: {totalEvents}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Created: {undone ? 0 : completedCount}
+                      </span>
+                      {skippedDup > 0 && <span>Duplicates skipped: {skippedDup}</span>}
+                      {failedCount > 0 && (
+                        <span className="text-rose-500">Failed: {failedCount}</span>
+                      )}
+                      {undone && <span className="text-amber-500 font-sans">Undone</span>}
+                    </div>
+                    {planId && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {failedCount > 0 && !undone && (
+                          <button
+                            type="button"
+                            disabled={busyAction === `bulk-retry-${planId}`}
+                            onClick={async () => {
+                              setBusyAction(`bulk-retry-${planId}`);
+                              try {
+                                const res = await api.retryBulkSchedulePlan(planId);
+                                setBulkPlanOverrides((prev) => ({
+                                  ...prev,
+                                  [planId]: {
+                                    totalEvents: res.plan.totalEvents,
+                                    completedCount: res.plan.completedCount,
+                                    failedCount: res.plan.failedCount,
+                                    undone: res.plan.undone,
+                                  },
+                                }));
+                                setActionFeedback(res.summary);
+                                if (res.mutatedModules.length > 0) {
+                                  onRefreshModules(res.mutatedModules);
+                                }
+                              } catch (err) {
+                                setActionFeedback(
+                                  err instanceof Error ? err.message : 'Retry failed',
+                                );
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-stone-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Retry Failed</span>
+                          </button>
+                        )}
+                        {completedCount > 0 && !undone && (
+                          <button
+                            type="button"
+                            disabled={busyAction === `bulk-undo-${planId}`}
+                            onClick={async () => {
+                              setBusyAction(`bulk-undo-${planId}`);
+                              try {
+                                const res = await api.undoBulkSchedulePlan(planId);
+                                setBulkPlanOverrides((prev) => ({
+                                  ...prev,
+                                  [planId]: {
+                                    totalEvents: res.plan.totalEvents,
+                                    completedCount: res.plan.completedCount,
+                                    failedCount: res.plan.failedCount,
+                                    undone: true,
+                                  },
+                                }));
+                                setActionFeedback(res.summary);
+                                onRefreshModules(res.mutatedModules);
+                              } catch (err) {
+                                setActionFeedback(
+                                  err instanceof Error ? err.message : 'Undo failed',
+                                );
+                              } finally {
+                                setBusyAction(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-500/40 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Undo Bulk Schedule</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               }

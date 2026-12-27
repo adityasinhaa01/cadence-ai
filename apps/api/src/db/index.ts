@@ -245,6 +245,24 @@ async function initPostgresDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_ai_conv_user_id ON ai_conversations(user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_id ON ai_messages(conversation_id);
 
+    CREATE TABLE IF NOT EXISTS bulk_schedule_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      conversation_id TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      batch_size INTEGER NOT NULL DEFAULT 15,
+      total_events INTEGER NOT NULL DEFAULT 0,
+      completed_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      items_json TEXT NOT NULL DEFAULT '[]',
+      created_calendar_ids_json TEXT NOT NULL DEFAULT '[]',
+      undone INTEGER NOT NULL DEFAULT 0,
+      error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_bulk_schedule_plans_user_id ON bulk_schedule_plans(user_id);
+
     ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS source_job_id TEXT NOT NULL DEFAULT '';
     ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS canonical_url TEXT NOT NULL DEFAULT '';
     ALTER TABLE scraped_jobs ADD COLUMN IF NOT EXISTS apply_url TEXT NOT NULL DEFAULT '';
@@ -289,6 +307,24 @@ async function initPostgresDatabase(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+
+    CREATE TABLE IF NOT EXISTS bulk_schedule_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      conversation_id TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      batch_size INTEGER NOT NULL DEFAULT 15,
+      total_events INTEGER NOT NULL DEFAULT 0,
+      completed_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      items_json TEXT NOT NULL DEFAULT '[]',
+      created_calendar_ids_json TEXT NOT NULL DEFAULT '[]',
+      undone BOOLEAN NOT NULL DEFAULT false,
+      error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_bulk_schedule_plans_user_id ON bulk_schedule_plans(user_id);
   `);
 }
 
@@ -455,6 +491,24 @@ const SQLITE_SCHEMA_SQL = `
     CREATE INDEX IF NOT EXISTS idx_ai_conv_user_id ON ai_conversations(user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_id ON ai_messages(conversation_id);
 
+    CREATE TABLE IF NOT EXISTS bulk_schedule_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      conversation_id TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      batch_size INTEGER NOT NULL DEFAULT 15,
+      total_events INTEGER NOT NULL DEFAULT 0,
+      completed_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      items_json TEXT NOT NULL DEFAULT '[]',
+      created_calendar_ids_json TEXT NOT NULL DEFAULT '[]',
+      undone INTEGER NOT NULL DEFAULT 0,
+      error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_bulk_schedule_plans_user_id ON bulk_schedule_plans(user_id);
+
     CREATE TABLE IF NOT EXISTS job_scans (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL DEFAULT 'legacy-local',
@@ -549,6 +603,24 @@ async function initTursoDatabase(): Promise<void> {
   await libsqlClient.executeMultiple(`
     CREATE INDEX IF NOT EXISTS idx_job_scans_user_id ON job_scans(user_id);
     CREATE INDEX IF NOT EXISTS idx_scraped_jobs_canonical ON scraped_jobs(user_id, canonical_url);
+
+    CREATE TABLE IF NOT EXISTS bulk_schedule_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT 'legacy-local',
+      conversation_id TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      batch_size INTEGER NOT NULL DEFAULT 15,
+      total_events INTEGER NOT NULL DEFAULT 0,
+      completed_count INTEGER NOT NULL DEFAULT 0,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      items_json TEXT NOT NULL DEFAULT '[]',
+      created_calendar_ids_json TEXT NOT NULL DEFAULT '[]',
+      undone BOOLEAN NOT NULL DEFAULT false,
+      error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_bulk_schedule_plans_user_id ON bulk_schedule_plans(user_id);
   `);
 }
 

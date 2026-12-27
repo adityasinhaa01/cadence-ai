@@ -15,6 +15,11 @@ import {
   runAssistantTurn,
 } from '../services/ai/orchestrator.js';
 import { extractResumeFileText } from '../services/ai/resumeParser.js';
+import {
+  executeBulkPlanBatches,
+  getBulkSchedulePlan,
+  undoBulkSchedulePlan,
+} from '../services/ai/bulkScheduler.js';
 import { executeConfirmedAction, undoConfirmedAction } from '../services/ai/tools.js';
 
 const ResumeUploadSchema = z.object({
@@ -25,7 +30,7 @@ const ResumeUploadSchema = z.object({
 
 const ChatRequestSchema = z.object({
   conversationId: z.string().trim().min(1).max(120).optional(),
-  message: z.string().trim().min(1).max(16_000),
+  message: z.string().trim().min(1).max(100_000),
   context: z
     .object({
       activeModule: z.string().max(60).default('calendar'),
@@ -426,6 +431,64 @@ export async function assistantRoutes(app: FastifyInstance) {
         });
       } finally {
         confirmationLocks.delete(lockKey);
+      }
+    },
+  );
+
+  // --- Bulk Schedule Plans (Status, Retry Failed, Undo) ---
+  app.get<{ Params: { planId: string } }>(
+    '/api/assistant/bulk-plans/:planId',
+    async (req, reply) => {
+      const user = await requireUser(req, reply);
+      if (!user) return;
+      const plan = await getBulkSchedulePlan(req.params.planId, user.id);
+      if (!plan) {
+        return reply.status(404).send({ error: 'Bulk schedule plan not found' });
+      }
+      return reply.send({ plan });
+    },
+  );
+
+  app.post<{ Params: { planId: string } }>(
+    '/api/assistant/bulk-plans/:planId/retry',
+    async (req, reply) => {
+      const user = await requireUser(req, reply);
+      if (!user) return;
+      try {
+        const res = await executeBulkPlanBatches({
+          planId: req.params.planId,
+          userId: user.id,
+        });
+        return reply.send({
+          plan: res.plan,
+          summary: `Verified ${res.verifiedCount}/${res.plan.totalEvents} event(s).${res.plan.failedCount > 0 ? ` ${res.plan.failedCount} still failed.` : ''}`,
+          mutatedModules: res.plan.completedCount > 0 ? ['calendar', 'todo'] : [],
+        });
+      } catch (err) {
+        return reply.status(400).send({
+          error: err instanceof Error ? err.message : 'Failed to retry bulk schedule',
+        });
+      }
+    },
+  );
+
+  app.post<{ Params: { planId: string } }>(
+    '/api/assistant/bulk-plans/:planId/undo',
+    async (req, reply) => {
+      const user = await requireUser(req, reply);
+      if (!user) return;
+      try {
+        const res = await undoBulkSchedulePlan(req.params.planId, user.id);
+        return reply.send({
+          plan: res.plan,
+          deletedCount: res.deletedCount,
+          summary: `Undid bulk schedule (${res.deletedCount} event(s) removed).`,
+          mutatedModules: ['calendar', 'todo'],
+        });
+      } catch (err) {
+        return reply.status(400).send({
+          error: err instanceof Error ? err.message : 'Failed to undo bulk schedule',
+        });
       }
     },
   );
