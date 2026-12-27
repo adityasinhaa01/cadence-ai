@@ -284,7 +284,8 @@ export function parseStructuredScheduleFallback(text: string): QuickAddParsedEve
 export async function parseQuickAddBatchWithGemini(
   text: string,
   referenceIso?: string,
-  userId?: string
+  userId?: string,
+  timezone = 'Asia/Kolkata'
 ): Promise<QuickAddParsedEvent[]> {
   const structured = parseStructuredScheduleFallback(text);
   if (structured.length >= 2) {
@@ -302,6 +303,7 @@ export async function parseQuickAddBatchWithGemini(
     const client = new GoogleGenAI({ apiKey });
     const prompt = `You are a calendar scheduling parser for Cadence, an IT student productivity app.
 Reference current ISO timestamp: ${ref}
+User timezone: ${timezone}
 User input: "${text}"
 
 If the user input describes ONE event, return { "events": [ { ... } ] }.
@@ -312,8 +314,8 @@ Return ONLY valid JSON (no markdown) matching:
   "events": [
     {
       "title": "concise event title",
-      "startTime": "ISO 8601 timestamp with timezone offset if specified (e.g. +05:30 for IST)",
-      "endTime": "ISO 8601 timestamp",
+      "startTime": "ISO 8601 timestamp with exact offset for ${timezone} (e.g. +05:30 for Asia/Kolkata; NEVER use Z for local times)",
+      "endTime": "ISO 8601 timestamp with exact offset for ${timezone}",
       "calendarId": "cal-exam" | "cal-habit" | "cal-internship" | "cal-scraper" | "cal-personal",
       "sourceModule": "calendar" | "exam_planner" | "habit_alarm" | "crm" | "scraper",
       "description": "short optional note",

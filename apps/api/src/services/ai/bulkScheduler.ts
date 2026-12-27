@@ -153,7 +153,7 @@ export interface HybridParseResult {
 }
 
 const UNRESOLVED_SCHEDULE_HINT_RE =
-  /(?:\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b|\b(?:from|after|at|around|between)\s+\d{1,2}\b|\b\d+(?:\.\d+)?\s*(?:hr|hrs|hour|hours|min|mins|minutes)\b)/i;
+  /(?:\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b|\b(?:from|after|at|around|between)\s+\d{1,2}\b|\b\d+(?:\.\d+)?\s*(?:hr|hrs|hour|hours|min|mins|minutes)\b|\b(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night|midnight|noon|following\s+morning)\b|\b(?:schedule|session)\b.*\b(?:from|until|till|to)\b)/i;
 
 const CONFIG_LINE_RE =
   /^(?:[-*•]\s*)?(?:time\s*zone|calendar\s+configuration|execution\s+instructions|avoid\s+creating\s+duplicate|do\s+not\s+(?:create|modify|shorten|reschedule|merge)|preserve\s+the\s+exact|events\s+ending\s+at\s+midnight|set\s+a\s+reminder|mark\s+every\s+event|use\s+subject-wise|[A-Za-z][A-Za-z0-9\s-]{2,40}\s*:\s*(?:Blue|Purple|Violet|Green|Orange|Red|Yellow|Amber|Indigo|Teal|Pink))\b/i;
@@ -458,7 +458,12 @@ export async function extractScheduleEvents(params: {
   timezone: string;
   userId: string;
   referenceIso?: string;
-  chunkExtractFn?: (chunk: string, refIso: string, userId: string) => Promise<QuickAddParsedEvent[]>;
+  chunkExtractFn?: (
+    chunk: string,
+    refIso: string,
+    userId: string,
+    timezone: string,
+  ) => Promise<QuickAddParsedEvent[]>;
 }): Promise<{ candidates: NormalizedScheduleCandidate[]; validationErrors: string[] }> {
   const candidates: NormalizedScheduleCandidate[] = [];
   const validationErrors: string[] = [];
@@ -495,7 +500,7 @@ export async function extractScheduleEvents(params: {
         let parsedChunk: QuickAddParsedEvent[] | null = null;
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            parsedChunk = await extractor(chunk, refIso, params.userId);
+            parsedChunk = await extractor(chunk, refIso, params.userId, params.timezone);
             break;
           } catch (err) {
             lastErr = err;
@@ -942,7 +947,12 @@ export async function createAndExecuteBulkSchedulePlan(params: {
   batchSize?: number;
   signal?: AbortSignal;
   onProgress?: (progress: AiBulkProgressDTO) => void;
-  chunkExtractFn?: (chunk: string, refIso: string, userId: string) => Promise<QuickAddParsedEvent[]>;
+  chunkExtractFn?: (
+    chunk: string,
+    refIso: string,
+    userId: string,
+    timezone: string,
+  ) => Promise<QuickAddParsedEvent[]>;
   insertEventFn?: (row: typeof events.$inferInsert, item: BulkScheduleItemDTO) => Promise<void>;
   retryBaseDelayMs?: number;
 }): Promise<{
