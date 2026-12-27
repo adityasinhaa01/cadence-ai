@@ -19,7 +19,7 @@ const AnalyzeSchema = z.object({
   ]),
   targetRole: z.string().max(120).default('Software Engineer'),
   resumeText: z.string().max(50000).optional().default(''),
-  projectsText: z.string().min(5).max(30000),
+  projectsText: z.string().max(30000).optional().default(''),
 });
 
 export async function marketRoutes(app: FastifyInstance): Promise<void> {

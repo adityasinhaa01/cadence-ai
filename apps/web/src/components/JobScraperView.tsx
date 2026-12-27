@@ -19,6 +19,7 @@ import {
   MoreVertical,
 } from 'lucide-react';
 import type {
+  JobCredentialStatusDTO,
   JobEligibilityStatus,
   JobScanMode,
   JobScanStatsDTO,
@@ -94,6 +95,7 @@ export function JobScraperView({
   const [scanMode, setScanMode] = useState<JobScanMode>('deep');
   const [scanStats, setScanStats] = useState<JobScanStatsDTO | null>(null);
   const [restrictedSources, setRestrictedSources] = useState<JobSourceDiagnosticDTO[]>([]);
+  const [sourceCredentials, setSourceCredentials] = useState<JobCredentialStatusDTO[]>([]);
   const [eligibilityFilter, setEligibilityFilter] = useState<'all' | JobEligibilityStatus>('all');
   const [page, setPage] = useState(1);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -141,12 +143,33 @@ export function JobScraperView({
     try {
       const res = await api.getJobSources();
       setRestrictedSources(res.restricted);
+      setSourceCredentials(res.credentials || []);
       if (res.diagnostics.length > 0 && !scanStats) {
         const jobsRes = await api.getJobs({ limit: 20 });
         if (jobsRes.scanStats) setScanStats(jobsRes.scanStats);
       }
     } catch {
       // ignore
+    }
+  };
+
+  const handleRetryFailedSources = async () => {
+    setScraping(true);
+    setBanner(null);
+    try {
+      const res = await api.retryFailedJobSources();
+      if (res.scanStats) setScanStats(res.scanStats);
+      setScrapeProgress({
+        isRunning: res.status.isRunning,
+        currentSource: res.status.currentSource,
+        sourcesDone: res.status.sourcesDone,
+        totalSources: res.status.totalSources,
+        newJobsFound: res.status.newJobsFound,
+      });
+      setBanner(`Retrying ${res.status.totalSources} failed or timed-out source(s)…`);
+    } catch (err) {
+      setScraping(false);
+      setBanner(err instanceof Error ? err.message : 'Retry failed');
     }
   };
 
@@ -1143,21 +1166,67 @@ export function JobScraperView({
             </div>
 
             {scanStats && (
-              <div className="grid grid-cols-3 gap-2 text-[11.5px] font-mono-num">
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[var(--text-muted)]">Raw</div>
-                  <div className="font-semibold text-[var(--text-primary)]">{scanStats.rawDiscovered}</div>
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2 text-[11.5px] font-mono-num">
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[var(--text-muted)]">Raw</div>
+                    <div className="font-semibold text-[var(--text-primary)]">{scanStats.rawDiscovered}</div>
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[var(--text-muted)]">Merged</div>
+                    <div className="font-semibold text-[var(--text-primary)]">{scanStats.duplicatesMerged}</div>
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[var(--text-muted)]">New Unique</div>
+                    <div className="font-semibold text-emerald-500">{scanStats.newJobsFound}</div>
+                  </div>
                 </div>
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[var(--text-muted)]">Merged</div>
-                  <div className="font-semibold text-[var(--text-primary)]">{scanStats.duplicatesMerged}</div>
-                </div>
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[var(--text-muted)]">New Unique</div>
-                  <div className="font-semibold text-emerald-500">{scanStats.newJobsFound}</div>
-                </div>
+                {(scanStats.diagnostics || []).some((d) =>
+                  ['failed', 'timed_out', 'rate_limited', 'unavailable'].includes(d.status)
+                ) &&
+                  !scraping && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRetryFailedSources()}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[12px] font-medium text-[var(--text-primary)] hover:opacity-90 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Retry Failed / Timed-Out Sources
+                    </button>
+                  )}
               </div>
             )}
+
+            {sourceCredentials.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Credential-Dependent Sources
+                </div>
+                {sourceCredentials.map((cred) => (
+                  <div
+                    key={cred.sourceId}
+                    className="p-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[11.5px] space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text-primary)]">{cred.sourceName}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${
+                          cred.configured
+                            ? 'bg-emerald-500/15 text-emerald-500'
+                            : 'bg-amber-500/15 text-amber-500'
+                        }`}
+                      >
+                        {cred.configured ? 'Configured' : 'Not Configured'}
+                      </span>
+                    </div>
+                    {!cred.configured && (
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        {cred.setupInstructions} ({cred.envVars.join(', ')})
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
 
             <div className="space-y-2">
               {(scanStats?.diagnostics || restrictedSources).map((d) => (
@@ -1169,19 +1238,59 @@ export function JobScraperView({
                     <span className="font-medium text-[var(--text-primary)] truncate">
                       {d.sourceName}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${
+                        d.status === 'completed' || d.status === 'working'
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : d.status === 'completed_empty' || d.status === 'running'
+                            ? 'bg-sky-500/15 text-sky-400'
+                            : d.status === 'credential_required' || d.status === 'rate_limited' || d.status === 'timed_out'
+                              ? 'bg-amber-500/15 text-amber-500'
+                              : d.status === 'failed' || d.status === 'restricted' || d.status === 'unavailable'
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                      }`}
+                    >
                       {d.status}
                     </span>
                   </div>
                   <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                    Queries: {d.queriesExecuted} · Raw: {d.rawResults} · New: {d.uniqueResults} · Relevant: {d.relevantResults}
+                    Planned: {d.queriesPlanned ?? d.queriesExecuted} · Executed: {d.queriesExecuted} · Pages: {d.pagesFetched ?? d.queriesExecuted}
+                    {typeof d.durationMs === 'number' && d.durationMs > 0 ? ` · ${d.durationMs}ms` : ''}
                   </div>
-                  {d.error && (
-                    <div className="text-[11px] text-amber-500">{d.error}</div>
-                  )}
+                  <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                    Raw: {d.rawResults} · Relevant: {d.relevantResults} · Existing Dupes: {d.existingDuplicates ?? 0} · New: {d.uniqueResults}
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[var(--text-muted)]">New Unique</div>
+                    <div className="font-semibold text-emerald-500">{scanStats.newJobsFound}</div>
+                  </div>
                 </div>
-              ))}
-            </div>
+              )}
+
+              <div className="space-y-2">
+                {(scanStats?.diagnostics || restrictedSources).map((d) => (
+                  <div
+                    key={d.sourceId}
+                    className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text-primary)] truncate">
+                        {d.sourceName}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+                        {d.status}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                      Queries: {d.queriesExecuted} · Raw: {d.rawResults} · New: {d.uniqueResults} · Relevant: {d.relevantResults}
+                    </div>
+                    {d.error && (
+                      <div className="text-[11px] text-amber-500">{d.error}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1200,104 +1309,104 @@ export function JobScraperView({
                 transition={MOTION_VARIANTS.drawerRight.transition}
                 className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4"
               >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
-                    {selectedJob.role}
-                  </h3>
-                  <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
-                    {selectedJob.company} · {selectedJob.location}
-                  </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
+                      {selectedJob.role}
+                    </h3>
+                    <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
+                      {selectedJob.company} · {selectedJob.location}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedJobId(null)}
+                    className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedJobId(null)}
-                  className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2 text-[12px]">
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[11px] text-[var(--text-muted)]">Match Score</div>
-                  <div className="font-semibold font-mono-num text-emerald-600 dark:text-emerald-400">
-                    {selectedJob.matchScore}%
+                <div className="grid grid-cols-2 gap-2 text-[12px]">
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Match Score</div>
+                    <div className="font-semibold font-mono-num text-emerald-600 dark:text-emerald-400">
+                      {selectedJob.matchScore}%
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Source</div>
+                    <div className="font-medium text-[var(--text-primary)] truncate">
+                      {selectedJob.source}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Posted</div>
+                    <div className="font-mono-num text-[var(--text-primary)]">
+                      {selectedJob.postedAt
+                        ? new Date(selectedJob.postedAt).toLocaleDateString()
+                        : 'Unknown'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Scraped</div>
+                    <div className="font-mono-num text-[var(--text-primary)]">
+                      {new Date(selectedJob.scrapedAt).toLocaleDateString()}
+                    </div>
                   </div>
                 </div>
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[11px] text-[var(--text-muted)]">Source</div>
-                  <div className="font-medium text-[var(--text-primary)] truncate">
-                    {selectedJob.source}
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[11px] text-[var(--text-muted)]">Posted</div>
-                  <div className="font-mono-num text-[var(--text-primary)]">
-                    {selectedJob.postedAt
-                      ? new Date(selectedJob.postedAt).toLocaleDateString()
-                      : 'Unknown'}
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                  <div className="text-[11px] text-[var(--text-muted)]">Scraped</div>
-                  <div className="font-mono-num text-[var(--text-primary)]">
-                    {new Date(selectedJob.scrapedAt).toLocaleDateString()}
-                  </div>
-                </div>
-              </div>
 
-              {selectedJob.tags && (
-                <div className="space-y-1.5">
-                  <div className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
-                    Skills &amp; Tags
+                {selectedJob.tags && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                      Skills &amp; Tags
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedJob.tags
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean)
+                        .map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedJob.tags
-                      .split(',')
-                      .map((t) => t.trim())
-                      .filter(Boolean)
-                      .map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                  </div>
-                </div>
-              )}
+                )}
 
-              <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSaveToCrm(selectedJob.id)}
-                  disabled={selectedJob.savedToCrm}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-white disabled:opacity-50 cursor-pointer"
-                  style={{ backgroundColor: 'var(--accent-color)' }}
-                >
-                  <BookmarkPlus className="w-3.5 h-3.5" />
-                  {selectedJob.savedToCrm ? 'Saved in CRM' : 'Save to CRM'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleScheduleApply(selectedJob.id)}
-                  disabled={selectedJob.scheduledApply}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
-                >
-                  <CalendarPlus className="w-3.5 h-3.5" />
-                  {selectedJob.scheduledApply ? 'Scheduled' : 'Schedule Apply'}
-                </button>
-                <a
-                  href={selectedJob.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                >
-                  Open <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
+                <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveToCrm(selectedJob.id)}
+                    disabled={selectedJob.savedToCrm}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-white disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-color)' }}
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    {selectedJob.savedToCrm ? 'Saved in CRM' : 'Save to CRM'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleApply(selectedJob.id)}
+                    disabled={selectedJob.scheduledApply}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    {selectedJob.scheduledApply ? 'Scheduled' : 'Schedule Apply'}
+                  </button>
+                  <a
+                    href={selectedJob.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Open <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </motion.div>
             );
           })()}

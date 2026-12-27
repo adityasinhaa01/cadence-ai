@@ -405,11 +405,6 @@ export function MarketAnalysisView({
       setError('Please add your resume in Settings or below before running analysis.');
       return;
     }
-    if (projectsText.trim().length < 5) {
-      setShowConfig(true);
-      setError('Please add a brief description of your projects below before running analysis.');
-      return;
-    }
     setAnalyzing(true);
     setError(null);
     try {
@@ -666,15 +661,13 @@ export function MarketAnalysisView({
 
             <div>
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                Your Projects &amp; Tech Stack Used
+                Additional Projects &amp; Tech Stack (Optional)
               </label>
               <textarea
                 rows={5}
-                required
-                minLength={5}
                 value={projectsText}
                 onChange={(e) => setProjectsText(e.target.value)}
-                placeholder="Describe your top 2-4 projects, architecture, databases, deployments, and tech stack..."
+                placeholder="Optional if your projects are already in your uploaded resume. Add extra projects, architecture, databases, or tech stack here..."
                 className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-900 dark:text-zinc-100"
               />
             </div>
@@ -695,7 +688,7 @@ export function MarketAnalysisView({
             <button
               type="submit"
               disabled={analyzing}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
               style={{ backgroundColor: 'var(--accent-color)' }}
             >
               {analyzing ? (

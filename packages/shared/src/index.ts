@@ -429,15 +429,44 @@ export interface JobPreferencesDTO {
   };
 }
 
+export type JobSourceStatus =
+  | 'ready'
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'completed_empty'
+  | 'skipped'
+  | 'credential_required'
+  | 'rate_limited'
+  | 'timed_out'
+  | 'failed'
+  | 'restricted'
+  | 'unsupported'
+  | 'working'
+  | 'unavailable';
+
 export interface JobSourceDiagnosticDTO {
   sourceId: string;
   sourceName: string;
-  status: 'working' | 'restricted' | 'unsupported' | 'credential_required' | 'unavailable' | 'running';
+  status: JobSourceStatus;
+  queriesPlanned?: number;
   queriesExecuted: number;
+  pagesFetched?: number;
   rawResults: number;
   uniqueResults: number;
+  existingDuplicates?: number;
   relevantResults: number;
+  durationMs?: number;
   error?: string;
+  lastSuccessfulScanAt?: string | null;
+}
+
+export interface JobCredentialStatusDTO {
+  sourceId: string;
+  sourceName: string;
+  configured: boolean;
+  envVars: string[];
+  setupInstructions: string;
   lastSuccessfulScanAt?: string | null;
 }
 

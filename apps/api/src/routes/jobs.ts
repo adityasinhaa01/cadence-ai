@@ -6,6 +6,7 @@ import type { JobEligibilityStatus, JobPreferencesDTO, JobScanMode } from '@cade
 import { db } from '../db/index.js';
 import { applications, atsBoards, events, scrapedJobs } from '../db/schema.js';
 import {
+  getUserSettingsMap,
   requireUser,
   resolveUserCalendarId,
   upsertUserSettings,
@@ -13,6 +14,7 @@ import {
 import { extractSkillsFromResume } from '../services/scraper.js';
 import {
   ensureAtsBoardsSeeded,
+  getJobCredentialStatuses,
   isSafePublicUrl,
   JOB_SOURCE_ADAPTERS,
   RESTRICTED_OR_UNSUPPORTED_SOURCES,
@@ -21,6 +23,8 @@ import {
   cancelJobScan,
   getLatestScanStats,
   queryUserJobs,
+  recoverInterruptedScans,
+  retryFailedJobSources,
   startJobDiscoveryScan,
   subscribeToScanUpdates,
 } from '../services/jobs/pipeline.js';
@@ -35,6 +39,7 @@ const ResumeTextSchema = z.object({
 });
 
 export async function jobRoutes(app: FastifyInstance): Promise<void> {
+  void recoverInterruptedScans().catch(() => {});
   app.get('/api/jobs', async (req, reply) => {
     const user = await requireUser(req, reply);
     if (!user) return;
@@ -125,9 +130,10 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/jobs/sources', async (req, reply) => {
     const user = await requireUser(req, reply);
     if (!user) return;
-    const [scanStats, boards] = await Promise.all([
+    const [scanStats, boards, settingsMap] = await Promise.all([
       getLatestScanStats(user.id),
       ensureAtsBoardsSeeded(),
+      getUserSettingsMap(user.id),
     ]);
     return {
       adapters: JOB_SOURCE_ADAPTERS.map((a) => ({
@@ -140,6 +146,7 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
       restricted: RESTRICTED_OR_UNSUPPORTED_SOURCES,
       diagnostics: scanStats?.diagnostics || [],
       atsBoards: boards,
+      credentials: getJobCredentialStatuses(settingsMap),
     };
   });
 
@@ -219,6 +226,24 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
       overrideQueries: body.overrideQueries,
       selectedSourceIds: body.selectedSourceIds,
     });
+    return {
+      started: true,
+      status: {
+        isRunning: scanStats.isRunning,
+        currentSource: scanStats.currentSource,
+        sourcesDone: scanStats.sourcesDone,
+        totalSources: scanStats.totalSources,
+        newJobsFound: scanStats.newJobsFound,
+        startedAt: scanStats.startedAt,
+      },
+      scanStats,
+    };
+  });
+
+  app.post('/api/jobs/scrape/retry-failed', async (req, reply) => {
+    const user = await requireUser(req, reply);
+    if (!user) return;
+    const scanStats = await retryFailedJobSources(user.id);
     return {
       started: true,
       status: {

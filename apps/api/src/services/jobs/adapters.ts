@@ -1,5 +1,11 @@
 import * as cheerio from 'cheerio';
-import type { AtsBoardDTO, JobPreferencesDTO, JobScanMode, JobSourceDiagnosticDTO } from '@cadence/shared';
+import type {
+  AtsBoardDTO,
+  JobCredentialStatusDTO,
+  JobPreferencesDTO,
+  JobScanMode,
+  JobSourceDiagnosticDTO,
+} from '@cadence/shared';
 import { db } from '../../db/index.js';
 import { atsBoards } from '../../db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -11,12 +17,14 @@ export interface AdapterFetchContext {
   mode: JobScanMode;
   firecrawlApiKey?: string;
   firecrawlUrls?: string[];
+  joobleApiKey?: string;
   signal?: AbortSignal;
 }
 
 export interface AdapterFetchResult {
   jobs: RawAdapterJob[];
   queriesExecuted: number;
+  pagesFetched?: number;
   error?: string;
   status: JobSourceDiagnosticDTO['status'];
 }
@@ -82,18 +90,14 @@ async function fetchWithBackoff(
 }
 
 export const DEFAULT_ATS_BOARDS: Array<Omit<AtsBoardDTO, 'lastSyncedAt' | 'lastStatus'>> = [
-  // Ashby
+  // Ashby (verified active)
   { id: 'ats-ashby-linear', provider: 'ashby', slug: 'linear', company: 'Linear', url: 'https://jobs.ashbyhq.com/linear', active: true },
-  { id: 'ats-ashby-retool', provider: 'ashby', slug: 'retool', company: 'Retool', url: 'https://jobs.ashbyhq.com/retool', active: true },
   { id: 'ats-ashby-perplexity', provider: 'ashby', slug: 'perplexity', company: 'Perplexity', url: 'https://jobs.ashbyhq.com/perplexity', active: true },
   { id: 'ats-ashby-supabase', provider: 'ashby', slug: 'supabase', company: 'Supabase', url: 'https://jobs.ashbyhq.com/supabase', active: true },
   { id: 'ats-ashby-ramp', provider: 'ashby', slug: 'ramp', company: 'Ramp', url: 'https://jobs.ashbyhq.com/ramp', active: true },
   { id: 'ats-ashby-modal', provider: 'ashby', slug: 'modal', company: 'Modal', url: 'https://jobs.ashbyhq.com/modal', active: true },
-  { id: 'ats-ashby-vercel', provider: 'ashby', slug: 'vercel', company: 'Vercel', url: 'https://jobs.ashbyhq.com/vercel', active: true },
   { id: 'ats-ashby-posthog', provider: 'ashby', slug: 'posthog', company: 'PostHog', url: 'https://jobs.ashbyhq.com/posthog', active: true },
-  { id: 'ats-ashby-raycast', provider: 'ashby', slug: 'raycast', company: 'Raycast', url: 'https://jobs.ashbyhq.com/raycast', active: true },
-  { id: 'ats-ashby-cursor', provider: 'ashby', slug: 'anysphere', company: 'Cursor (Anysphere)', url: 'https://jobs.ashbyhq.com/anysphere', active: true },
-  // Greenhouse
+  // Greenhouse (verified active)
   { id: 'ats-gh-stripe', provider: 'greenhouse', slug: 'stripe', company: 'Stripe', url: 'https://boards.greenhouse.io/stripe', active: true },
   { id: 'ats-gh-databricks', provider: 'greenhouse', slug: 'databricks', company: 'Databricks', url: 'https://boards.greenhouse.io/databricks', active: true },
   { id: 'ats-gh-discord', provider: 'greenhouse', slug: 'discord', company: 'Discord', url: 'https://boards.greenhouse.io/discord', active: true },
@@ -101,19 +105,13 @@ export const DEFAULT_ATS_BOARDS: Array<Omit<AtsBoardDTO, 'lastSyncedAt' | 'lastS
   { id: 'ats-gh-cloudflare', provider: 'greenhouse', slug: 'cloudflare', company: 'Cloudflare', url: 'https://boards.greenhouse.io/cloudflare', active: true },
   { id: 'ats-gh-gitlab', provider: 'greenhouse', slug: 'gitlab', company: 'GitLab', url: 'https://boards.greenhouse.io/gitlab', active: true },
   { id: 'ats-gh-mongodb', provider: 'greenhouse', slug: 'mongodb', company: 'MongoDB', url: 'https://boards.greenhouse.io/mongodb', active: true },
-  { id: 'ats-gh-postman', provider: 'greenhouse', slug: 'postman', company: 'Postman', url: 'https://boards.greenhouse.io/postman', active: true },
-  { id: 'ats-gh-razorpay', provider: 'greenhouse', slug: 'razorpay', company: 'Razorpay', url: 'https://boards.greenhouse.io/razorpay', active: true },
   { id: 'ats-gh-airtable', provider: 'greenhouse', slug: 'airtable', company: 'Airtable', url: 'https://boards.greenhouse.io/airtable', active: true },
   { id: 'ats-gh-dropbox', provider: 'greenhouse', slug: 'dropbox', company: 'Dropbox', url: 'https://boards.greenhouse.io/dropbox', active: true },
   { id: 'ats-gh-coinbase', provider: 'greenhouse', slug: 'coinbase', company: 'Coinbase', url: 'https://boards.greenhouse.io/coinbase', active: true },
-  { id: 'ats-gh-browserstack', provider: 'greenhouse', slug: 'browserstack', company: 'BrowserStack', url: 'https://boards.greenhouse.io/browserstack', active: true },
-  // Lever
-  { id: 'ats-lever-plaid', provider: 'lever', slug: 'plaid', company: 'Plaid', url: 'https://jobs.lever.co/plaid', active: true },
+  // Lever (verified active)
   { id: 'ats-lever-palantir', provider: 'lever', slug: 'palantir', company: 'Palantir', url: 'https://jobs.lever.co/palantir', active: true },
-  { id: 'ats-lever-spotify', provider: 'lever', slug: 'spotify', company: 'Spotify', url: 'https://jobs.lever.co/spotify', active: true },
   { id: 'ats-lever-cred', provider: 'lever', slug: 'cred', company: 'CRED', url: 'https://jobs.lever.co/cred', active: true },
-  // SmartRecruiters
-  { id: 'ats-sr-visa', provider: 'smartrecruiters', slug: 'Visa', company: 'Visa', url: 'https://careers.smartrecruiters.com/Visa', active: true },
+  // SmartRecruiters (verified active)
   { id: 'ats-sr-bosch', provider: 'smartrecruiters', slug: 'BoschGroup', company: 'Bosch', url: 'https://careers.smartrecruiters.com/BoschGroup', active: true },
 ];
 
@@ -134,7 +132,7 @@ export async function ensureAtsBoardsSeeded(): Promise<AtsBoardDTO[]> {
 async function fetchBoardPostings(board: AtsBoardDTO, signal?: AbortSignal): Promise<RawAdapterJob[]> {
   if (board.provider === 'greenhouse') {
     const res = await fetchWithBackoff(
-      `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board.slug)}/jobs?content=true`,
+      `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board.slug)}/jobs`,
       { timeoutMs: 9000, signal }
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -270,6 +268,9 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
       const pages = ctx.mode === 'comprehensive' ? [0, 25] : [0];
       const jobs: RawAdapterJob[] = [];
       let executed = 0;
+      let pagesFetched = 0;
+      let failures = 0;
+      let rateLimited = 0;
 
       for (const q of queries) {
         for (const loc of locs) {
@@ -287,7 +288,16 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
                 timeoutMs: 9000,
                 signal: ctx.signal,
               });
-              if (!res.ok) continue;
+              if (res.status === 429) {
+                rateLimited++;
+                failures++;
+                continue;
+              }
+              if (!res.ok) {
+                failures++;
+                continue;
+              }
+              pagesFetched++;
               const html = await res.text();
               const $ = cheerio.load(html);
               $('li').each((_, el) => {
@@ -309,12 +319,24 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
                 }
               });
             } catch {
-              // continue remaining queries
+              failures++;
             }
           }
         }
       }
-      return { jobs, queriesExecuted: executed, status: 'working' };
+      if (executed === 0) return { jobs, queriesExecuted: 0, pagesFetched: 0, status: 'skipped', error: 'No queries planned' };
+      if (jobs.length === 0 && rateLimited > 0) {
+        return { jobs, queriesExecuted: executed, pagesFetched, status: 'rate_limited', error: 'LinkedIn guest endpoint rate-limited (HTTP 429)' };
+      }
+      if (jobs.length === 0 && failures === executed) {
+        return { jobs, queriesExecuted: executed, pagesFetched, status: 'failed', error: 'All LinkedIn guest queries failed' };
+      }
+      return {
+        jobs,
+        queriesExecuted: executed,
+        pagesFetched,
+        status: jobs.length > 0 ? 'completed' : 'completed_empty',
+      };
     },
   },
   {
@@ -327,13 +349,20 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
     fetch: async (ctx) => {
       const cats = ctx.mode === 'quick' ? ['software-dev'] : ['software-dev', 'data', 'devops-sysadmin'];
       const jobs: RawAdapterJob[] = [];
+      let pagesFetched = 0;
+      let failures = 0;
       for (const cat of cats) {
+        if (ctx.signal?.aborted) break;
         try {
           const res = await fetchWithBackoff(
             `https://remotive.com/api/remote-jobs?category=${encodeURIComponent(cat)}&limit=100`,
             { timeoutMs: 9000, signal: ctx.signal }
           );
-          if (!res.ok) continue;
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
           const json = (await res.json()) as {
             jobs?: Array<{
               id?: number;
@@ -362,10 +391,13 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             });
           }
         } catch {
-          // ignore
+          failures++;
         }
       }
-      return { jobs, queriesExecuted: cats.length, status: 'working' };
+      if (jobs.length === 0 && failures === cats.length) {
+        return { jobs, queriesExecuted: cats.length, pagesFetched, status: 'failed', error: 'Remotive API requests failed' };
+      }
+      return { jobs, queriesExecuted: cats.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -376,15 +408,22 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
     rateLimitMs: 300,
     minMode: 'quick',
     fetch: async (ctx) => {
-      const pages = ctx.mode === 'quick' ? [1, 2] : ctx.mode === 'deep' ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6];
+      const pages = ctx.mode === 'quick' ? [1] : ctx.mode === 'deep' ? [1, 2] : [1, 2, 3];
       const jobs: RawAdapterJob[] = [];
+      let pagesFetched = 0;
+      let failures = 0;
       for (const page of pages) {
+        if (ctx.signal?.aborted) break;
         try {
           const res = await fetchWithBackoff(`https://www.arbeitnow.com/api/job-board-api?page=${page}`, {
             timeoutMs: 9000,
             signal: ctx.signal,
           });
-          if (!res.ok) continue;
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
           const json = (await res.json()) as {
             data?: Array<{
               slug?: string;
@@ -411,10 +450,13 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             });
           }
         } catch {
-          // ignore
+          failures++;
         }
       }
-      return { jobs, queriesExecuted: pages.length, status: 'working' };
+      if (jobs.length === 0 && failures === pages.length) {
+        return { jobs, queriesExecuted: pages.length, pagesFetched, status: 'failed', error: 'Arbeitnow API requests failed' };
+      }
+      return { jobs, queriesExecuted: pages.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -431,7 +473,8 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
           timeoutMs: 9000,
           signal: ctx.signal,
         });
-        if (!res.ok) return { jobs: [], queriesExecuted: 1, status: 'restricted', error: `HTTP ${res.status}` };
+        if (res.status === 429) return { jobs: [], queriesExecuted: 1, pagesFetched: 0, status: 'rate_limited', error: 'HTTP 429 rate limited' };
+        if (!res.ok) return { jobs: [], queriesExecuted: 1, pagesFetched: 0, status: res.status === 403 ? 'restricted' : 'failed', error: `HTTP ${res.status}` };
         const json = (await res.json()) as Array<{
           id?: string;
           position?: string;
@@ -444,7 +487,7 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         }>;
         const jobs: RawAdapterJob[] = (Array.isArray(json) ? json : [])
           .filter((j) => j.position && j.url)
-          .slice(0, 120)
+          .slice(0, 150)
           .map((j) => ({
             sourceJobId: j.id ? `rok-${j.id}` : '',
             company: j.company || 'Unknown',
@@ -456,9 +499,9 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             tags: (j.tags || []).join(', '),
             postedAt: j.date,
           }));
-        return { jobs, queriesExecuted: 1, status: 'working' };
+        return { jobs, queriesExecuted: 1, pagesFetched: 1, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
       } catch (err) {
-        return { jobs: [], queriesExecuted: 1, status: 'unavailable', error: err instanceof Error ? err.message : 'Failed' };
+        return { jobs: [], queriesExecuted: 1, pagesFetched: 0, status: 'failed', error: err instanceof Error ? err.message : 'Failed' };
       }
     },
   },
@@ -472,13 +515,20 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
     fetch: async (ctx) => {
       const offsets = ctx.mode === 'quick' ? [0] : ctx.mode === 'deep' ? [0, 50, 100] : [0, 50, 100, 150, 200];
       const jobs: RawAdapterJob[] = [];
+      let pagesFetched = 0;
+      let failures = 0;
       for (const offset of offsets) {
+        if (ctx.signal?.aborted) break;
         try {
           const res = await fetchWithBackoff(`https://himalayas.app/jobs/api?limit=50&offset=${offset}`, {
             timeoutMs: 9000,
             signal: ctx.signal,
           });
-          if (!res.ok) continue;
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
           const json = (await res.json()) as {
             jobs?: Array<{
               title: string;
@@ -504,10 +554,13 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             });
           }
         } catch {
-          // ignore
+          failures++;
         }
       }
-      return { jobs, queriesExecuted: offsets.length, status: 'working' };
+      if (jobs.length === 0 && failures === offsets.length) {
+        return { jobs, queriesExecuted: offsets.length, pagesFetched, status: 'failed', error: 'Himalayas API requests failed' };
+      }
+      return { jobs, queriesExecuted: offsets.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -523,7 +576,8 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
           timeoutMs: 9000,
           signal: ctx.signal,
         });
-        if (!res.ok) return { jobs: [], queriesExecuted: 1, status: 'restricted', error: `HTTP ${res.status}` };
+        if (res.status === 429) return { jobs: [], queriesExecuted: 1, pagesFetched: 0, status: 'rate_limited', error: 'HTTP 429 rate limited' };
+        if (!res.ok) return { jobs: [], queriesExecuted: 1, pagesFetched: 0, status: res.status === 403 ? 'restricted' : 'failed', error: `HTTP ${res.status}` };
         const json = (await res.json()) as {
           jobs?: Array<{
             id?: number;
@@ -547,9 +601,9 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
           tags: (j.jobType || []).join(', '),
           postedAt: j.pubDate,
         }));
-        return { jobs, queriesExecuted: 1, status: 'working' };
+        return { jobs, queriesExecuted: 1, pagesFetched: 1, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
       } catch (err) {
-        return { jobs: [], queriesExecuted: 1, status: 'unavailable', error: err instanceof Error ? err.message : 'Failed' };
+        return { jobs: [], queriesExecuted: 1, pagesFetched: 0, status: 'failed', error: err instanceof Error ? err.message : 'Failed' };
       }
     },
   },
@@ -565,8 +619,12 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
       const pages = ctx.mode === 'comprehensive' ? [1, 2, 3] : [1, 2];
       const jobs: RawAdapterJob[] = [];
       let executed = 0;
+      let pagesFetched = 0;
+      let restrictedCount = 0;
+      let failures = 0;
       for (const lvl of levels) {
         for (const page of pages) {
+          if (ctx.signal?.aborted) break;
           executed++;
           try {
             const res = await fetchWithBackoff(
@@ -575,8 +633,23 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
               )}&page=${page}`,
               { timeoutMs: 9000, signal: ctx.signal }
             );
-            if (!res.ok) continue;
-            const json = (await res.json()) as {
+            if (res.status === 403) {
+              restrictedCount++;
+              failures++;
+              continue;
+            }
+            if (!res.ok) {
+              failures++;
+              continue;
+            }
+            const text = await res.text();
+            if (text.includes('Just a moment') || !text.trim().startsWith('{')) {
+              restrictedCount++;
+              failures++;
+              continue;
+            }
+            pagesFetched++;
+            const json = JSON.parse(text) as {
               results?: Array<{
                 id?: number;
                 name: string;
@@ -602,11 +675,23 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
               });
             }
           } catch {
-            // ignore
+            failures++;
           }
         }
       }
-      return { jobs, queriesExecuted: executed, status: 'working' };
+      if (jobs.length === 0 && restrictedCount > 0) {
+        return {
+          jobs,
+          queriesExecuted: executed,
+          pagesFetched,
+          status: 'restricted',
+          error: 'Cloudflare anti-bot protection blocks automated API access (HTTP 403)',
+        };
+      }
+      if (jobs.length === 0 && failures === executed) {
+        return { jobs, queriesExecuted: executed, pagesFetched, status: 'failed', error: 'The Muse API requests failed' };
+      }
+      return { jobs, queriesExecuted: executed, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -624,10 +709,17 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         'https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss',
       ];
       const jobs: RawAdapterJob[] = [];
+      let pagesFetched = 0;
+      let failures = 0;
       for (const rssUrl of feeds) {
+        if (ctx.signal?.aborted) break;
         try {
           const res = await fetchWithBackoff(rssUrl, { timeoutMs: 9000, signal: ctx.signal });
-          if (!res.ok) continue;
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
           const xml = await res.text();
           const $ = cheerio.load(xml, { xmlMode: true });
           $('item').each((_, el) => {
@@ -651,10 +743,13 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             });
           });
         } catch {
-          // ignore
+          failures++;
         }
       }
-      return { jobs, queriesExecuted: feeds.length, status: 'working' };
+      if (jobs.length === 0 && failures === feeds.length) {
+        return { jobs, queriesExecuted: feeds.length, pagesFetched, status: 'failed', error: 'WeWorkRemotely RSS feeds failed' };
+      }
+      return { jobs, queriesExecuted: feeds.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -665,11 +760,14 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
     rateLimitMs: 150,
     minMode: 'quick',
     fetch: async (ctx) => {
-      const boards = (await ensureAtsBoardsSeeded()).filter((b) => b.active);
-      const limit = ctx.mode === 'quick' ? 10 : ctx.mode === 'deep' ? 22 : boards.length;
+      const boards = (await ensureAtsBoardsSeeded())
+        .filter((b) => b.active && b.lastStatus !== 'HTTP 404')
+        .sort((a, b) => (a.lastStatus === 'ok' ? -1 : 1) - (b.lastStatus === 'ok' ? -1 : 1));
+      const limit = ctx.mode === 'quick' ? 8 : ctx.mode === 'deep' ? 16 : boards.length;
       const selected = boards.slice(0, limit);
       const jobs: RawAdapterJob[] = [];
       let failures = 0;
+      let pagesFetched = 0;
 
       // Bounded concurrency of 4 across ATS boards
       for (let i = 0; i < selected.length; i += 4) {
@@ -679,6 +777,7 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
           batch.map(async (b) => {
             try {
               const postings = await fetchBoardPostings(b, ctx.signal);
+              pagesFetched++;
               await db
                 .update(atsBoards)
                 .set({ lastSyncedAt: new Date().toISOString(), lastStatus: 'ok' })
@@ -700,10 +799,14 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         for (const r of results) jobs.push(...r);
       }
 
+      if (selected.length === 0) {
+        return { jobs, queriesExecuted: 0, pagesFetched: 0, status: 'skipped', error: 'No active ATS boards' };
+      }
       return {
         jobs,
         queriesExecuted: selected.length,
-        status: failures === selected.length ? 'unavailable' : 'working',
+        pagesFetched,
+        status: failures === selected.length ? 'failed' : jobs.length > 0 ? 'completed' : 'completed_empty',
         error: failures > 0 ? `${failures}/${selected.length} boards failed` : undefined,
       };
     },
@@ -738,6 +841,8 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
       const country = ctx.prefs.preferredCountries.find((c) => c.toLowerCase() !== 'remote') || 'India';
       const jobs: RawAdapterJob[] = [];
 
+      let pagesFetched = 0;
+      let failures = 0;
       for (const q of queries) {
         if (ctx.signal?.aborted) break;
         const jobType = /\bintern\b/i.test(q) ? 'internship' : 'fulltime';
@@ -746,7 +851,11 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         )}&country=${encodeURIComponent(country)}&job_type=${jobType}&hours_old=${hoursOld}&results_wanted=${resultsWanted}`;
         try {
           const res = await fetchWithBackoff(url, { timeoutMs: 30_000, signal: ctx.signal }, 1);
-          if (!res.ok) continue;
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
           const payload = (await res.json()) as
             | Array<Record<string, unknown>>
             | { jobs?: Array<Record<string, unknown>> };
@@ -766,11 +875,14 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             });
           }
         } catch {
-          // continue remaining queries
+          failures++;
         }
       }
 
-      return { jobs, queriesExecuted: queries.length, status: 'working' };
+      if (jobs.length === 0 && failures === queries.length) {
+        return { jobs, queriesExecuted: queries.length, pagesFetched, status: 'failed', error: 'All JobSpy queries failed' };
+      }
+      return { jobs, queriesExecuted: queries.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -793,14 +905,21 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
       }
       const jobs: RawAdapterJob[] = [];
       const pages = ctx.mode === 'comprehensive' ? [1, 2, 3] : [1];
+      let pagesFetched = 0;
+      let failures = 0;
       for (const page of pages) {
+        if (ctx.signal?.aborted) break;
         const q = ctx.queries[0] || 'software engineer';
         const url = `https://api.adzuna.com/v1/api/jobs/in/search/${page}?app_id=${encodeURIComponent(
           appId
         )}&app_key=${encodeURIComponent(appKey)}&what=${encodeURIComponent(q)}&results_per_page=50`;
         try {
           const res = await fetchWithBackoff(url, { timeoutMs: 9000, signal: ctx.signal });
-          if (!res.ok) continue;
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
           const json = (await res.json()) as {
             results?: Array<{
               id?: string;
@@ -826,10 +945,90 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             });
           }
         } catch {
-          // ignore
+          failures++;
         }
       }
-      return { jobs, queriesExecuted: pages.length, status: 'working' };
+      if (jobs.length === 0 && failures === pages.length) {
+        return { jobs, queriesExecuted: pages.length, pagesFetched, status: 'failed', error: 'Adzuna API requests failed' };
+      }
+      return { jobs, queriesExecuted: pages.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
+    },
+  },
+  {
+    id: 'jooble',
+    name: 'Jooble Official API',
+    status: process.env.JOOBLE_API_KEY ? 'ready' : 'credential_required',
+    supportsPagination: true,
+    rateLimitMs: 500,
+    minMode: 'deep',
+    fetch: async (ctx) => {
+      const apiKey = (ctx.joobleApiKey || process.env.JOOBLE_API_KEY || '').trim();
+      if (!apiKey) {
+        return {
+          jobs: [],
+          queriesExecuted: 0,
+          pagesFetched: 0,
+          status: 'credential_required',
+          error: 'Requires JOOBLE_API_KEY',
+        };
+      }
+      const queries = ctx.queries.slice(0, ctx.mode === 'comprehensive' ? 3 : 2);
+      const location = ctx.prefs.preferredCountries[0] || 'India';
+      const jobs: RawAdapterJob[] = [];
+      let pagesFetched = 0;
+      let failures = 0;
+      for (const q of queries) {
+        if (ctx.signal?.aborted) break;
+        try {
+          const res = await fetchWithBackoff(
+            `https://jooble.org/api/${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ keywords: q, location, page: '1' }),
+              timeoutMs: 9000,
+              signal: ctx.signal,
+            }
+          );
+          if (!res.ok) {
+            failures++;
+            continue;
+          }
+          pagesFetched++;
+          const json = (await res.json()) as {
+            jobs?: Array<{
+              id?: string | number;
+              title?: string;
+              location?: string;
+              snippet?: string;
+              salary?: string;
+              company?: string;
+              link?: string;
+              updated?: string;
+            }>;
+          };
+          for (const j of json.jobs || []) {
+            if (!j.title || !j.link) continue;
+            jobs.push({
+              sourceJobId: j.id ? `jooble-${j.id}` : '',
+              company: j.company || 'Company',
+              role: cheerio.load(j.title).text().trim(),
+              location: j.location || location,
+              source: 'jooble',
+              url: j.link,
+              description: j.snippet ? cheerio.load(j.snippet).text().trim() : '',
+              salary: j.salary || '',
+              postedAt: j.updated,
+            });
+          }
+        } catch {
+          failures++;
+        }
+      }
+      if (jobs.length === 0 && failures === queries.length) {
+        return { jobs, queriesExecuted: queries.length, pagesFetched, status: 'failed', error: 'Jooble API requests failed' };
+      }
+      return { jobs, queriesExecuted: queries.length, pagesFetched, status: jobs.length > 0 ? 'completed' : 'completed_empty' };
     },
   },
   {
@@ -956,17 +1155,47 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         }
       }
 
-      return { jobs, queriesExecuted: used, status: 'working' };
+      return {
+        jobs,
+        queriesExecuted: used,
+        pagesFetched: used,
+        status: used === 0 ? 'skipped' : jobs.length > 0 ? 'completed' : 'completed_empty',
+      };
     },
   },
 ];
 
+export function getJobCredentialStatuses(settingsMap: Record<string, string>): JobCredentialStatusDTO[] {
+  return [
+    {
+      sourceId: 'firecrawl-discovery',
+      sourceName: 'Firecrawl Web & Career Discovery',
+      configured: Boolean((settingsMap.firecrawlApiKey || process.env.FIRECRAWL_API_KEY || '').trim()),
+      envVars: ['FIRECRAWL_API_KEY'],
+      setupInstructions: 'Add your Firecrawl API key in Settings -> API Keys or set FIRECRAWL_API_KEY in the backend environment.',
+    },
+    {
+      sourceId: 'adzuna',
+      sourceName: 'Adzuna Official API',
+      configured: Boolean(process.env.ADZUNA_APP_ID?.trim() && process.env.ADZUNA_APP_KEY?.trim()),
+      envVars: ['ADZUNA_APP_ID', 'ADZUNA_APP_KEY'],
+      setupInstructions: 'Register a free developer app at developer.adzuna.com and set ADZUNA_APP_ID and ADZUNA_APP_KEY on the backend.',
+    },
+    {
+      sourceId: 'jooble',
+      sourceName: 'Jooble Official API',
+      configured: Boolean((settingsMap.joobleApiKey || process.env.JOOBLE_API_KEY || '').trim()),
+      envVars: ['JOOBLE_API_KEY'],
+      setupInstructions: 'Request an API key at jooble.org/api/about and set JOOBLE_API_KEY on the backend.',
+    },
+  ];
+}
+
 export const RESTRICTED_OR_UNSUPPORTED_SOURCES: JobSourceDiagnosticDTO[] = [
-  { sourceId: 'internshala', sourceName: 'Internshala', status: 'restricted', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'Auth/anti-bot gated; no permitted public API' },
-  { sourceId: 'wellfound', sourceName: 'Wellfound (AngelList)', status: 'restricted', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'Cloudflare/login gated; no public API' },
-  { sourceId: 'unstop', sourceName: 'Unstop', status: 'restricted', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'No documented public jobs API' },
-  { sourceId: 'cutshort', sourceName: 'Cutshort', status: 'unsupported', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'No public API' },
-  { sourceId: 'foundit', sourceName: 'Foundit', status: 'unsupported', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'No public API' },
-  { sourceId: 'hirist', sourceName: 'Hirist', status: 'unsupported', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'No public API' },
-  { sourceId: 'jooble', sourceName: 'Jooble', status: 'credential_required', queriesExecuted: 0, rawResults: 0, uniqueResults: 0, relevantResults: 0, error: 'Requires JOOBLE_API_KEY' },
+  { sourceId: 'internshala', sourceName: 'Internshala', status: 'restricted', queriesPlanned: 0, queriesExecuted: 0, pagesFetched: 0, rawResults: 0, uniqueResults: 0, existingDuplicates: 0, relevantResults: 0, error: 'Auth/anti-bot gated; no permitted public API' },
+  { sourceId: 'wellfound', sourceName: 'Wellfound (AngelList)', status: 'restricted', queriesPlanned: 0, queriesExecuted: 0, pagesFetched: 0, rawResults: 0, uniqueResults: 0, existingDuplicates: 0, relevantResults: 0, error: 'Cloudflare/login gated; no public API' },
+  { sourceId: 'unstop', sourceName: 'Unstop', status: 'restricted', queriesPlanned: 0, queriesExecuted: 0, pagesFetched: 0, rawResults: 0, uniqueResults: 0, existingDuplicates: 0, relevantResults: 0, error: 'No documented public jobs API' },
+  { sourceId: 'cutshort', sourceName: 'Cutshort', status: 'unsupported', queriesPlanned: 0, queriesExecuted: 0, pagesFetched: 0, rawResults: 0, uniqueResults: 0, existingDuplicates: 0, relevantResults: 0, error: 'No public API' },
+  { sourceId: 'foundit', sourceName: 'Foundit', status: 'unsupported', queriesPlanned: 0, queriesExecuted: 0, pagesFetched: 0, rawResults: 0, uniqueResults: 0, existingDuplicates: 0, relevantResults: 0, error: 'No public API' },
+  { sourceId: 'hirist', sourceName: 'Hirist', status: 'unsupported', queriesPlanned: 0, queriesExecuted: 0, pagesFetched: 0, rawResults: 0, uniqueResults: 0, existingDuplicates: 0, relevantResults: 0, error: 'No public API' },
 ];

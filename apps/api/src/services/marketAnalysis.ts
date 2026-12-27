@@ -258,7 +258,11 @@ function buildLocalMarketFallback(params: {
   }
 
   const matchedRatio = strongSkills.length / benchmarkSkills.length;
-  const projectLenScore = Math.min(100, Math.round((params.projectsText.trim().length / 450) * 100));
+  const projectSourceLength =
+    params.projectsText.trim().length > 0
+      ? params.projectsText.trim().length
+      : Math.round(params.resumeText.trim().length * 0.35);
+  const projectLenScore = Math.min(100, Math.round((projectSourceLength / 450) * 100));
   const readinessScore = Math.min(95, Math.max(28, Math.round(matchedRatio * 75 + projectLenScore * 0.25)));
   const marketAlignmentScore = Math.min(95, Math.max(25, Math.round(matchedRatio * 100)));
 
@@ -412,7 +416,11 @@ Candidate Resume:
 ${params.resumeText.slice(0, 7000)}
 
 Candidate Projects:
-${params.projectsText.slice(0, 4500)}
+${
+  params.projectsText.trim()
+    ? params.projectsText.slice(0, 4500)
+    : 'Not provided separately — extract and evaluate the projects listed in the Candidate Resume above.'
+}
 
 Live Crawled Web Market Data (${usedFirecrawl ? 'via Firecrawl' : 'via Live Tech Feed'}):
 ${sourcesText || 'No external sources available; use current 2026 software industry hiring standards.'}

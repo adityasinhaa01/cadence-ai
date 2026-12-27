@@ -21,6 +21,7 @@ import type {
   ExamTopicStatus,
   HabitAlarmDTO,
   HabitDTO,
+  JobCredentialStatusDTO,
   JobPreferencesDTO,
   JobScanMode,
   JobScanStatsDTO,
@@ -411,7 +412,22 @@ export const api = {
       }>;
       restricted: JobSourceDiagnosticDTO[];
       diagnostics: JobSourceDiagnosticDTO[];
+      credentials?: JobCredentialStatusDTO[];
     }>('/jobs/sources'),
+  retryFailedJobSources: () =>
+    request<{
+      started: boolean;
+      scanStats?: JobScanStatsDTO;
+      status: {
+        isRunning: boolean;
+        currentSource: string;
+        sourcesDone: number;
+        totalSources: number;
+        newJobsFound: number;
+      };
+    }>('/jobs/scrape/retry-failed', {
+      method: 'POST',
+    }),
   uploadResumeText: (text: string) =>
     request<{
       skills: string[];

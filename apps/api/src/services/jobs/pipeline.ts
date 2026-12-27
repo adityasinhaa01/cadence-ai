@@ -181,6 +181,8 @@ export async function deduplicateAndPersistBatch(
   const now = new Date().toISOString();
   let inserted = 0;
   let merged = 0;
+  const toInsert: Array<typeof scrapedJobs.$inferInsert> = [];
+  const toUpdate: Array<{ id: string; set: Partial<typeof scrapedJobs.$inferInsert> }> = [];
 
   for (const job of normalizedBatch) {
     const match =
@@ -190,28 +192,32 @@ export async function deduplicateAndPersistBatch(
 
     if (match) {
       merged++;
-      const prevSources = new Set([match.source, ...parseJsonArr(match.additionalSourcesJson)]);
+      const prevList = parseJsonArr(match.additionalSourcesJson);
+      const prevSources = new Set([match.source, ...prevList]);
+      const hadSource = prevSources.has(job.source);
       prevSources.add(job.source);
       const nextAdditional = Array.from(prevSources).filter((s) => s !== match.source);
       const bestDesc = job.description.length > (match.description || '').length ? job.description : match.description || '';
       const bestScore = Math.max(match.matchScore, job.matchScore);
 
-      await db
-        .update(scrapedJobs)
-        .set({
-          additionalSourcesJson: JSON.stringify(nextAdditional),
-          description: bestDesc,
-          matchScore: bestScore,
-          eligibilityStatus: job.eligibilityStatus,
-          matchExplanationJson: JSON.stringify(job.matchExplanation),
-          requiredSkillsJson: JSON.stringify(job.requiredSkills),
-          preferredSkillsJson: JSON.stringify(job.preferredSkills),
-          tags: job.tags || match.tags,
-          lastSeenAt: now,
-          lastVerifiedAt: now,
-          isActive: true,
-        })
-        .where(and(eq(scrapedJobs.id, match.id), eq(scrapedJobs.userId, userId)));
+      if (!hadSource || bestScore > match.matchScore || bestDesc.length > (match.description || '').length) {
+        toUpdate.push({
+          id: match.id,
+          set: {
+            additionalSourcesJson: JSON.stringify(nextAdditional),
+            description: bestDesc,
+            matchScore: bestScore,
+            eligibilityStatus: job.eligibilityStatus,
+            matchExplanationJson: JSON.stringify(job.matchExplanation),
+            requiredSkillsJson: JSON.stringify(job.requiredSkills),
+            preferredSkillsJson: JSON.stringify(job.preferredSkills),
+            tags: job.tags || match.tags,
+            lastSeenAt: now,
+            lastVerifiedAt: now,
+            isActive: true,
+          },
+        });
+      }
       continue;
     }
 
@@ -252,14 +258,94 @@ export async function deduplicateAndPersistBatch(
       lastVerifiedAt: now,
     };
 
-    await db.insert(scrapedJobs).values(row);
+    toInsert.push(row);
     if (row.sourceJobId) bySourceId.set(row.sourceJobId, row as typeof scrapedJobs.$inferSelect);
     byCanonicalUrl.set(job.canonicalUrl, row as typeof scrapedJobs.$inferSelect);
     byDedupeKey.set(job.dedupeKey, row as typeof scrapedJobs.$inferSelect);
     inserted++;
   }
 
+  for (let i = 0; i < toInsert.length; i += 50) {
+    await db.insert(scrapedJobs).values(toInsert.slice(i, i + 50));
+  }
+
+  // Cap per-batch metadata updates to keep Turso roundtrips fast
+  for (const upd of toUpdate.slice(0, 50)) {
+    await db
+      .update(scrapedJobs)
+      .set(upd.set)
+      .where(and(eq(scrapedJobs.id, upd.id), eq(scrapedJobs.userId, userId)));
+  }
+
   return { inserted, merged };
+}
+
+function estimatePlannedQueries(
+  sourceId: string,
+  mode: JobScanMode,
+  queryCount: number,
+  countryCount: number
+): number {
+  switch (sourceId) {
+    case 'linkedin-guest':
+      return Math.min(queryCount, mode === 'quick' ? 3 : mode === 'deep' ? 6 : 8)
+        * Math.max(1, Math.min(countryCount, mode === 'quick' ? 1 : 2))
+        * (mode === 'comprehensive' ? 2 : 1);
+    case 'remotive':
+      return mode === 'quick' ? 1 : 3;
+    case 'arbeitnow':
+      return mode === 'quick' ? 1 : mode === 'deep' ? 2 : 3;
+    case 'remoteok':
+    case 'jobicy':
+      return 1;
+    case 'himalayas':
+      return mode === 'quick' ? 1 : mode === 'deep' ? 3 : 5;
+    case 'themuse':
+      return 2 * (mode === 'comprehensive' ? 3 : 2);
+    case 'weworkremotely':
+      return 4;
+    case 'ats-registry':
+      return mode === 'quick' ? 8 : mode === 'deep' ? 16 : 20;
+    case 'jobspy-bridge':
+      return Math.min(queryCount, mode === 'quick' ? 2 : mode === 'deep' ? 4 : 6);
+    case 'adzuna':
+      return mode === 'comprehensive' ? 3 : 1;
+    case 'jooble':
+      return Math.min(queryCount, mode === 'comprehensive' ? 3 : 2);
+    case 'firecrawl-discovery':
+      return Math.min(queryCount, 3);
+    default:
+      return 1;
+  }
+}
+
+export async function recoverInterruptedScans(): Promise<number> {
+  const running = await db.select().from(jobScans).where(eq(jobScans.status, 'running'));
+  let updated = 0;
+  for (const row of running) {
+    if (!activeControllers.has(row.userId)) {
+      await db
+        .update(jobScans)
+        .set({ status: 'interrupted', finishedAt: new Date().toISOString() })
+        .where(eq(jobScans.id, row.id));
+      updated++;
+    }
+  }
+  return updated;
+}
+
+export async function retryFailedJobSources(userId: string): Promise<JobScanStatsDTO> {
+  const latest = await getLatestScanStats(userId);
+  const failedIds = (latest?.diagnostics || [])
+    .filter((d) => ['failed', 'timed_out', 'rate_limited', 'unavailable'].includes(d.status))
+    .map((d) => d.sourceId)
+    .filter((id) => JOB_SOURCE_ADAPTERS.some((a) => a.id === id));
+
+  return startJobDiscoveryScan({
+    userId,
+    mode: latest?.mode || 'deep',
+    selectedSourceIds: failedIds.length > 0 ? failedIds : undefined,
+  });
 }
 
 export async function startJobDiscoveryScan(params: {
@@ -323,11 +409,20 @@ export async function startJobDiscoveryScan(params: {
       ...selectedAdapters.map((a) => ({
         sourceId: a.id,
         sourceName: a.name,
-        status: a.status,
+        status: 'queued' as const,
+        queriesPlanned: estimatePlannedQueries(
+          a.id,
+          mode,
+          queries.length,
+          effectivePrefs.preferredCountries.length
+        ),
         queriesExecuted: 0,
+        pagesFetched: 0,
         rawResults: 0,
         uniqueResults: 0,
+        existingDuplicates: 0,
         relevantResults: 0,
+        durationMs: 0,
       })),
       ...RESTRICTED_OR_UNSUPPORTED_SOURCES,
     ],
@@ -348,101 +443,144 @@ export async function startJobDiscoveryScan(params: {
   });
 
   const firecrawlApiKey = (settingsMap.firecrawlApiKey || process.env.FIRECRAWL_API_KEY || '').trim();
+  const joobleApiKey = (settingsMap.joobleApiKey || process.env.JOOBLE_API_KEY || '').trim();
   const firecrawlUrls = (settingsMap.firecrawlUrls || '')
     .split(/\r?\n|,/)
     .map((u) => u.trim())
     .filter((u) => u.startsWith('http'));
 
   const maxAgeMs = Math.max(1, effectivePrefs.maxPostingAgeDays) * 86_400_000;
-  const maxRawTarget = mode === 'quick' ? 400 : mode === 'deep' ? 2000 : 10_000;
+  const sourceTimeoutMs = mode === 'quick' ? 25_000 : mode === 'deep' ? 45_000 : 65_000;
 
   (async () => {
     try {
-      // Bounded concurrency pool (3 adapters at a time)
-      const CONCURRENCY = 3;
-      for (let i = 0; i < selectedAdapters.length; i += CONCURRENCY) {
-        if (controller.signal.aborted || stats.rawDiscovered >= maxRawTarget) break;
-        const chunk = selectedAdapters.slice(i, i + CONCURRENCY);
+      // Independent concurrent worker pool: slow or failed adapters never starve remaining adapters
+      const CONCURRENCY = 4;
+      let nextIdx = 0;
 
-        await Promise.all(
-          chunk.map(async (adapter) => {
-            if (controller.signal.aborted) return;
-            stats.currentSource = adapter.name;
-            const diag = stats.diagnostics.find((d) => d.sourceId === adapter.id);
-            if (diag) diag.status = 'running';
-            emitScanUpdate(userId, stats);
+      const runWorker = async () => {
+        while (nextIdx < selectedAdapters.length) {
+          if (controller.signal.aborted) break;
+          const idx = nextIdx++;
+          const adapter = selectedAdapters[idx];
+          if (!adapter) break;
 
-            try {
-              const res = await adapter.fetch({
-                queries,
-                prefs: effectivePrefs,
-                mode,
-                firecrawlApiKey,
-                firecrawlUrls,
-                signal: controller.signal,
-              });
+          const sourceStart = Date.now();
+          stats.currentSource = adapter.name;
+          const diag = stats.diagnostics.find((d) => d.sourceId === adapter.id);
+          if (diag) diag.status = 'running';
+          emitScanUpdate(userId, stats);
 
-              stats.queriesExecuted += res.queriesExecuted;
-              stats.rawDiscovered += res.jobs.length;
-              if (res.status === 'unavailable' || res.status === 'restricted') {
-                stats.sourceFailures++;
-              }
+          const sourceController = new AbortController();
+          const onParentAbort = () => sourceController.abort();
+          controller.signal.addEventListener('abort', onParentAbort, { once: true });
+          const timeoutHandle = setTimeout(() => sourceController.abort(), sourceTimeoutMs);
 
-              const normalizedBatch: NormalizedScoredJob[] = [];
-              let rejected = 0;
-              for (const raw of res.jobs) {
-                if (raw.postedAt) {
-                  const age = Date.now() - new Date(raw.postedAt).getTime();
-                  if (!Number.isNaN(age) && age > maxAgeMs) continue;
-                }
-                const norm = normalizeAndScoreJob(raw, resume, effectivePrefs);
-                if (!norm) {
-                  rejected++;
-                  continue;
-                }
-                if (norm.eligibilityStatus === 'ineligible') {
-                  rejected++;
-                  continue;
-                }
-                normalizedBatch.push(norm);
-              }
+          try {
+            const res = await adapter.fetch({
+              queries,
+              prefs: effectivePrefs,
+              mode,
+              firecrawlApiKey,
+              joobleApiKey,
+              firecrawlUrls,
+              signal: sourceController.signal,
+            });
 
-              const { inserted, merged } = await deduplicateAndPersistBatch(
-                userId,
-                normalizedBatch
-              );
+            clearTimeout(timeoutHandle);
+            const timedOut = sourceController.signal.aborted && !controller.signal.aborted;
 
-              stats.duplicatesMerged += merged;
-              stats.rejectedByEligibility += rejected;
-              stats.newJobsFound += inserted;
-              stats.relevantUnique += inserted;
-
-              if (diag) {
-                diag.status = res.status;
-                diag.queriesExecuted = res.queriesExecuted;
-                diag.rawResults = res.jobs.length;
-                diag.uniqueResults = inserted;
-                diag.relevantResults = normalizedBatch.length;
-                diag.error = res.error;
-                if (res.status === 'working') {
-                  diag.lastSuccessfulScanAt = new Date().toISOString();
-                }
-              }
-            } catch (err) {
+            stats.queriesExecuted += res.queriesExecuted;
+            stats.rawDiscovered += res.jobs.length;
+            if (
+              timedOut ||
+              res.status === 'failed' ||
+              res.status === 'unavailable' ||
+              res.status === 'restricted' ||
+              res.status === 'rate_limited'
+            ) {
               stats.sourceFailures++;
-              if (diag) {
-                diag.status = 'unavailable';
-                diag.error = err instanceof Error ? err.message : 'Adapter error';
-              }
-            } finally {
-              stats.sourcesDone++;
-              stats.elapsedMs = Date.now() - new Date(startedAt).getTime();
-              emitScanUpdate(userId, stats);
             }
-          })
-        );
-      }
+
+            const normalizedBatch: NormalizedScoredJob[] = [];
+            let rejected = 0;
+            for (const raw of res.jobs) {
+              if (raw.postedAt) {
+                const age = Date.now() - new Date(raw.postedAt).getTime();
+                if (!Number.isNaN(age) && age > maxAgeMs) continue;
+              }
+              const norm = normalizeAndScoreJob(raw, resume, effectivePrefs);
+              if (!norm || norm.eligibilityStatus === 'ineligible') {
+                rejected++;
+                continue;
+              }
+              normalizedBatch.push(norm);
+            }
+
+            const { inserted, merged } = await deduplicateAndPersistBatch(
+              userId,
+              normalizedBatch
+            );
+
+            stats.duplicatesMerged += merged;
+            stats.rejectedByEligibility += rejected;
+            stats.newJobsFound += inserted;
+            stats.relevantUnique += inserted;
+
+            if (diag) {
+              diag.status = timedOut ? 'timed_out' : res.status;
+              diag.queriesExecuted = res.queriesExecuted;
+              diag.pagesFetched = res.pagesFetched ?? res.queriesExecuted;
+              diag.rawResults = res.jobs.length;
+              diag.uniqueResults = inserted;
+              diag.existingDuplicates = merged;
+              diag.relevantResults = normalizedBatch.length;
+              diag.durationMs = Date.now() - sourceStart;
+              diag.error = timedOut
+                ? `Timed out after ${Math.round(sourceTimeoutMs / 1000)}s`
+                : res.error;
+              if (diag.status === 'completed' || diag.status === 'completed_empty' || diag.status === 'working') {
+                diag.lastSuccessfulScanAt = new Date().toISOString();
+              }
+            }
+          } catch (err) {
+            clearTimeout(timeoutHandle);
+            const timedOut = sourceController.signal.aborted && !controller.signal.aborted;
+            stats.sourceFailures++;
+            if (diag) {
+              diag.status = timedOut ? 'timed_out' : 'failed';
+              diag.durationMs = Date.now() - sourceStart;
+              diag.error = timedOut
+                ? `Timed out after ${Math.round(sourceTimeoutMs / 1000)}s`
+                : err instanceof Error
+                  ? err.message
+                  : 'Adapter error';
+            }
+          } finally {
+            controller.signal.removeEventListener('abort', onParentAbort);
+            stats.sourcesDone++;
+            stats.elapsedMs = Date.now() - new Date(startedAt).getTime();
+            emitScanUpdate(userId, stats);
+            // Persist incremental progress so interrupted scans keep diagnostics
+            await db
+              .update(jobScans)
+              .set({ statsJson: JSON.stringify(stats) })
+              .where(eq(jobScans.id, scanId))
+              .catch(() => {});
+          }
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, selectedAdapters.length) }, () => runWorker())
+      );
     } finally {
+      for (const diag of stats.diagnostics) {
+        if (diag.status === 'queued' || diag.status === 'running') {
+          diag.status = 'skipped';
+          diag.error = diag.error || (controller.signal.aborted ? 'Cancelled by user' : 'Skipped');
+        }
+      }
       stats.isRunning = false;
       stats.finishedAt = new Date().toISOString();
       stats.elapsedMs = Date.now() - new Date(startedAt).getTime();

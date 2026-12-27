@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isSafePublicUrl } from '../adapters.js';
+import {
+  getJobCredentialStatuses,
+  isSafePublicUrl,
+  JOB_SOURCE_ADAPTERS,
+  RESTRICTED_OR_UNSUPPORTED_SOURCES,
+} from '../adapters.js';
 import { canonicalizeJobUrl, normalizeAndScoreJob } from '../matcher.js';
 import {
   DEFAULT_JOB_PREFERENCES,
@@ -204,5 +209,54 @@ describe('Cadence Job Discovery Engine', () => {
     expect(extractSkillsFromText('Seeking Postgres + NodeJS + K8s').all).toEqual(
       expect.arrayContaining(['PostgreSQL', 'Node.js', 'Kubernetes'])
     );
+  });
+
+  it('reports credential statuses safely without exposing secrets', () => {
+    const missing = getJobCredentialStatuses({});
+    expect(missing.map((c) => c.sourceId)).toEqual(
+      expect.arrayContaining(['firecrawl-discovery', 'adzuna', 'jooble'])
+    );
+    const configured = getJobCredentialStatuses({
+      firecrawlApiKey: 'fc-secret-123',
+      joobleApiKey: 'jooble-secret-456',
+    });
+    const fc = configured.find((c) => c.sourceId === 'firecrawl-discovery');
+    const jb = configured.find((c) => c.sourceId === 'jooble');
+    expect(fc?.configured).toBe(true);
+    expect(jb?.configured).toBe(true);
+    expect(JSON.stringify(configured)).not.toContain('fc-secret-123');
+    expect(JSON.stringify(configured)).not.toContain('jooble-secret-456');
+  });
+
+  it('registers jooble adapter and keeps restricted/unsupported statuses accurate', () => {
+    expect(JOB_SOURCE_ADAPTERS.some((a) => a.id === 'jooble')).toBe(true);
+    for (const src of RESTRICTED_OR_UNSUPPORTED_SOURCES) {
+      expect(['restricted', 'unsupported']).toContain(src.status);
+      expect(src.queriesExecuted).toBe(0);
+    }
+  });
+
+  it('initializes scan diagnostics as queued and recovers interrupted DB scans', async () => {
+    const staleId = `scan-stale-${Date.now()}`;
+    await dbModule.db.insert(schemaModule.jobScans).values({
+      id: staleId,
+      userId,
+      mode: 'deep',
+      status: 'running',
+      statsJson: '{}',
+      startedAt: new Date().toISOString(),
+      finishedAt: '',
+    });
+
+    const recovered = await pipelineModule.recoverInterruptedScans();
+    expect(recovered).toBeGreaterThanOrEqual(1);
+
+    const rows = await dbModule.db
+      .select()
+      .from(schemaModule.jobScans)
+      .where(
+        (await import('drizzle-orm')).eq(schemaModule.jobScans.id, staleId)
+      );
+    expect(rows[0]?.status).toBe('interrupted');
   });
 });
