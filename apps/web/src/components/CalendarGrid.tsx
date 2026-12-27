@@ -373,8 +373,8 @@ export function CalendarGrid({
           </h1>
         </div>
 
-        {/* View Switcher + Reset */}
-        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+        {/* View Switcher + Smart View + Reset (single compact row on mobile) */}
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-full overflow-x-auto">
           <button
             onClick={async () => {
               if (resetting) return;
@@ -389,7 +389,7 @@ export function CalendarGrid({
               }
             }}
             disabled={resetting}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-50"
+            className="shrink-0 inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1 rounded-md text-[12px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-50"
             title="Reset all calendar activities"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -398,49 +398,48 @@ export function CalendarGrid({
             </span>
           </button>
 
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-            {(view === 'day' || view === 'week') && (
-              <>
-                <Select
-                  label="Calendar time range"
-                  size="sm"
-                  value={prefs.timeRangeMode}
-                  onChange={(val) => {
-                    setExpandedNight(false);
-                    updatePrefs({ timeRangeMode: val as CalendarTimeRangeMode });
-                  }}
-                  options={[
-                    { value: 'smart', label: 'Smart View' },
-                    { value: 'active', label: 'Active Hours' },
-                    { value: 'full', label: 'Full Day' },
-                  ]}
-                  className="w-[116px]"
-                />
-                <Select
-                  label="Calendar density"
-                  size="sm"
-                  value={prefs.density}
-                  onChange={(val) =>
-                    updatePrefs({ density: val as CalendarDensity })
-                  }
-                  options={[
-                    { value: 'compact', label: 'Compact' },
-                    { value: 'normal', label: 'Normal' },
-                    { value: 'comfortable', label: 'Comfortable' },
-                    { value: 'fit', label: 'Fit to Screen' },
-                  ]}
-                  className="hidden sm:block w-[118px]"
-                />
-              </>
-            )}
+          {(view === 'day' || view === 'week') && (
+            <>
+              <Select
+                label="Calendar time range"
+                size="sm"
+                value={prefs.timeRangeMode}
+                onChange={(val) => {
+                  setExpandedNight(false);
+                  updatePrefs({ timeRangeMode: val as CalendarTimeRangeMode });
+                }}
+                options={[
+                  { value: 'smart', label: 'Smart View' },
+                  { value: 'active', label: 'Active Hours' },
+                  { value: 'full', label: 'Full Day' },
+                ]}
+                className="shrink-0 w-[94px] sm:w-[116px]"
+              />
+              <Select
+                label="Calendar density"
+                size="sm"
+                value={prefs.density}
+                onChange={(val) =>
+                  updatePrefs({ density: val as CalendarDensity })
+                }
+                options={[
+                  { value: 'compact', label: 'Compact' },
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'comfortable', label: 'Comfortable' },
+                  { value: 'fit', label: 'Fit to Screen' },
+                ]}
+                className="hidden sm:block shrink-0 w-[118px]"
+              />
+            </>
+          )}
 
-            <div className="inline-flex items-center rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
+          <div className="shrink-0 inline-flex items-center rounded-lg border border-stone-200 dark:border-zinc-800 bg-[#FAF9F7] dark:bg-zinc-900 p-0.5">
             {(['day', 'week', 'month', 'pipeline'] as CalendarViewMode[]).map(
               (v) => (
                 <button
                   key={v}
                   onClick={() => onChangeView(v)}
-                  className={`px-2.5 py-1 rounded-md text-[12px] font-medium capitalize transition cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-[12px] font-medium capitalize transition cursor-pointer whitespace-nowrap ${
                     view === v
                       ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs'
                       : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -450,7 +449,6 @@ export function CalendarGrid({
                 </button>
               )
             )}
-            </div>
           </div>
         </div>
       </div>
