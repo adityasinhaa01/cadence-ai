@@ -511,9 +511,9 @@ export function CalendarGrid({
                 <button
                   type="button"
                   onClick={() => setExpandedNight(true)}
-                  className="w-full py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/80 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-start sm:justify-center cursor-pointer transition"
+                  className="w-full py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/80 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center cursor-pointer transition"
                 >
-                  <span className="sticky left-0 px-3 sm:static truncate max-w-[calc(100vw-24px)] sm:max-w-none">
+                  <span className="sticky left-0 w-[100vw] sm:w-full px-3 text-center truncate">
                     12 AM – {formatHourShort(startHour)} · Inactive hours (click to expand)
                   </span>
                 </button>
@@ -522,9 +522,9 @@ export function CalendarGrid({
                 <button
                   type="button"
                   onClick={() => setExpandedNight(false)}
-                  className="w-full py-1 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-start sm:justify-center cursor-pointer transition"
+                  className="w-full py-1 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 hover:bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center cursor-pointer transition"
                 >
-                  <span className="sticky left-0 px-3 sm:static truncate max-w-[calc(100vw-24px)] sm:max-w-none">
+                  <span className="sticky left-0 w-[100vw] sm:w-full px-3 text-center truncate">
                     Collapse 12 AM – {formatHourShort(prefs.activeStartHour)} inactive hours
                   </span>
                 </button>
