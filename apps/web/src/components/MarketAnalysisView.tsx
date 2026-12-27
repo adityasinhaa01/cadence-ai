@@ -14,6 +14,9 @@ import {
   Globe,
   RefreshCw,
   Trash2,
+  MoreVertical,
+  Settings,
+  FileText,
 } from 'lucide-react';
 import type {
   MarketAnalysisReportDTO,
@@ -22,7 +25,7 @@ import type {
   MarketTechStackTrendDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
-import { Select } from './ui';
+import { DropdownMenu, Select } from './ui';
 
 interface MarketAnalysisViewProps {
   hasFirecrawlKey: boolean;
@@ -338,6 +341,7 @@ export function MarketAnalysisView({
   const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState<MarketAnalysisReportDTO | null>(null);
   const [showConfig, setShowConfig] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
     'overview' | 'demand' | 'gaps' | 'roadmap' | 'projects' | 'sources'
   >('overview');
@@ -394,9 +398,18 @@ export function MarketAnalysisView({
     }
   }
 
-  async function handleAnalyze(e: FormEvent) {
-    e.preventDefault();
+  async function runMarketAnalysis() {
     if (analyzing) return;
+    if (!resumeText.trim() && !settingsResumeName) {
+      setShowConfig(true);
+      setError('Please add your resume in Settings or below before running analysis.');
+      return;
+    }
+    if (projectsText.trim().length < 5) {
+      setShowConfig(true);
+      setError('Please add a brief description of your projects below before running analysis.');
+      return;
+    }
     setAnalyzing(true);
     setError(null);
     try {
@@ -413,6 +426,11 @@ export function MarketAnalysisView({
     } finally {
       setAnalyzing(false);
     }
+  }
+
+  async function handleAnalyze(e: FormEvent) {
+    e.preventDefault();
+    await runMarketAnalysis();
   }
 
   async function handleClear() {
@@ -446,7 +464,90 @@ export function MarketAnalysisView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Mobile Action Bar + Overflow Menu (matches Job Scraper) */}
+          <div className="flex md:hidden items-center gap-2 w-full">
+            <button
+              type="button"
+              disabled={analyzing}
+              onClick={() => void runMarketAnalysis()}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-[8px] text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-color)' }}
+            >
+              {analyzing ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              )}
+              {analyzing ? 'Analyzing Market…' : 'Run Market Analysis'}
+            </button>
+
+            <DropdownMenu
+              open={mobileMenuOpen}
+              onOpenChange={setMobileMenuOpen}
+              title="Market Intel Actions"
+              trigger={
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="More market intel actions"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+              }
+            >
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full min-h-[44px] px-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center gap-2 text-[13px] font-medium cursor-pointer"
+                >
+                  <Settings className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    API Keys (Firecrawl {hasFirecrawlKey ? '✓' : '·'} / Gemini {hasGeminiKey ? '✓' : '·'})
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowConfig((v) => !v);
+                  }}
+                  className="w-full min-h-[44px] px-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center gap-2 text-[13px] font-medium cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span>
+                    {settingsResumeName
+                      ? `Configure Inputs (${settingsResumeName})`
+                      : showConfig
+                        ? 'Hide Resume & Config'
+                        : 'Configure Resume & Projects'}
+                  </span>
+                </button>
+
+                {(report || resumeText.trim() || projectsText.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void handleClear();
+                    }}
+                    className="w-full min-h-[44px] px-3 rounded-[8px] border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center gap-2 text-[13px] font-medium cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>Clear Evaluation</span>
+                  </button>
+                )}
+              </div>
+            </DropdownMenu>
+          </div>
+
+          {/* Desktop Action Toolbar */}
+          <div className="hidden md:flex items-center gap-2">
             {report && (
               <button
                 type="button"
