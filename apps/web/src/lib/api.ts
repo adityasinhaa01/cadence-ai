@@ -216,7 +216,15 @@ export const api = {
         body: JSON.stringify(data),
       }
     ),
-  getVersionInfo: () => request<VersionInfoDTO>('/version'),
+  getVersionInfo: (opts?: { testToken?: string | null }) => {
+    const token = opts?.testToken?.trim();
+    if (token) {
+      return request<VersionInfoDTO>('/version?channel=test', {
+        headers: { 'x-update-test-token': token },
+      });
+    }
+    return request<VersionInfoDTO>('/version');
+  },
   resendVerification: (email: string) =>
     request<{ ok: boolean; message: string; resendCooldownSeconds: number }>(
       '/auth/resend-verification',

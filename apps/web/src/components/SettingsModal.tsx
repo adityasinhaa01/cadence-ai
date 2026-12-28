@@ -14,7 +14,9 @@ import { detectClientPlatform, isNewerVersion } from '../lib/semver';
 import {
   formatBytes,
   getNativeUpdater,
+  getUpdateTestToken,
   resolvePlatformAsset,
+  setUpdateTestToken,
   type UpdateProgressEvent,
 } from '../lib/updater';
 import { Checkbox, Dialog, Select, TimePicker } from './ui';
@@ -107,6 +109,8 @@ export function SettingsModal({
   const [showReleaseNotes, setShowReleaseNotes] = useState(false);
   const [desktopUpdaterState, setDesktopUpdaterState] = useState<DesktopUpdaterState | null>(null);
   const [desktopUpdateStatus, setDesktopUpdateStatus] = useState<DesktopUpdateStatusPayload | null>(null);
+  const [testChannelTokenInput, setTestChannelTokenInput] = useState<string>(() => getUpdateTestToken() || '');
+  const [testChannelSaved, setTestChannelSaved] = useState<boolean>(() => Boolean(getUpdateTestToken()));
   const updatesSectionRef = React.useRef<HTMLDivElement | null>(null);
   const installedVersion =
     desktopUpdaterState?.version ||
@@ -197,7 +201,7 @@ export function SettingsModal({
           setUpdateError(res.error);
         }
       } else {
-        const info = await api.getVersionInfo();
+        const info = await api.getVersionInfo({ testToken: getUpdateTestToken() });
         setUpdateInfo(info);
       }
     } catch {
@@ -1258,6 +1262,55 @@ export function SettingsModal({
                 </div>
               );
             })()}
+
+          {currentUser.role === 'admin' && (
+            <div className="pt-2 border-t border-stone-200/70 dark:border-zinc-800/80 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="font-medium text-slate-600 dark:text-zinc-300">
+                  Test Update Channel (Developer)
+                </span>
+                {testChannelSaved && (
+                  <span className="text-emerald-600 dark:text-emerald-400">Active on this device</span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="password"
+                  value={testChannelTokenInput}
+                  onChange={(e) => setTestChannelTokenInput(e.target.value)}
+                  placeholder="Enter test channel token"
+                  className="flex-1 min-w-0 px-2 py-1 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[10px] text-slate-800 dark:text-zinc-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = testChannelTokenInput.trim();
+                    setUpdateTestToken(clean || null);
+                    setTestChannelSaved(Boolean(clean));
+                  }}
+                  className="px-2 py-1 rounded-md bg-slate-800 dark:bg-zinc-700 text-white text-[10px] font-medium cursor-pointer"
+                >
+                  Save
+                </button>
+                {testChannelSaved && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTestChannelTokenInput('');
+                      setUpdateTestToken(null);
+                      setTestChannelSaved(false);
+                    }}
+                    className="px-2 py-1 rounded-md border border-stone-300 dark:border-zinc-700 text-[10px] text-slate-600 dark:text-zinc-300 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                Sent exclusively via the x-update-test-token header. Never embedded in builds or shown to standard users.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="pt-2 space-y-2">

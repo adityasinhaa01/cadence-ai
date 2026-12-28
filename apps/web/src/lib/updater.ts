@@ -41,6 +41,67 @@ interface CapacitorGlobal {
   registerPlugin?: <T>(name: string) => T;
 }
 
+const TEST_TOKEN_STORAGE_KEY = 'cadence_update_test_token';
+const DISMISSED_VERSION_KEY = 'cadence_dismissed_update_version';
+const LAST_CHECK_STORAGE_KEY = 'cadence_last_update_check_at';
+
+export function getUpdateTestToken(): string | null {
+  try {
+    const val = localStorage.getItem(TEST_TOKEN_STORAGE_KEY)?.trim();
+    return val || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setUpdateTestToken(token: string | null): void {
+  try {
+    const clean = token?.trim();
+    if (clean) {
+      localStorage.setItem(TEST_TOKEN_STORAGE_KEY, clean);
+    } else {
+      localStorage.removeItem(TEST_TOKEN_STORAGE_KEY);
+    }
+    // Reset check cooldown so switching channels takes effect immediately.
+    localStorage.removeItem(LAST_CHECK_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isUpdateVersionDismissedForSession(version: string): boolean {
+  try {
+    return sessionStorage.getItem(DISMISSED_VERSION_KEY) === version;
+  } catch {
+    return false;
+  }
+}
+
+export function dismissUpdateVersionForSession(version: string): void {
+  try {
+    sessionStorage.setItem(DISMISSED_VERSION_KEY, version);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function shouldAutoCheckForUpdates(minIntervalMs = 15 * 60 * 1000): boolean {
+  try {
+    const last = Number(localStorage.getItem(LAST_CHECK_STORAGE_KEY) || '0');
+    return !Number.isFinite(last) || Date.now() - last >= minIntervalMs;
+  } catch {
+    return true;
+  }
+}
+
+export function markAutoUpdateCheckNow(): void {
+  try {
+    localStorage.setItem(LAST_CHECK_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function getNativeUpdater(): CadenceUpdaterBridge | null {
   if (typeof window === 'undefined') return null;
   const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;

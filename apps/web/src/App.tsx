@@ -36,6 +36,7 @@ import {
 import { EventModal } from './components/EventModal';
 import { CalendarModal } from './components/CalendarModal';
 import { SettingsModal } from './components/SettingsModal';
+import { UpdatePromptModal } from './components/UpdatePromptModal';
 import { DonateModal } from './components/DonateModal';
 import { ContactDeveloperModal } from './components/ContactDeveloperModal';
 import { NotificationInboxModal } from './components/NotificationInboxModal';
@@ -1329,6 +1330,13 @@ export function App() {
           onSave={handleCreateCalendar}
         />
       )}
+
+      <UpdatePromptModal
+        onOpenSettingsUpdates={() => {
+          setSettingsFocusUpdates(true);
+          setSettingsModalOpen(true);
+        }}
+      />
 
       {settingsModalOpen && (
         <SettingsModal
