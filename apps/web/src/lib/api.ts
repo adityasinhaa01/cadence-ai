@@ -612,6 +612,7 @@ export const api = {
     token: string;
     platform?: 'android' | 'web';
     deviceName?: string;
+    appVersion?: string;
   }) =>
     request<{ device: PushDeviceDTO }>('/notifications/devices/register', {
       method: 'POST',

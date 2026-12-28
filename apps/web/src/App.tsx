@@ -730,6 +730,7 @@ export function App() {
                 token,
                 platform: 'android',
                 deviceName: 'Cadence Android',
+                appVersion: APP_VERSION,
               })
               .catch(() => {});
           })

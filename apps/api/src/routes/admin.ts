@@ -25,6 +25,7 @@ import {
 } from '../db/schema.js';
 import { rowToScrapedJobDTO } from '../services/jobs/pipeline.js';
 import { getUserSettingsDTO, requireAdmin } from '../services/auth.js';
+import { previewCampaign, sendCampaign } from '../services/notifications/campaigns.js';
 
 function parsePlannedBlocks(raw: string): ExamPlannedBlockDTO[] {
   try {
@@ -376,5 +377,38 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
     await db.delete(settings).where(eq(settings.id, RELEASE_SETTING_ID));
     return { ok: true };
+  });
+
+  const CampaignPayloadSchema = z.object({
+    type: z.enum(['app_update', 'verification_reminder']),
+    targetVersion: z.string().trim().max(40).optional(),
+    milestone: z.enum(['grace_start', 'days_3', 'days_1', 'expired']).optional(),
+    releaseUrl: z.string().url().max(300).optional(),
+  });
+
+  app.post('/api/admin/campaigns/preview', async (req, reply) => {
+    const admin = await requireAdmin(req, reply);
+    if (!admin) return;
+    const parsed = CampaignPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.flatten() });
+    }
+    const preview = await previewCampaign(parsed.data);
+    return { preview };
+  });
+
+  app.post('/api/admin/campaigns/send', async (req, reply) => {
+    const admin = await requireAdmin(req, reply);
+    if (!admin) return;
+    const parsed = CampaignPayloadSchema.extend({
+      confirm: z.literal(true),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: 'Explicit confirm: true is required before sending any campaign.',
+      });
+    }
+    const result = await sendCampaign(parsed.data);
+    return { result };
   });
 }

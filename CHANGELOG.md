@@ -26,6 +26,7 @@
 - **Today task completion counter fixed:** Extracted shared authoritative `computeTaskSummary` helper that counts only persisted `status === 'completed'`, keeps expired-but-unfinished tasks visible as overdue/incomplete, and deduplicates by ID.
 - **API connection statuses separated:** Replaced misleading green "API Connected" label in Settings with separate **Cadence Backend**, **Gemini AI**, and **Firecrawl** statuses plus live **Test** buttons (`POST /api/settings/test-connection`).
 - **Playful Hinglish notifications added:** Added Roman-script Hinglish notification tone (`hinglish`) with multiple variants per category while keeping security/OTP/auth emails strictly professional.
+- **Targeted FCM campaigns (admin-only):** Tracked `app_version` on registered FCM tokens, added `POST /api/admin/campaigns/preview` and `POST /api/admin/campaigns/send` (requires explicit `confirm: true`) with persistent `notification_inbox` deduplication, stale token deactivation, update-first fallback for older clients, and verification reminder milestones (`grace_start`, `days_3`, `days_1`, `expired`).
 
 ### Release Engineering
 - Version bumped to `0.1.6` (Android `versionCode` `106`, `com.cadence.app`, permanent release signing preserved).

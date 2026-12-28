@@ -73,6 +73,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         token: z.string().min(10).max(512),
         platform: z.enum(['android', 'web']).optional().default('android'),
         deviceName: z.string().max(120).optional(),
+        appVersion: z.string().max(40).optional(),
       })
       .safeParse(req.body);
     if (!parsed.success) {
@@ -83,6 +84,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       token: parsed.data.token,
       platform: parsed.data.platform,
       deviceName: parsed.data.deviceName,
+      appVersion: parsed.data.appVersion,
     });
     return { device };
   });

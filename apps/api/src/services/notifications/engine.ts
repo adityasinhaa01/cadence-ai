@@ -103,6 +103,7 @@ export async function registerPushToken(params: {
   token: string;
   platform?: 'android' | 'web';
   deviceName?: string;
+  appVersion?: string;
 }): Promise<PushDeviceDTO> {
   const now = new Date().toISOString();
   const cleanToken = params.token.trim();
@@ -119,6 +120,7 @@ export async function registerPushToken(params: {
         active: true,
         platform: params.platform || existing[0].platform,
         deviceName: params.deviceName || existing[0].deviceName,
+        appVersion: (params.appVersion || '').trim() || existing[0].appVersion || '',
         updatedAt: now,
       })
       .where(eq(pushTokens.id, existing[0].id));
@@ -137,6 +139,7 @@ export async function registerPushToken(params: {
     token: cleanToken,
     platform: params.platform || 'android',
     deviceName: params.deviceName || 'Android Device',
+    appVersion: (params.appVersion || '').trim(),
     active: true,
     createdAt: now,
     updatedAt: now,

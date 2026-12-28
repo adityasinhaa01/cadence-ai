@@ -381,6 +381,7 @@ async function initPostgresDatabase(): Promise<void> {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS app_version TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_push_tokens_user_token ON push_tokens(user_id, token);
 
     CREATE TABLE IF NOT EXISTS notification_inbox (
@@ -720,6 +721,10 @@ async function initTursoDatabase(): Promise<void> {
     ['last_verified_at', `TEXT NOT NULL DEFAULT ''`],
   ]);
 
+  await ensureTursoColumns('push_tokens', [
+    ['app_version', `TEXT NOT NULL DEFAULT ''`],
+  ]);
+
   await ensureTursoColumns('events', [
     ['idempotency_key', `TEXT NOT NULL DEFAULT ''`],
   ]);
@@ -755,6 +760,7 @@ async function initTursoDatabase(): Promise<void> {
       token TEXT NOT NULL,
       platform TEXT NOT NULL DEFAULT 'android',
       device_name TEXT NOT NULL DEFAULT 'Android Device',
+      app_version TEXT NOT NULL DEFAULT '',
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -937,6 +943,7 @@ function initSqliteDatabase(): void {
         token TEXT NOT NULL,
         platform TEXT NOT NULL DEFAULT 'android',
         device_name TEXT NOT NULL DEFAULT 'Android Device',
+        app_version TEXT NOT NULL DEFAULT '',
         active INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
@@ -975,6 +982,15 @@ function initSqliteDatabase(): void {
   }
   if (!userCols.some((c) => c.name === 'email_verified_at')) {
     sqlite.exec(`ALTER TABLE users ADD COLUMN email_verified_at TEXT NOT NULL DEFAULT ''`);
+  }
+
+  try {
+    const pushCols = sqlite.prepare(`PRAGMA table_info(push_tokens)`).all() as { name: string }[];
+    if (!pushCols.some((c) => c.name === 'app_version')) {
+      sqlite.exec(`ALTER TABLE push_tokens ADD COLUMN app_version TEXT NOT NULL DEFAULT ''`);
+    }
+  } catch {
+    // ignore
   }
 }
 
