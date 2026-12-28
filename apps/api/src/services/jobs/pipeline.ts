@@ -731,13 +731,17 @@ export async function queryUserJobs(userId: string, filters: JobQueryFilters = {
   });
 
   if (filters.sortBy === 'newest') {
-    filtered.sort((a, b) => (b.postedAt || b.scrapedAt).localeCompare(a.postedAt || a.scrapedAt));
+    filtered.sort(
+      (a, b) =>
+        (b.postedAt || b.scrapedAt).localeCompare(a.postedAt || a.scrapedAt) ||
+        a.id.localeCompare(b.id)
+    );
   } else {
-    filtered.sort((a, b) => b.matchScore - a.matchScore);
+    filtered.sort((a, b) => b.matchScore - a.matchScore || a.id.localeCompare(b.id));
   }
 
   const page = Math.max(1, filters.page || 1);
-  const limit = Math.max(1, Math.min(200, filters.limit || 50));
+  const limit = Math.max(1, Math.min(1000, filters.limit || 50));
   const start = (page - 1) * limit;
   const paged = filtered.slice(start, start + limit);
 

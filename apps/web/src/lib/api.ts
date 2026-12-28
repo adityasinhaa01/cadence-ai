@@ -529,8 +529,17 @@ export const api = {
   deleteApplication: (id: string) =>
     request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
 
-  getJobs: (params?: { page?: number; limit?: number }) => {
+  getJobs: (params?: {
+    q?: string;
+    eligibility?: string;
+    sortBy?: 'match' | 'newest';
+    page?: number;
+    limit?: number;
+  }) => {
     const qs = new URLSearchParams();
+    if (params?.q) qs.set('q', params.q);
+    if (params?.eligibility) qs.set('eligibility', params.eligibility);
+    if (params?.sortBy) qs.set('sortBy', params.sortBy);
     if (params?.page) qs.set('page', String(params.page));
     if (params?.limit) qs.set('limit', String(params.limit));
     const suffix = qs.toString() ? `?${qs.toString()}` : '';

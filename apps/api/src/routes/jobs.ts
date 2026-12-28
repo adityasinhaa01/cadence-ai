@@ -55,7 +55,7 @@ export async function jobRoutes(app: FastifyInstance): Promise<void> {
       includeHidden: q.includeHidden === 'true',
       sortBy: q.sortBy === 'newest' ? 'newest' : 'match',
       page: q.page ? Number(q.page) : 1,
-      limit: q.limit ? Number(q.limit) : 100,
+      limit: q.limit ? Number(q.limit) : 50,
     });
     const scanStats = await getLatestScanStats(user.id);
     const status = scanStats

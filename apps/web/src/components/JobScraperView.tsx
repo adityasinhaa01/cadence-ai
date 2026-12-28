@@ -103,6 +103,44 @@ export function JobScraperView({
   const [expFilters, setExpFilters] = useState<ExperienceFilter[]>([]);
   const [workModeFilters, setWorkModeFilters] = useState<WorkModeFilter[]>([]);
   const [sortBy, setSortBy] = useState<JobSortBy>('newest');
+  const [serverJobs, setServerJobs] = useState<ScrapedJobDTO[]>(jobs);
+  const [serverPage, setServerPage] = useState(1);
+  const [serverTotalCount, setServerTotalCount] = useState(jobs.length);
+  const [serverTotalStored, setServerTotalStored] = useState(jobs.length);
+  const [serverHasMore, setServerHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const loadJobsPage = async (targetPage: number, append: boolean) => {
+    setLoadingMore(true);
+    try {
+      const res = await api.getJobs({
+        q: query.trim() || undefined,
+        eligibility: eligibilityFilter !== 'all' ? eligibilityFilter : undefined,
+        sortBy: sortBy === 'newest' ? 'newest' : 'match',
+        page: targetPage,
+        limit: 50,
+      });
+      if (res.scanStats) setScanStats(res.scanStats);
+      setServerTotalCount(res.totalCount ?? res.jobs.length);
+      setServerTotalStored(res.totalStored ?? res.jobs.length);
+      setServerHasMore(Boolean(res.hasMore));
+      setServerPage(targetPage);
+      setServerJobs((prev) => {
+        if (!append) return res.jobs;
+        const seen = new Set(prev.map((j) => j.id));
+        return [...prev, ...res.jobs.filter((j) => !seen.has(j.id))];
+      });
+    } catch {
+      // keep existing rows on transient error
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadJobsPage(1, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, eligibilityFilter, sortBy, jobs.length]);
 
   useEffect(() => {
     api
@@ -275,7 +313,7 @@ export function JobScraperView({
     setBanner('Cleared all fetched jobs.');
   }
 
-  const filtered = jobs.filter((j) => {
+  const filtered = serverJobs.filter((j) => {
     const q = query.trim().toLowerCase();
     if (q) {
       const textMatch =
@@ -353,10 +391,11 @@ export function JobScraperView({
     return b.matchScore - a.matchScore;
   });
 
-  const PAGE_SIZE = 24;
+  const PAGE_SIZE = 50;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pagedJobs = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  // Render all loaded server pages cleanly (no hidden 24-job or 100-job ceiling).
+  const pagedJobs = filtered;
 
   const activeFilterCount =
     locationFilters.length + expFilters.length + workModeFilters.length + (eligibilityFilter !== 'all' ? 1 : 0);
@@ -1134,6 +1173,25 @@ export function JobScraperView({
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Server-Side Pagination & Accurate Counts */}
+        <div className="pt-2 pb-6 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-stone-200/80 dark:border-zinc-800/80 text-[12px]">
+          <div className="text-[var(--text-muted)] font-mono-num">
+            Showing <strong className="text-[var(--text-primary)]">{pagedJobs.length}</strong> of{' '}
+            <strong className="text-[var(--text-primary)]">{serverTotalCount}</strong> matching ·{' '}
+            <strong className="text-[var(--text-primary)]">{serverTotalStored}</strong> total stored
+          </div>
+          {serverHasMore && (
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => void loadJobsPage(serverPage + 1, true)}
+              className="px-4 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
+            >
+              {loadingMore ? 'Loading more...' : 'Load More (50 more)'}
+            </button>
+          )}
         </div>
 
         {/* Source Diagnostics Drawer */}
