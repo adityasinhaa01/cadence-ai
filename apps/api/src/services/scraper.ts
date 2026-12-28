@@ -4,6 +4,7 @@ import { GoogleGenAI } from '@google/genai';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { scrapedJobs, settings } from '../db/schema.js';
+import { validateIndividualVacancy } from './jobs/vacancyValidator.js';
 
 interface RawJobCandidate {
   company: string;
@@ -677,6 +678,16 @@ async function fetchFirecrawlSearch(
       const items = Array.isArray(json.data) ? json.data : json.data?.web || [];
       for (const item of items) {
         if (!item.url || !item.title) continue;
+        if (
+          !validateIndividualVacancy({
+            title: item.title,
+            url: item.url,
+            description: item.description,
+            source: 'firecrawl-search',
+          }).valid
+        ) {
+          continue;
+        }
         let company = 'Web Search';
         try {
           company = new URL(item.url).hostname.replace(/^www\./, '');

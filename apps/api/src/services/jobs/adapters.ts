@@ -10,6 +10,7 @@ import { db } from '../../db/index.js';
 import { atsBoards } from '../../db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { RawAdapterJob } from './matcher.js';
+import { validateIndividualVacancy } from './vacancyValidator.js';
 
 export interface AdapterFetchContext {
   queries: string[];
@@ -1077,6 +1078,16 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
           const items = Array.isArray(json.data) ? json.data : json.data?.web || [];
           for (const item of items) {
             if (!item.url || !item.title || !isSafePublicUrl(item.url)) continue;
+            if (
+              !validateIndividualVacancy({
+                title: item.title,
+                url: item.url,
+                description: item.description,
+                source: 'firecrawl-search',
+              }).valid
+            ) {
+              continue;
+            }
             let company = 'Web Search';
             try {
               company = new URL(item.url).hostname.replace(/^www\./, '');

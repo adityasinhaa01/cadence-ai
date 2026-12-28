@@ -11,6 +11,7 @@ import type {
 import { db } from '../../db/index.js';
 import { jobScans, scrapedJobs } from '../../db/schema.js';
 import { getUserSettingsMap } from '../auth.js';
+import { validateIndividualVacancy } from './vacancyValidator.js';
 import {
   JOB_SOURCE_ADAPTERS,
   RESTRICTED_OR_UNSUPPORTED_SOURCES,
@@ -217,8 +218,23 @@ export function rowToScrapedJobDTO(row: typeof scrapedJobs.$inferSelect): Scrape
 export async function deduplicateAndPersistBatch(
   userId: string,
   normalizedBatch: NormalizedScoredJob[]
-): Promise<{ inserted: number; merged: number }> {
-  if (normalizedBatch.length === 0) return { inserted: 0, merged: 0 };
+): Promise<{ inserted: number; merged: number; rejectedInvalid: number }> {
+  if (normalizedBatch.length === 0) return { inserted: 0, merged: 0, rejectedInvalid: 0 };
+
+  const validBatch = normalizedBatch.filter((job) =>
+    validateIndividualVacancy({
+      title: job.role,
+      url: job.url,
+      company: job.company,
+      description: job.description,
+      source: job.source,
+      sourceJobId: job.sourceJobId,
+    }).valid
+  );
+  const rejectedInvalid = normalizedBatch.length - validBatch.length;
+  if (validBatch.length === 0) return { inserted: 0, merged: 0, rejectedInvalid };
+
+  normalizedBatch = validBatch;
 
   return withUserPersistLock(userId, async () => {
     const existing = await db
@@ -351,7 +367,7 @@ export async function deduplicateAndPersistBatch(
       .where(and(eq(scrapedJobs.id, upd.id), eq(scrapedJobs.userId, userId)));
   }
 
-  return { inserted, merged };
+  return { inserted, merged, rejectedInvalid };
   });
 }
 
@@ -703,6 +719,20 @@ export async function queryUserJobs(userId: string, filters: JobQueryFilters = {
 
   const filtered = allDtos.filter((j) => {
     if (!filters.includeHidden && j.hiddenByUser) return false;
+    // Never surface obvious aggregation/search pages unless already saved to CRM by user.
+    if (
+      !j.savedToCrm &&
+      !validateIndividualVacancy({
+        title: j.role,
+        url: j.url,
+        company: j.company,
+        description: j.description,
+        source: j.source,
+        sourceJobId: j.sourceJobId,
+      }).valid
+    ) {
+      return false;
+    }
     if (filters.source && filters.source !== 'all' && j.source !== filters.source) return false;
     if (
       filters.eligibility &&
