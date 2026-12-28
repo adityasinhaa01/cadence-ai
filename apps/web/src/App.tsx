@@ -201,6 +201,11 @@ export function App() {
       : undefined;
 
     if (capNotifs) {
+      // Firebase FCM is authoritative on Android when registered; do not emit
+      // a duplicate local notification for server-managed reminders.
+      if (localStorage.getItem('cadence_push_token')) {
+        return;
+      }
       (async () => {
         try {
           const perm = await capNotifs.checkPermissions();
@@ -504,14 +509,26 @@ export function App() {
       : undefined;
     if (!localNotifs || !currentUser) return;
 
+    // One-time v0.1.6 migration & authoritative FCM guard:
+    // Cancel all legacy Cadence local reminder IDs (9100..9199) so reminders
+    // managed by Firebase FCM never fire twice on upgraded devices.
+    const legacyCancelIds = Array.from({ length: 100 }, (_, idx) => ({ id: 9100 + idx }));
     const hasActiveFcmPush = Boolean(localStorage.getItem('cadence_push_token'));
-    if (hasActiveFcmPush) {
-      // FCM backend scheduler handles habit reminders; cancel local duplicates
-      void localNotifs
-        .cancel({
-          notifications: habits.slice(0, 20).map((_, idx) => ({ id: 9100 + idx })),
-        })
-        .catch(() => {});
+    const hasPushPlugin = Boolean(
+      (
+        cap as unknown as {
+          Plugins?: { PushNotifications?: unknown };
+        }
+      )?.Plugins?.PushNotifications
+    );
+
+    if (hasActiveFcmPush || hasPushPlugin) {
+      void localNotifs.cancel({ notifications: legacyCancelIds }).catch(() => {});
+      try {
+        localStorage.setItem('cadence_local_notif_migrated_v016', '1');
+      } catch {
+        // ignore storage errors
+      }
       return;
     }
 
@@ -683,6 +700,23 @@ export function App() {
             const token = String(tokenData.value || '').trim();
             if (!token) return;
             localStorage.setItem('cadence_push_token', token);
+            // Cancel any legacy local reminders (9100..9199) immediately on FCM registration/refresh.
+            const localNotifs = (
+              cap as unknown as {
+                Plugins?: {
+                  LocalNotifications?: {
+                    cancel: (opts: { notifications: Array<{ id: number }> }) => Promise<void>;
+                  };
+                };
+              }
+            )?.Plugins?.LocalNotifications;
+            if (localNotifs) {
+              void localNotifs
+                .cancel({
+                  notifications: Array.from({ length: 100 }, (_, idx) => ({ id: 9100 + idx })),
+                })
+                .catch(() => {});
+            }
             void api
               .registerPushDevice({
                 token,
@@ -730,11 +764,11 @@ export function App() {
   const handleSignOut = async () => {
     try {
       const pushToken = localStorage.getItem('cadence_push_token');
+      await api.signOut(pushToken || undefined);
       if (pushToken) {
         await api.unregisterPushDevice(pushToken).catch(() => {});
         localStorage.removeItem('cadence_push_token');
       }
-      await api.signOut();
     } catch {
       // ignore signout network error
     } finally {

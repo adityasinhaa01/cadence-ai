@@ -31,7 +31,37 @@ export function makeInitials(name: string): string {
 }
 
 export function isEmailVerificationRequired(): boolean {
-  return process.env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true';
+  if (process.env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true') {
+    return true;
+  }
+  const grace = getVerificationGraceStatus();
+  return grace.active && grace.expired;
+}
+
+export function getVerificationGraceStatus(nowMs = Date.now()): {
+  active: boolean;
+  expired: boolean;
+  endsAt: string | null;
+  daysRemaining: number;
+} {
+  const rawStart = (process.env.AUTH_VERIFICATION_GRACE_START || '').trim();
+  if (!rawStart) {
+    return { active: false, expired: false, endsAt: null, daysRemaining: 0 };
+  }
+  const startMs = Date.parse(rawStart);
+  if (Number.isNaN(startMs)) {
+    return { active: false, expired: false, endsAt: null, daysRemaining: 0 };
+  }
+  const daysRaw = Number(process.env.AUTH_VERIFICATION_GRACE_DAYS || 7);
+  const graceDays = Number.isFinite(daysRaw) && daysRaw > 0 ? daysRaw : 7;
+  const endsMs = startMs + graceDays * 24 * 60 * 60 * 1000;
+  const remainingMs = endsMs - nowMs;
+  return {
+    active: true,
+    expired: remainingMs <= 0,
+    endsAt: new Date(endsMs).toISOString(),
+    daysRemaining: remainingMs > 0 ? Math.ceil(remainingMs / (24 * 60 * 60 * 1000)) : 0,
+  };
 }
 
 export function hashSessionToken(rawToken: string): string {

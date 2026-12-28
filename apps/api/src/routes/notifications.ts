@@ -15,7 +15,7 @@ import {
 
 const PreferencesPatchSchema = z.object({
   masterEnabled: z.boolean().optional(),
-  tone: z.enum(['professional', 'friendly', 'witty']).optional(),
+  tone: z.enum(['professional', 'friendly', 'witty', 'hinglish']).optional(),
   timezone: z.string().min(1).max(80).optional(),
   quietHoursStart: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   quietHoursEnd: z.string().regex(/^\d{2}:\d{2}$/).optional(),

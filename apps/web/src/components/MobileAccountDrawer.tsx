@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  animate,
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useTransform,
+} from 'motion/react';
 import {
   Calendar,
   CheckCircle2,
@@ -24,8 +30,12 @@ import type {
   UserDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
-import { formatTimeShort, isSameDay } from '../lib/dateUtils';
-import { MOTION_SPRING, MOTION_VARIANTS } from '../lib/motion';
+import { formatTimeShort } from '../lib/dateUtils';
+import { MOTION_SPRING } from '../lib/motion';
+import {
+  computeTaskSummary,
+  shouldCloseDrawerOnRelease,
+} from '../lib/taskSummary';
 
 export interface MobileAccountDrawerProps {
   open: boolean;
@@ -82,6 +92,36 @@ export function MobileAccountDrawer({
     cachedCodingAnalytics
   );
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerWidth = 340;
+  const x = useMotionValue(-drawerWidth);
+  const backdropOpacity = useTransform(x, [-drawerWidth, 0], [0, 1]);
+
+  useEffect(() => {
+    if (open) {
+      x.set(-drawerWidth);
+      const controls = animate(x, 0, { duration: 0.24, ease: [0.22, 1, 0.36, 1] });
+      return () => controls.stop();
+    }
+  }, [open, x, drawerWidth]);
+
+  const snapDrawer = (shouldClose: boolean) => {
+    const actualWidth = drawerRef.current?.offsetWidth || drawerWidth;
+    if (shouldClose) {
+      animate(x, -actualWidth, {
+        duration: 0.2,
+        ease: [0.4, 0, 1, 1],
+        onComplete: () => onClose(),
+      });
+    } else {
+      animate(x, 0, {
+        type: 'spring',
+        stiffness: 420,
+        damping: 38,
+        mass: 0.9,
+      });
+    }
+  };
 
   // Android / browser back-button dismissal while drawer is open
   useEffect(() => {
@@ -146,45 +186,16 @@ export function MobileAccountDrawer({
 
   const productivity = useMemo(() => {
     const now = new Date();
-    const startOfToday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate()
-    ).getTime();
-
-    const todayEvents = events
-      .filter((e) => isSameDay(new Date(e.startTime), now))
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-    const todayTotal = todayEvents.length;
-    const todayCompleted = todayEvents.filter((e) => e.status === 'completed').length;
-    const todayPending = todayTotal - todayCompleted;
-    const completionPct =
-      todayTotal > 0 ? Math.round((todayCompleted / todayTotal) * 100) : 0;
-
-    const allOutstanding = events.filter((e) => e.status !== 'completed').length;
-    const overdue = events.filter((e) => {
-      if (e.status === 'completed') return false;
-      const endMs = new Date(e.endTime || e.startTime).getTime();
-      return !Number.isNaN(endMs) && endMs < startOfToday;
-    }).length;
-
-    const remainingToday = todayEvents.filter((e) => {
-      if (e.status === 'completed') return false;
-      const endMs = new Date(e.endTime || e.startTime).getTime();
-      return Number.isNaN(endMs) || endMs >= now.getTime();
-    });
+    const summary = computeTaskSummary(events, now);
 
     const nextEvent =
-      remainingToday[0] ||
       events
         .filter(
           (e) =>
             e.status !== 'completed' &&
-            new Date(e.startTime).getTime() >= now.getTime()
+            new Date(e.endTime || e.startTime).getTime() >= now.getTime()
         )
-        .sort((a, b) => a.startTime.localeCompare(b.startTime))[0] ||
-      null;
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))[0] || null;
 
     const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
       2,
@@ -196,13 +207,9 @@ export function MobileAccountDrawer({
         .sort((a, b) => a.examDate.localeCompare(b.examDate))[0] || null;
 
     return {
-      todayTotal,
-      todayCompleted,
-      todayPending,
-      completionPct,
-      allOutstanding,
-      overdue,
-      remainingTodayCount: remainingToday.length,
+      ...summary,
+      // Use authoritative persisted incomplete count so expired unfinished tasks stay visible.
+      remainingTodayCount: summary.todayIncomplete,
       nextEvent,
       nextExam,
     };
@@ -220,32 +227,40 @@ export function MobileAccountDrawer({
       {open && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <motion.div
-            initial={MOTION_VARIANTS.backdrop.initial}
-            animate={MOTION_VARIANTS.backdrop.animate}
-            exit={MOTION_VARIANTS.backdrop.exit}
-            transition={MOTION_VARIANTS.backdrop.transition}
+            style={{ opacity: backdropOpacity }}
+            exit={{ opacity: 0, transition: { duration: 0.16 } }}
             className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
-            onClick={onClose}
+            onClick={() => snapDrawer(true)}
           />
           <motion.aside
-            initial={MOTION_VARIANTS.drawerLeft.initial}
-            animate={MOTION_VARIANTS.drawerLeft.animate}
-            exit={MOTION_VARIANTS.drawerLeft.exit}
-            transition={MOTION_VARIANTS.drawerLeft.transition}
-            drag="x"
-            dragConstraints={{ left: -280, right: 0 }}
-            dragElastic={0.06}
-            onDragEnd={(_, info) => {
-              if (info.offset.x < -70 || info.velocity.x < -300) {
-                onClose();
-              }
-            }}
-            aria-label="Account Hub & Personal Dashboard"
-            className="relative z-10 w-[86vw] max-w-[340px] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col overflow-y-auto overflow-x-hidden shadow-2xl"
+            ref={drawerRef}
             style={{
+              x,
               paddingTop: 'env(safe-area-inset-top, 0px)',
               paddingBottom: 'env(safe-area-inset-bottom, 0px)',
             }}
+            exit={{ x: -drawerWidth, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+            drag="x"
+            dragDirectionLock
+            dragConstraints={{ left: -drawerWidth, right: 0 }}
+            dragElastic={{ left: 0.04, right: 0 }}
+            dragMomentum={false}
+            onDragEnd={(_, info) => {
+              const actualWidth = drawerRef.current?.offsetWidth || drawerWidth;
+              const close = shouldCloseDrawerOnRelease({
+                offsetX: info.offset.x,
+                velocityX: info.velocity.x,
+                drawerWidth: actualWidth,
+              });
+              snapDrawer(close);
+            }}
+            onPointerCancel={() => {
+              const currentX = x.get();
+              const actualWidth = drawerRef.current?.offsetWidth || drawerWidth;
+              snapDrawer(currentX <= -actualWidth * 0.35);
+            }}
+            aria-label="Account Hub & Personal Dashboard"
+            className="relative z-10 w-[86vw] max-w-[340px] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col overflow-y-auto overflow-x-hidden shadow-2xl touch-pan-y"
           >
             {/* Top Bar */}
             <div className="px-4 pt-3 pb-2 flex items-center justify-between border-b border-[var(--border-subtle)]">

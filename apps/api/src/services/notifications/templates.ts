@@ -76,6 +76,17 @@ export function renderNotificationMessage(
         body: `Just ${Math.max(1, target - count)} problem(s) left to hit today's goal. You've got this.`,
       };
     }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          streak > 0 ? `Arre, ${streak}d LeetCode streak bachani hai! 🔥` : 'Ek LeetCode problem ho jaaye? 💻',
+          'Algorithm khud solve nahi hoga dost 😄',
+          'Bas ek AC aur, phir mast chill karna!',
+        ]),
+        body: `Aaj ka score: ${count}/${target} solved.${streak > 0 ? ` ${streak}-day streak tootne mat do!` : ' Thoda momentum banao.'}`,
+      };
+    }
     return {
       channelId,
       title: pick([
@@ -100,6 +111,17 @@ export function renderNotificationMessage(
         channelId,
         title: 'Time for a small GitHub contribution',
         body: `You are at ${count}/${target} contributions today${streak > 0 ? ` (${streak}d streak)` : ''}. Even a small commit counts!`,
+      };
+    }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          'Green square bula raha hai! 🟩',
+          'Chhota sa commit hi push kar do yaar',
+          'GitHub graph thoda akela lag raha hai 👀',
+        ]),
+        body: `Aaj ${count}/${target} contribution${count === 1 ? '' : 's'} hue hain.${streak > 0 ? ` ${streak}d streak zinda rakho!` : ''}`,
       };
     }
     return {
@@ -128,6 +150,17 @@ export function renderNotificationMessage(
         body: `Up next: ${title}. Knocking out one now will feel great.`,
       };
     }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          `Bhai, ${count} task abhi baaki ${count === 1 ? 'hai' : 'hain'}! 📝`,
+          'Chalo ek task niptate hain — easy win!',
+          'To-do list yaad dila rahi hai, bhoolna mat 😉',
+        ]),
+        body: `Agla kaam: ${title}.`,
+      };
+    }
     return {
       channelId,
       title: pick([
@@ -152,6 +185,17 @@ export function renderNotificationMessage(
         channelId,
         title: `Heads up: ${title} starts at ${timeLabel}`,
         body: 'Tap to view your schedule details.',
+      };
+    }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          `Time ho gaya: ${title} (${timeLabel}) ⏰`,
+          `Agla session ${timeLabel} par: ${title}`,
+          `Ready? ${title} bas shuru hone wala hai`,
+        ]),
+        body: `Tap karke ${timeLabel} wala block dekho.`,
       };
     }
     return {
@@ -181,6 +225,17 @@ export function renderNotificationMessage(
         body: 'A focused revision session today will make tomorrow much easier.',
       };
     }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          `${examName} aa raha hai — thoda revise kar lein? 📚`,
+          `CGPA bachaane ka time: ${examName}`,
+          `Chhota revision session, bada sukoon!`,
+        ]),
+        body: `${examName} (${daysText}). Exam Planner khol ke plan check karo.`,
+      };
+    }
     return {
       channelId,
       title: pick([
@@ -207,6 +262,17 @@ export function renderNotificationMessage(
         body: 'Take a look when you have a minute and save your favorites to CRM.',
       };
     }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          `${count} mast matching job${count === 1 ? '' : 's'} mili ${count === 1 ? 'hai' : 'hain'}! 🚀`,
+          `Resume ka jaadu: ${count} fresh opening${count === 1 ? '' : 's'}`,
+          'Naye roles aaye hain — ek nazar daal lo!',
+        ]),
+        body: 'Latest scan se naye matches ready hain. Pasand aaye toh CRM mein save karo.',
+      };
+    }
     return {
       channelId,
       title: pick([
@@ -219,6 +285,16 @@ export function renderNotificationMessage(
   }
 
   if (category === 'crm') {
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          `${company} ka follow-up yaad hai na? 💼`,
+          `CRM check-in: ${company}`,
+        ]),
+        body: `${title} (${timeLabel}). Internship CRM khol ke ready ho jao.`,
+      };
+    }
     return {
       channelId,
       title: tone === 'witty' ? `Application check-in: ${company}` : `CRM Deadline: ${company}`,
@@ -234,6 +310,17 @@ export function renderNotificationMessage(
         body: title || 'You met your daily target.',
       };
     }
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          'Kya baat hai! Aaj ka target done 🎉',
+          'Shabaash! Consistency top-notch hai.',
+          'Ek aur goal khatam — chai break banta hai ☕',
+        ]),
+        body: title || 'Aaj ka goal successfully complete hua!',
+      };
+    }
     return {
       channelId,
       title: pick([
@@ -246,6 +333,16 @@ export function renderNotificationMessage(
   }
 
   if (category === 'habits') {
+    if (tone === 'hinglish') {
+      return {
+        channelId,
+        title: pick([
+          `Habit reminder: ${title} ✨`,
+          `Aaj ${title} hua kya?`,
+        ]),
+        body: `Target ${count}/${target} aaj ke liye.`,
+      };
+    }
     return {
       channelId,
       title: tone === 'witty' ? `Habit check: ${title}` : `Habit Reminder: ${title}`,

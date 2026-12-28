@@ -30,6 +30,7 @@ import type {
   MarketExperienceLevel,
   NotificationInboxItemDTO,
   NotificationPreferencesDTO,
+  ProviderConnectionTestDTO,
   PushDeviceDTO,
   ReleaseAnnouncementDTO,
   ResumeIntelligenceDTO,
@@ -312,6 +313,11 @@ export const api = {
     request<{ settings: AppSettingsDTO }>('/settings', {
       method: 'PUT',
       body: JSON.stringify(data),
+    }),
+  testApiConnection: (provider: 'gemini' | 'firecrawl', apiKey?: string) =>
+    request<ProviderConnectionTestDTO>('/settings/test-connection', {
+      method: 'POST',
+      body: JSON.stringify({ provider, apiKey: apiKey?.trim() || undefined }),
     }),
 
   getExamPlans: () => request<{ plans: ExamPlanDTO[] }>('/exam-plans'),

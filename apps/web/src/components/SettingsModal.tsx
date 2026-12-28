@@ -5,6 +5,7 @@ import {
   type NotificationCategory,
   type NotificationPreferencesDTO,
   type NotificationTone,
+  type ProviderConnectionState,
   type UserDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
@@ -59,6 +60,53 @@ export function SettingsModal({
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferencesDTO | null>(null);
   const [fcmConfigured, setFcmConfigured] = useState(false);
   const [testNotifStatus, setTestNotifStatus] = useState<string | null>(null);
+  const [geminiConn, setGeminiConn] = useState<{
+    state: ProviderConnectionState;
+    message?: string;
+    testing?: boolean;
+  }>(() => ({
+    state: settings.geminiApiKey?.trim() ? 'not_verified' : 'not_configured',
+  }));
+  const [firecrawlConn, setFirecrawlConn] = useState<{
+    state: ProviderConnectionState;
+    message?: string;
+    testing?: boolean;
+  }>(() => ({
+    state: settings.firecrawlApiKey?.trim() ? 'not_verified' : 'not_configured',
+  }));
+
+  const runConnectionTest = async (provider: 'gemini' | 'firecrawl') => {
+    const key = provider === 'gemini' ? form.geminiApiKey : form.firecrawlApiKey;
+    const setter = provider === 'gemini' ? setGeminiConn : setFirecrawlConn;
+    setter({ state: 'not_verified', testing: true });
+    try {
+      const res = await api.testApiConnection(provider, key);
+      setter({ state: res.status, message: res.message, testing: false });
+    } catch {
+      setter({
+        state: 'unavailable',
+        message: 'Backend request failed while testing connection.',
+        testing: false,
+      });
+    }
+  };
+
+  const statusMeta = (state: ProviderConnectionState) => {
+    switch (state) {
+      case 'connected':
+        return { label: 'Connected', cls: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30' };
+      case 'invalid_key':
+        return { label: 'Invalid Key', cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30' };
+      case 'rate_limited':
+        return { label: 'Rate Limited', cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' };
+      case 'unavailable':
+        return { label: 'Unavailable', cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30' };
+      case 'not_verified':
+        return { label: 'Not Verified', cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' };
+      default:
+        return { label: 'Not Configured', cls: 'text-slate-500 dark:text-zinc-400 bg-slate-500/10 border-slate-500/20' };
+    }
+  };
 
   useEffect(() => {
     api
@@ -187,8 +235,8 @@ export function SettingsModal({
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {currentUser.email}
               </p>
-              <p className="text-[10px] text-slate-400 dark:text-zinc-500">
-                {apiConnected ? 'API Connected' : 'Offline'}
+              <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                {apiConnected ? 'Backend Connected' : 'Backend Disconnected'}
               </p>
             </div>
           </div>
@@ -204,6 +252,57 @@ export function SettingsModal({
             <LogOut className="w-3.5 h-3.5" />
             Sign out
           </button>
+        </div>
+
+        {/* Separate Connection Statuses */}
+        <div className="p-2.5 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-950/40 space-y-2">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-medium text-slate-600 dark:text-zinc-300">Cadence Backend</span>
+            <span
+              className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${
+                apiConnected
+                  ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                  : 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30'
+              }`}
+            >
+              {apiConnected ? 'Connected' : 'Disconnected'}
+            </span>
+          </div>
+          {(
+            [
+              { id: 'gemini' as const, label: 'Gemini AI', state: geminiConn },
+              { id: 'firecrawl' as const, label: 'Firecrawl', state: firecrawlConn },
+            ] as const
+          ).map((item) => {
+            const meta = statusMeta(item.state.state);
+            return (
+              <div key={item.id} className="space-y-0.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-slate-600 dark:text-zinc-300">
+                    {item.label}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${meta.cls}`}>
+                      {meta.label}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={item.state.testing || !apiConnected}
+                      onClick={() => runConnectionTest(item.id)}
+                      className="px-2 py-0.5 rounded border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[10px] font-medium text-slate-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                    >
+                      {item.state.testing ? 'Testing...' : 'Test'}
+                    </button>
+                  </div>
+                </div>
+                {item.state.message && (
+                  <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                    {item.state.message}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* Profile */}
@@ -534,9 +633,10 @@ export function SettingsModal({
                   setNotifPrefs({ ...notifPrefs, tone: val as NotificationTone })
                 }
                 options={[
-                  { value: 'witty', label: 'Witty (Default)' },
-                  { value: 'friendly', label: 'Friendly' },
-                  { value: 'professional', label: 'Professional' },
+                  { value: 'hinglish', label: 'Playful Hinglish' },
+                  { value: 'witty', label: 'Witty English' },
+                  { value: 'friendly', label: 'Friendly English' },
+                  { value: 'professional', label: 'Professional English' },
                 ]}
               />
 

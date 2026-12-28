@@ -856,7 +856,21 @@ export interface UserResumeDTO {
 
 // --- Intelligent Background & Push Notifications ---
 
-export type NotificationTone = 'professional' | 'friendly' | 'witty';
+export type NotificationTone = 'professional' | 'friendly' | 'witty' | 'hinglish';
+
+export type ProviderConnectionState =
+  | 'not_configured'
+  | 'not_verified'
+  | 'connected'
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'unavailable';
+
+export interface ProviderConnectionTestDTO {
+  provider: 'gemini' | 'firecrawl';
+  status: ProviderConnectionState;
+  message: string;
+}
 
 export type NotificationCategory =
   | 'leetcode'
