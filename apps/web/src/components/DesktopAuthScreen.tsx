@@ -253,9 +253,15 @@ export function DesktopAuthScreen({
             {mode === 'verify' ? (
               <VerifyEmailPanel
                 email={verifyEmailAddr}
+                initialPassword={verifyExistingNotice ? password : ''}
                 initialCooldownSeconds={verifyCooldown}
                 existingUserNotice={verifyExistingNotice}
                 onVerified={onAuthenticated}
+                onVerifiedNeedsSignIn={(msg) => {
+                  setMode('signin');
+                  setError(null);
+                  setNotice(msg);
+                }}
                 onChangeEmail={() => {
                   setMode('signup');
                   setError(null);

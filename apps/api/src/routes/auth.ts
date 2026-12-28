@@ -267,13 +267,38 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       .from(users)
       .where(eq(users.email, email));
 
-    // Existing unverified user verification flow (pre-v0.1.6 migration)
+    // Existing unverified user verification flow (pre-v0.1.6 migration).
+    // Security: Require BOTH email OTP ownership AND proof of existing account
+    // credentials (valid password OR active authenticated session for this user)
+    // before transitioning emailVerified to true. This blocks the chained takeover:
+    // unverified account -> OTP verify -> emailVerified=true -> forgot/reset password.
     if (existingUser) {
       if (existingUser.emailVerified) {
         return reply.status(400).send({
           code: 'ALREADY_VERIFIED',
           error: 'This email is already verified. Please sign in.',
         });
+      }
+
+      const sessionUser = await getUserFromRequest(req);
+      const hasMatchingSession = sessionUser?.id === existingUser.id;
+      const suppliedPassword = parsed.data.password;
+
+      if (!hasMatchingSession) {
+        if (!suppliedPassword) {
+          return reply.status(401).send({
+            code: 'CREDENTIALS_REQUIRED',
+            error:
+              'Please enter your existing account password along with the verification code. If you forgot your password, contact the administrator for recovery.',
+          });
+        }
+        const passwordOk = await verifyPasswordAsync(suppliedPassword, existingUser.passwordHash);
+        if (!passwordOk) {
+          return reply.status(401).send({
+            code: 'INVALID_CREDENTIALS',
+            error: 'Incorrect account password. Email verification was not completed.',
+          });
+        }
       }
 
       const verifyRes = await verifyAndConsumeOtp({
@@ -296,19 +321,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         .set({ emailVerified: true, emailVerifiedAt: nowIso })
         .where(eq(users.id, existingUser.id));
 
-      const token = await createSession(existingUser.id);
       return reply.status(200).send({
-        user: {
-          id: existingUser.id,
-          name: existingUser.name,
-          email: existingUser.email,
-          initials: existingUser.initials,
-          role: existingUser.role === 'admin' ? 'admin' : 'user',
-          emailVerified: true,
-          emailVerifiedAt: nowIso,
-          createdAt: existingUser.createdAt,
-        },
-        token,
+        verified: true,
+        requiresSignIn: true,
+        email: existingUser.email,
+        message: 'Email verified. Please sign in with your password to access your workspace.',
       });
     }
 
@@ -588,11 +605,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     const email = parsed.data.email.toLowerCase().trim();
     const [user] = await db
-      .select({ id: users.id })
+      .select({ id: users.id, emailVerified: users.emailVerified })
       .from(users)
       .where(eq(users.email, email));
 
-    if (user) {
+    // Only verified accounts are eligible for self-service password reset.
+    // Unverified accounts cannot be taken over via email reset alone (and we
+    // still return the uniform 200 response to prevent account enumeration).
+    if (user && user.emailVerified) {
       const otp = await issueOtpChallenge({
         email,
         purpose: 'reset_password',
@@ -649,7 +669,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       .from(users)
       .where(eq(users.email, email));
 
-    if (!user) {
+    if (!user || !user.emailVerified) {
       return reply.status(400).send({
         code: 'INVALID_OTP',
         error: 'Invalid or expired reset code.',

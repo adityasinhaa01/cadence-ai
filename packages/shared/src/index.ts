@@ -614,7 +614,15 @@ export interface AuthPendingVerificationDTO {
   resendCooldownSeconds: number;
 }
 
+export interface AuthVerifiedNeedsSignInDTO {
+  verified: true;
+  requiresSignIn: true;
+  email: string;
+  message: string;
+}
+
 export type SignUpResponseDTO = AuthResponseDTO | AuthPendingVerificationDTO;
+export type VerifyEmailResponseDTO = AuthResponseDTO | AuthVerifiedNeedsSignInDTO;
 
 export const SignUpSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -634,6 +642,7 @@ export const SignInSchema = z.object({
 export const VerifyEmailSchema = z.object({
   email: z.string().trim().email().max(160),
   code: OtpCodeSchema,
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
 });
 
 export const ResendVerificationSchema = z.object({

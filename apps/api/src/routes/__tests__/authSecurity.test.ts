@@ -9,9 +9,8 @@ import type { EmailSendRequest, EmailSendResult, MailerProvider } from '../../se
 // Set up isolated temp SQLite database BEFORE importing db/routes.
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cadence-auth-test-'));
 const dbPath = path.join(tmpDir, 'test.db');
-process.env.DATABASE_URL = '';
+process.env.DATABASE_URL = dbPath;
 process.env.TURSO_DATABASE_URL = '';
-process.env.SQLITE_DB_PATH = dbPath;
 process.env.AUTH_OTP_SECRET = 'test-otp-secret-key-at-least-32-bytes-long';
 process.env.AUTH_REQUIRE_EMAIL_VERIFICATION = 'true';
 process.env.EMAIL_DAILY_LIMIT = '100';
@@ -93,6 +92,9 @@ beforeEach(async () => {
   await dbModule.db.delete(schemaModule.emailVerificationCodes);
   await dbModule.db.delete(schemaModule.pendingRegistrations);
   await dbModule.db.delete(schemaModule.authRateLimits);
+  await dbModule.db.delete(schemaModule.pushTokens);
+  await dbModule.db.delete(schemaModule.sessions);
+  await dbModule.db.delete(schemaModule.users);
 });
 
 afterAll(async () => {
@@ -433,6 +435,17 @@ describe('Cadence v0.1.6 Auth Security Overhaul', () => {
     expect(blockedSignIn.statusCode).toBe(403);
     expect(blockedSignIn.json().code).toBe('EMAIL_NOT_VERIFIED');
 
+    // Unverified existing accounts MUST NOT be eligible for password-reset takeover.
+    const unverifiedForgot = await app.inject({
+      method: 'POST',
+      url: '/api/auth/forgot-password',
+      payload: { email },
+    });
+    expect(unverifiedForgot.statusCode).toBe(200);
+    expect(
+      capturedEmails.some((m) => m.to === email && m.purpose === 'reset_password')
+    ).toBe(false);
+
     const resendRes = await app.inject({
       method: 'POST',
       url: '/api/auth/resend-verification',
@@ -441,13 +454,55 @@ describe('Cadence v0.1.6 Auth Security Overhaul', () => {
     expect(resendRes.statusCode).toBe(200);
     const code = latestCodeFor(email, 'verify_email');
 
-    const verifyRes = await app.inject({
+    // Chained legacy takeover attempt 1: OTP alone MUST NOT verify or enable password reset.
+    const otpOnlyVerify = await app.inject({
       method: 'POST',
       url: '/api/auth/verify-email',
       payload: { email, code },
     });
+    expect(otpOnlyVerify.statusCode).toBe(401);
+    expect(otpOnlyVerify.json().code).toBe('CREDENTIALS_REQUIRED');
+
+    // Chained legacy takeover attempt 2: wrong password + valid OTP MUST fail (OTP preserved).
+    const wrongPassVerify = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-email',
+      payload: { email, code, password: 'wrong-legacy-password' },
+    });
+    expect(wrongPassVerify.statusCode).toBe(401);
+    expect(wrongPassVerify.json().code).toBe('INVALID_CREDENTIALS');
+
+    // Account MUST still be unverified and ineligible for password reset.
+    const stillUnverifiedForgot = await app.inject({
+      method: 'POST',
+      url: '/api/auth/forgot-password',
+      payload: { email },
+    });
+    expect(stillUnverifiedForgot.statusCode).toBe(200);
+    expect(
+      capturedEmails.some((m) => m.to === email && m.purpose === 'reset_password')
+    ).toBe(false);
+
+    // Legitimate owner proves BOTH valid existing password AND OTP.
+    // Still MUST NOT issue a session token inside verify-email.
+    const verifyRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-email',
+      payload: { email, code, password: 'legacy passphrase 99' },
+    });
     expect(verifyRes.statusCode).toBe(200);
-    const newToken = verifyRes.json().token as string;
+    expect(verifyRes.json().verified).toBe(true);
+    expect(verifyRes.json().requiresSignIn).toBe(true);
+    expect(verifyRes.json().token).toBeUndefined();
+
+    // Signing in with the real password now succeeds and unlocks existing data.
+    const signInRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signin',
+      payload: { email, password: 'legacy passphrase 99' },
+    });
+    expect(signInRes.statusCode).toBe(200);
+    const newToken = signInRes.json().token as string;
 
     const okCal = await app.inject({
       method: 'GET',

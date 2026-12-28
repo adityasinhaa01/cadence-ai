@@ -14,20 +14,25 @@ export function maskEmail(email: string): string {
 
 interface VerifyEmailPanelProps {
   email: string;
+  initialPassword?: string;
   initialCooldownSeconds?: number;
   existingUserNotice?: boolean;
   onVerified: (user: UserDTO, token: string) => void;
+  onVerifiedNeedsSignIn?: (message: string) => void;
   onChangeEmail: () => void;
 }
 
 export function VerifyEmailPanel({
   email,
+  initialPassword = '',
   initialCooldownSeconds = 60,
   existingUserNotice = false,
   onVerified,
+  onVerifiedNeedsSignIn,
   onChangeEmail,
 }: VerifyEmailPanelProps) {
   const [code, setCode] = useState('');
+  const [accountPassword, setAccountPassword] = useState(initialPassword);
   const [cooldown, setCooldown] = useState(initialCooldownSeconds);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
@@ -51,8 +56,22 @@ export function VerifyEmailPanel({
     setSubmitting(true);
 
     try {
-      const res = await api.verifyEmail({ email, code });
+      const res = await api.verifyEmail({
+        email,
+        code,
+        password: existingUserNotice && accountPassword ? accountPassword : undefined,
+      });
       setSuccess(true);
+      if ('requiresSignIn' in res) {
+        window.setTimeout(() => {
+          if (onVerifiedNeedsSignIn) {
+            onVerifiedNeedsSignIn(res.message);
+          } else {
+            onChangeEmail();
+          }
+        }, 350);
+        return;
+      }
       setAuthToken(res.token);
       window.setTimeout(() => {
         onVerified(res.user, res.token);
@@ -162,9 +181,37 @@ export function VerifyEmailPanel({
           idPrefix="verify-otp"
         />
 
+        {existingUserNotice && (
+          <div>
+            <label
+              htmlFor="verify-account-password"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+            >
+              Existing Account Password
+            </label>
+            <input
+              id="verify-account-password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={accountPassword}
+              onChange={(e) => {
+                setAccountPassword(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="Confirm your current password"
+              className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+            />
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={submitting || code.length !== 6}
+          disabled={
+            submitting ||
+            code.length !== 6 ||
+            (existingUserNotice && !accountPassword)
+          }
           className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
           <span>{submitting ? 'Verifying...' : 'Verify & Continue'}</span>

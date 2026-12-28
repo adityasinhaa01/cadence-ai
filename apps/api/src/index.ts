@@ -20,6 +20,7 @@ import { notificationRoutes } from './routes/notifications.js';
 import { startHabitCron } from './services/verifiers.js';
 import { startNotificationScheduler } from './services/notifications/engine.js';
 import { startJobSpyBridge } from './services/jobspyProcess.js';
+import { createCorsOriginChecker } from './services/cors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
@@ -47,18 +48,23 @@ async function main() {
     trustProxy,
     bodyLimit: 25 * 1024 * 1024, // 25MB for multi-page PDF base64 uploads
   });
-  const corsOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : null;
-  if (process.env.NODE_ENV === 'production' && (!corsOrigins || corsOrigins.length === 0)) {
+  const corsConfig = createCorsOriginChecker({
+    isProduction: process.env.NODE_ENV === 'production',
+    rawOrigins: process.env.CORS_ORIGIN,
+  });
+  if (corsConfig.rejectedEntries.length > 0) {
     app.log.warn(
-      'CORS_ORIGIN is not set in production; set an explicit comma-separated origin allowlist for hardened browser security.'
+      { rejected: corsConfig.rejectedEntries },
+      'Ignored invalid CORS_ORIGIN entries (wildcards, null, and non-http(s) values are rejected).'
+    );
+  }
+  if (corsConfig.failClosed) {
+    app.log.error(
+      'CORS_ORIGIN is missing or empty in production; failing closed and denying all browser cross-origin requests.'
     );
   }
   await app.register(cors, {
-    origin: corsOrigins && corsOrigins.length > 0 ? corsOrigins : true,
+    origin: corsConfig.origin,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     credentials: true,
   });

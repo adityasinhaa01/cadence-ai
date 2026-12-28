@@ -39,6 +39,7 @@ import type {
   UserDTO,
   UserResumeDTO,
   UserRole,
+  VerifyEmailResponseDTO,
 } from '@cadence/shared';
 
 const DEFAULT_PROD_API_ORIGIN = 'https://cadence-ai-060a12554a2f.herokuapp.com';
@@ -190,8 +191,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  verifyEmail: (data: { email: string; code: string }) =>
-    request<AuthResponseDTO>('/auth/verify-email', {
+  verifyEmail: (data: { email: string; code: string; password?: string }) =>
+    request<VerifyEmailResponseDTO>('/auth/verify-email', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
