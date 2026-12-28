@@ -82,6 +82,7 @@ export function SettingsModal({
   const [geminiConn, setGeminiConn] = useState<{
     state: ProviderConnectionState;
     message?: string;
+    lastVerifiedAt?: string;
     testing?: boolean;
   }>(() => ({
     state: settings.geminiApiKey?.trim() ? 'not_verified' : 'not_configured',
@@ -89,24 +90,52 @@ export function SettingsModal({
   const [firecrawlConn, setFirecrawlConn] = useState<{
     state: ProviderConnectionState;
     message?: string;
+    lastVerifiedAt?: string;
     testing?: boolean;
   }>(() => ({
     state: settings.firecrawlApiKey?.trim() ? 'not_verified' : 'not_configured',
   }));
 
+  useEffect(() => {
+    // Load persisted connection statuses without triggering any external provider API call.
+    api
+      .getConnectionStatuses()
+      .then((res) => {
+        setGeminiConn({
+          state: res.gemini.status,
+          message: res.gemini.message,
+          lastVerifiedAt: res.gemini.lastVerifiedAt,
+          testing: false,
+        });
+        setFirecrawlConn({
+          state: res.firecrawl.status,
+          message: res.firecrawl.message,
+          lastVerifiedAt: res.firecrawl.lastVerifiedAt,
+          testing: false,
+        });
+      })
+      .catch(() => {});
+  }, [currentUser.id]);
+
   const runConnectionTest = async (provider: 'gemini' | 'firecrawl') => {
     const key = provider === 'gemini' ? form.geminiApiKey : form.firecrawlApiKey;
     const setter = provider === 'gemini' ? setGeminiConn : setFirecrawlConn;
-    setter({ state: 'not_verified', testing: true });
+    setter((prev) => ({ ...prev, testing: true }));
     try {
       const res = await api.testApiConnection(provider, key);
-      setter({ state: res.status, message: res.message, testing: false });
-    } catch {
       setter({
-        state: 'unavailable',
-        message: 'Backend request failed while testing connection.',
+        state: res.status,
+        message: res.message,
+        lastVerifiedAt: res.lastVerifiedAt,
         testing: false,
       });
+    } catch {
+      setter((prev) => ({
+        state: prev.state === 'connected' ? 'stale' : 'unavailable',
+        message: 'Backend request failed while testing connection.',
+        lastVerifiedAt: prev.lastVerifiedAt,
+        testing: false,
+      }));
     }
   };
 
@@ -122,6 +151,8 @@ export function SettingsModal({
         return { label: 'Endpoint Deprecated', cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30' };
       case 'rate_limited':
         return { label: 'Rate Limited', cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' };
+      case 'stale':
+        return { label: 'Stale', cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' };
       case 'unavailable':
         return { label: 'Unavailable', cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30' };
       case 'not_verified':
@@ -318,9 +349,14 @@ export function SettingsModal({
                     </button>
                   </div>
                 </div>
-                {item.state.message && (
+                {(item.state.message || item.state.lastVerifiedAt) && (
                   <p className="text-[10px] text-slate-500 dark:text-zinc-400">
                     {item.state.message}
+                    {item.state.lastVerifiedAt && (
+                      <span className="ml-1 opacity-80">
+                        · Last verified {new Date(item.state.lastVerifiedAt).toLocaleString()}
+                      </span>
+                    )}
                   </p>
                 )}
               </div>

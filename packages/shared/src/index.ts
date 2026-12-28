@@ -897,12 +897,21 @@ export type ProviderConnectionState =
   | 'quota_exhausted'
   | 'deprecated_endpoint'
   | 'rate_limited'
+  | 'stale'
   | 'unavailable';
 
 export interface ProviderConnectionTestDTO {
   provider: 'gemini' | 'firecrawl';
   status: ProviderConnectionState;
   message: string;
+  lastCheckedAt?: string;
+  lastVerifiedAt?: string;
+  isStale?: boolean;
+}
+
+export interface ConnectionStatusesDTO {
+  gemini: ProviderConnectionTestDTO;
+  firecrawl: ProviderConnectionTestDTO;
 }
 
 export type NotificationCategory =

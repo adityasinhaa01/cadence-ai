@@ -15,6 +15,7 @@ import type {
   CalendarEventDTO,
   CalendarType,
   CodingAnalyticsDTO,
+  ConnectionStatusesDTO,
   EventStatus,
   ExamPlanDTO,
   ExamTopicDTO,
@@ -334,6 +335,8 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+  getConnectionStatuses: () =>
+    request<ConnectionStatusesDTO>('/settings/connection-status'),
   testApiConnection: (provider: 'gemini' | 'firecrawl', apiKey?: string) =>
     request<ProviderConnectionTestDTO>('/settings/test-connection', {
       method: 'POST',
