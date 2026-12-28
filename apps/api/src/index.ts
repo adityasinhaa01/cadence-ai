@@ -77,9 +77,12 @@ async function main() {
   }));
 
   app.get('/api/version', async (req) => {
-    const query = (req.query || {}) as { channel?: string };
+    const query = (req.query || {}) as { channel?: string; testToken?: string };
     const channel = query.channel === 'test' ? 'test' : 'stable';
-    return getLatestVersionInfo({ channel });
+    const headerToken = typeof req.headers['x-update-test-token'] === 'string'
+      ? req.headers['x-update-test-token']
+      : undefined;
+    return getLatestVersionInfo({ channel, testToken: headerToken || query.testToken || null });
   });
 
   await app.register(authRoutes);

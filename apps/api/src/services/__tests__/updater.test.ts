@@ -8,11 +8,33 @@ import {
 } from '../updater.js';
 
 describe('updater service', () => {
-  it('computes monotonic Android version codes from semver', () => {
-    expect(computeAndroidVersionCode('0.1.5')).toBe(105);
-    expect(computeAndroidVersionCode('v0.1.6')).toBe(106);
-    expect(computeAndroidVersionCode('1.2.3')).toBe(10203);
-    expect(computeAndroidVersionCode('0.1.6-test.1')).toBe(106);
+  it('computes permanently monotonic Android version codes across test and stable channels', () => {
+    const legacyV015 = 105;
+    const legacyTest1 = 1060;
+    const legacyTest2 = 1061;
+    const test016_1 = computeAndroidVersionCode('0.1.6-test.1');
+    const test016_2 = computeAndroidVersionCode('0.1.6-test.2');
+    const stable016 = computeAndroidVersionCode('v0.1.6');
+    const test017_1 = computeAndroidVersionCode('0.1.7-test.1');
+    const stable017 = computeAndroidVersionCode('0.1.7');
+    const stable123 = computeAndroidVersionCode('1.2.3');
+
+    expect(test016_1).toBe(10601);
+    expect(test016_2).toBe(10602);
+    expect(stable016).toBe(10699);
+    expect(test017_1).toBe(10701);
+    expect(stable017).toBe(10799);
+    expect(stable123).toBe(1020399);
+
+    // Strictly monotonic upgrade chain — no uninstall ever required.
+    expect(legacyV015).toBeLessThan(legacyTest1);
+    expect(legacyTest1).toBeLessThan(legacyTest2);
+    expect(legacyTest2).toBeLessThan(test016_1);
+    expect(test016_1).toBeLessThan(test016_2);
+    expect(test016_2).toBeLessThan(stable016);
+    expect(stable016).toBeLessThan(test017_1);
+    expect(test017_1).toBeLessThan(stable017);
+    expect(stable017).toBeLessThan(stable123);
   });
 
   it('allows only approved HTTPS release distribution hosts', () => {

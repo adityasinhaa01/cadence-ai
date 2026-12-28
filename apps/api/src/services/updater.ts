@@ -1,4 +1,8 @@
-import type { ReleaseAssetMetaDTO, VersionInfoDTO } from '@cadence/shared';
+import {
+  computeAndroidVersionCode as sharedComputeAndroidVersionCode,
+  type ReleaseAssetMetaDTO,
+  type VersionInfoDTO,
+} from '@cadence/shared';
 
 interface GitHubAsset {
   name?: string;
@@ -97,10 +101,7 @@ export function resolveReleaseAssets(
 }
 
 export function computeAndroidVersionCode(version: string): number {
-  const clean = version.trim().replace(/^v/i, '').split('-')[0];
-  const [maj, min, pat] = clean.split('.').map((n) => Number(n) || 0);
-  const code = maj * 10000 + min * 100 + pat;
-  return code > 0 ? code : 1;
+  return sharedComputeAndroidVersionCode(version);
 }
 
 export function buildVersionInfoFromRelease(
@@ -167,14 +168,20 @@ async function fetchChecksumMap(assets: GitHubAsset[] = []): Promise<Record<stri
 export async function getLatestVersionInfo(opts?: {
   bypassCache?: boolean;
   channel?: 'stable' | 'test';
+  testToken?: string | null;
 }): Promise<VersionInfoDTO> {
   const channel = opts?.channel === 'test' ? 'test' : 'stable';
   const now = Date.now();
 
   if (channel === 'test') {
     const testManifestUrl = (process.env.APP_TEST_CHANNEL_URL || '').trim();
-    if (!testManifestUrl || !isApprovedUpdateUrl(testManifestUrl)) {
-      // Never advertise test builds automatically when no isolated test channel is configured.
+    const requiredToken = (process.env.UPDATE_TEST_CHANNEL_TOKEN || '').trim();
+    // Gate isolated test channel behind token when configured; never advertise test builds to production.
+    if (
+      !testManifestUrl ||
+      !isApprovedUpdateUrl(testManifestUrl) ||
+      (requiredToken && opts?.testToken !== requiredToken)
+    ) {
       return getLatestVersionInfo({ bypassCache: opts?.bypassCache, channel: 'stable' });
     }
     if (!opts?.bypassCache && cachedTestRelease && now - cachedTestRelease.fetchedAt < CACHE_TTL_MS) {

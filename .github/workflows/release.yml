@@ -56,9 +56,19 @@ jobs:
         run: |
           RAW_TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VERSION="${RAW_TAG#v}"
-          IFS='.' read -r MAJ MIN PAT <<< "${VERSION%%-*}"
-          VERSION_CODE=$(( ${MAJ:-0} * 10000 + ${MIN:-0} * 100 + ${PAT:-0} ))
-          if [ "$VERSION_CODE" -lt 1 ]; then VERSION_CODE=1; fi
+          VERSION_CODE="$(node -e "
+            const v = process.argv[1].trim().replace(/^v/i,'');
+            const m = v.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+            if (!m) process.exit(1);
+            const maj=+m[1], min=+m[2], pat=+m[3], pre=m[4]||'';
+            let off = 99;
+            if (pre) {
+              const nm = pre.match(/(\d+)$/);
+              off = Math.min(98, Math.max(1, nm ? +nm[1] : 1));
+            }
+            console.log(maj*1000000 + min*10000 + pat*100 + off);
+          " "$VERSION")"
+          echo "Computed ANDROID_VERSION_CODE=$VERSION_CODE for version $VERSION"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "ANDROID_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 

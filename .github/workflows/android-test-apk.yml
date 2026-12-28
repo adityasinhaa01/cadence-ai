@@ -8,9 +8,9 @@ on:
         required: true
         default: '0.1.6'
       version_code:
-        description: 'Monotonic Android versionCode (e.g. 106)'
-        required: true
-        default: '106'
+        description: 'Optional override (leave empty to auto-compute monotonic code)'
+        required: false
+        default: ''
       api_url:
         description: 'Backend API URL baked into the test APK'
         required: true
@@ -77,8 +77,26 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
           keytool -list -keystore release.keystore -storepass "$CADENCE_KEYSTORE_PASSWORD" -alias "$CADENCE_KEY_ALIAS" >/dev/null
           export CADENCE_KEYSTORE_PATH="$(pwd)/release.keystore"
-          export CADENCE_VERSION_CODE="${{ github.event.inputs.version_code }}"
           export CADENCE_VERSION_NAME="${{ github.event.inputs.version_name }}"
+          COMPUTED_CODE="$(node -e "
+            const v = process.argv[1].trim().replace(/^v/i,'');
+            const m = v.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+            if (!m) process.exit(1);
+            const maj=+m[1], min=+m[2], pat=+m[3], pre=m[4]||'';
+            let off = 99;
+            if (pre) {
+              const nm = pre.match(/(\d+)$/);
+              off = Math.min(98, Math.max(1, nm ? +nm[1] : 1));
+            }
+            console.log(maj*1000000 + min*10000 + pat*100 + off);
+          " "$CADENCE_VERSION_NAME")"
+          INPUT_CODE="${{ github.event.inputs.version_code }}"
+          if [ -n "$INPUT_CODE" ] && [ "$INPUT_CODE" != "$COMPUTED_CODE" ]; then
+            echo "ERROR: Supplied version_code ($INPUT_CODE) does not match monotonic formula ($COMPUTED_CODE) for $CADENCE_VERSION_NAME."
+            exit 1
+          fi
+          export CADENCE_VERSION_CODE="$COMPUTED_CODE"
+          echo "Using monotonic CADENCE_VERSION_CODE=$CADENCE_VERSION_CODE for $CADENCE_VERSION_NAME"
           export CADENCE_REQUIRE_RELEASE_SIGNING=1
           node ../../../apps/mobile/scripts/validate-android-release.mjs
           ./gradlew assembleRelease \
@@ -92,7 +110,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cadence-test-apk-${{ github.event.inputs.version_name }}-${{ github.event.inputs.version_code }}
+          name: cadence-test-apk-${{ github.event.inputs.version_name }}
           path: |
             test-artifacts/Cadence-*-test-Android.apk
             test-artifacts/SHA256SUMS.txt

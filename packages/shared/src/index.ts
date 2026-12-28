@@ -683,6 +683,39 @@ export interface ReleaseAssetMetaDTO {
   sha256?: string | null;
 }
 
+/**
+ * Centralized permanently monotonic Android versionCode strategy:
+ *   versionCode = major * 1_000_000 + minor * 10_000 + patch * 100 + channelOffset
+ *
+ * Channel offsets:
+ *   - Pre-release / test builds (e.g. `0.1.6-test.1`, `0.1.6-rc.2`): 1..98 (clamped)
+ *   - Stable release builds (no prerelease suffix, e.g. `0.1.6`):   99
+ *
+ * Guarantees strict monotonicity across historical and future builds:
+ *   v0.1.5 (105) < legacy test (1060, 1061) < 0.1.6-test.1 (10601)
+ *   < 0.1.6-test.2 (10602) < stable v0.1.6 (10699) < 0.1.7-test.1 (10701)
+ *   < stable v0.1.7 (10799).
+ */
+export function computeAndroidVersionCode(version: string): number {
+  const clean = version.trim().replace(/^v/i, '');
+  const match = clean.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+  if (!match) return 1;
+  const maj = Number(match[1]) || 0;
+  const min = Number(match[2]) || 0;
+  const pat = Number(match[3]) || 0;
+  const prerelease = match[4] || '';
+
+  let channelOffset = 99; // Stable release
+  if (prerelease) {
+    const numMatch = prerelease.match(/(\d+)$/);
+    const n = numMatch ? Number(numMatch[1]) : 1;
+    channelOffset = Math.min(98, Math.max(1, n));
+  }
+
+  const code = maj * 1_000_000 + min * 10_000 + pat * 100 + channelOffset;
+  return code > 0 ? code : 1;
+}
+
 export interface VersionInfoDTO {
   latestVersion: string;
   minSupportedVersion: string | null;
