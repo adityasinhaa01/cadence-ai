@@ -25,7 +25,11 @@ import {
 } from '../db/schema.js';
 import { rowToScrapedJobDTO } from '../services/jobs/pipeline.js';
 import { getUserSettingsDTO, requireAdmin } from '../services/auth.js';
-import { previewCampaign, sendCampaign } from '../services/notifications/campaigns.js';
+import {
+  getCampaignHistory,
+  previewCampaign,
+  sendCampaign,
+} from '../services/notifications/campaigns.js';
 
 function parsePlannedBlocks(raw: string): ExamPlannedBlockDTO[] {
   try {
@@ -395,6 +399,13 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     }
     const preview = await previewCampaign(parsed.data);
     return { preview };
+  });
+
+  app.get('/api/admin/campaigns/history', async (req, reply) => {
+    const admin = await requireAdmin(req, reply);
+    if (!admin) return;
+    const history = await getCampaignHistory();
+    return { history };
   });
 
   app.post('/api/admin/campaigns/send', async (req, reply) => {

@@ -263,6 +263,58 @@ export const api = {
     request<{ ok: boolean }>(`/admin/users/${userId}`, {
       method: 'DELETE',
     }),
+  previewAdminCampaign: (payload: {
+    type: 'app_update' | 'verification_reminder';
+    targetVersion?: string;
+    milestone?: 'grace_start' | 'days_3' | 'days_1' | 'expired';
+  }) =>
+    request<{
+      preview: {
+        type: 'app_update' | 'verification_reminder';
+        dedupeKey: string;
+        title: string;
+        body: string;
+        eligibleUsers: number;
+        eligibleDevices: number;
+        skippedAlreadySent: number;
+        skippedIneligible: number;
+        updateFirstFallbackUsers: number;
+      };
+    }>('/admin/campaigns/preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  sendAdminCampaign: (payload: {
+    type: 'app_update' | 'verification_reminder';
+    targetVersion?: string;
+    milestone?: 'grace_start' | 'days_3' | 'days_1' | 'expired';
+    confirm: true;
+  }) =>
+    request<{
+      result: {
+        dedupeKey: string;
+        eligibleUsers: number;
+        eligibleDevices: number;
+        sent: number;
+        failed: number;
+        deactivatedTokens: number;
+        error?: string;
+      };
+    }>('/admin/campaigns/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getAdminCampaignHistory: () =>
+    request<{
+      history: Array<{
+        dedupeKey: string;
+        title: string;
+        total: number;
+        sent: number;
+        failed: number;
+        lastSentAt: string;
+      }>;
+    }>('/admin/campaigns/history'),
 
   getCalendars: () => request<{ calendars: CalendarDTO[] }>('/calendars'),
   createCalendar: (data: { name: string; color: string; type: CalendarType }) =>

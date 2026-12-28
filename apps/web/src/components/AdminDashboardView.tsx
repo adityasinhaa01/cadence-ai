@@ -24,6 +24,7 @@ import type {
   UserRole,
 } from '@cadence/shared';
 import { api } from '../lib/api';
+import { AdminCampaignsCard } from './AdminCampaignsCard';
 
 interface AdminDashboardViewProps {
   currentUserId: string;
@@ -334,6 +335,8 @@ export function AdminDashboardView({ currentUserId }: AdminDashboardViewProps) {
             />
           </form>
         </div>
+
+        <AdminCampaignsCard />
 
         {/* Main Split: Users List + Full User Activity Inspector */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

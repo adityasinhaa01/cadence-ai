@@ -575,5 +575,11 @@ export function startNotificationScheduler(): void {
     void runScheduledNotificationChecks().catch((err) => {
       console.error('[NotificationScheduler] error:', err);
     });
+    // Strictly a no-op while AUTH_VERIFICATION_GRACE_START is unset.
+    void import('./campaigns.js')
+      .then((m) => m.runVerificationMilestoneTick())
+      .catch((err) => {
+        console.error('[VerificationMilestone] error:', err);
+      });
   });
 }

@@ -226,7 +226,36 @@ export async function previewCampaign(input: CampaignInput): Promise<CampaignPre
   };
 }
 
-export async function checkReleaseAssetAvailable(url: string): Promise<boolean> {
+export async function checkReleaseAssetAvailable(
+  targetVersionOrUrl: string,
+  explicitUrl?: string
+): Promise<boolean> {
+  // Check actual GitHub release APK asset via the Releases API (not just HTML page availability).
+  const isVersion = /^\d+\.\d+\.\d+/.test(targetVersionOrUrl.trim().replace(/^v/i, ''));
+  if (isVersion && !explicitUrl) {
+    const cleanVer = targetVersionOrUrl.trim().replace(/^v/i, '');
+    try {
+      const apiRes = await fetch(
+        `https://api.github.com/repos/adityasinhaa01/cadence-ai/releases/tags/v${cleanVer}`,
+        {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: AbortSignal.timeout(6_000),
+        }
+      );
+      if (!apiRes.ok) return false;
+      const json = (await apiRes.json()) as {
+        draft?: boolean;
+        assets?: Array<{ name?: string; size?: number }>;
+      };
+      if (json.draft) return false;
+      return Boolean(
+        json.assets?.some((a) => typeof a.name === 'string' && a.name.endsWith('.apk') && (a.size || 0) > 0)
+      );
+    } catch {
+      return false;
+    }
+  }
+  const url = explicitUrl || targetVersionOrUrl;
   try {
     const res = await fetch(url, {
       method: 'HEAD',
@@ -237,6 +266,68 @@ export async function checkReleaseAssetAvailable(url: string): Promise<boolean> 
   } catch {
     return false;
   }
+}
+
+export interface CampaignHistoryItem {
+  dedupeKey: string;
+  title: string;
+  total: number;
+  sent: number;
+  failed: number;
+  lastSentAt: string;
+}
+
+export async function getCampaignHistory(): Promise<CampaignHistoryItem[]> {
+  const rows = await db
+    .select({
+      dedupeKey: notificationInbox.dedupeKey,
+      title: notificationInbox.title,
+      deliveryStatus: notificationInbox.deliveryStatus,
+      createdAt: notificationInbox.createdAt,
+    })
+    .from(notificationInbox);
+
+  const grouped = new Map<string, CampaignHistoryItem>();
+  for (const r of rows) {
+    if (!r.dedupeKey.startsWith('campaign:')) continue;
+    const item = grouped.get(r.dedupeKey) || {
+      dedupeKey: r.dedupeKey,
+      title: r.title,
+      total: 0,
+      sent: 0,
+      failed: 0,
+      lastSentAt: r.createdAt,
+    };
+    item.total += 1;
+    if (r.deliveryStatus === 'sent') item.sent += 1;
+    if (r.deliveryStatus === 'failed') item.failed += 1;
+    if (r.createdAt > item.lastSentAt) item.lastSentAt = r.createdAt;
+    grouped.set(r.dedupeKey, item);
+  }
+  return Array.from(grouped.values()).sort((a, b) => b.lastSentAt.localeCompare(a.lastSentAt));
+}
+
+/**
+ * Automatic verification milestone scheduler tick.
+ * Strictly a no-op while AUTH_VERIFICATION_GRACE_START is unset or invalid.
+ */
+export async function runVerificationMilestoneTick(): Promise<CampaignSendResult | null> {
+  const { getVerificationGraceStatus } = await import('../auth.js');
+  const grace = getVerificationGraceStatus();
+  if (!grace.active) return null;
+
+  let milestone: VerificationMilestone;
+  if (grace.expired) {
+    milestone = 'expired';
+  } else if (grace.daysRemaining <= 1) {
+    milestone = 'days_1';
+  } else if (grace.daysRemaining <= 3) {
+    milestone = 'days_3';
+  } else {
+    milestone = 'grace_start';
+  }
+
+  return sendCampaign({ type: 'verification_reminder', milestone });
 }
 
 export async function sendCampaign(
@@ -250,9 +341,12 @@ export async function sendCampaign(
   const { copy, recipients, skippedAlreadySent, skippedIneligible, updateFirstFallbackUsers } =
     await resolveRecipients(input);
 
-  // Verify release asset exists before sending any app_update campaign.
+  // Verify actual GitHub release asset exists before sending any app_update campaign.
   if (input.type === 'app_update' && !deps?.skipAssetCheck) {
-    const available = await checkReleaseAssetAvailable(copy.releaseUrl);
+    const available = await checkReleaseAssetAvailable(
+      input.releaseUrl ? input.releaseUrl : input.targetVersion || '0.1.6',
+      input.releaseUrl
+    );
     if (!available) {
       return {
         type: input.type,
