@@ -28,8 +28,8 @@ interface CadenceUpdaterBridge {
     minVersionCode?: number;
   }) => Promise<{ status: 'installing' | 'permission_required' | 'cancelled'; versionCode?: number }>;
   addListener?: (
-    eventName: 'updateProgress',
-    cb: (data: UpdateProgressEvent) => void
+    eventName: 'updateProgress' | 'installPermissionResumed',
+    cb: (data: UpdateProgressEvent & { permissionGranted?: boolean }) => void
   ) => Promise<{ remove: () => Promise<void> }> | { remove: () => void };
 }
 

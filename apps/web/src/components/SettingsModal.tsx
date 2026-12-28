@@ -32,9 +32,29 @@ interface SettingsModalProps {
   apiConnected: boolean;
   calendarPrefs?: CalendarPreferences;
   onSaveCalendarPrefs?: (prefs: CalendarPreferences) => void;
+  focusUpdates?: boolean;
   onClose: () => void;
   onSave: (data: Partial<AppSettingsDTO>) => Promise<void>;
   onSignOut: () => void;
+}
+
+interface DesktopUpdaterState {
+  supported: boolean;
+  mode: 'auto' | 'deb_manual' | 'macos_unsigned' | 'dev';
+  platform: string;
+  version: string;
+  reason?: string;
+}
+
+interface DesktopUpdateStatusPayload {
+  status: 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'cancelled' | 'error';
+  version?: string;
+  percent?: number;
+  bytesPerSecond?: number;
+  transferred?: number;
+  total?: number;
+  releaseNotes?: string;
+  message?: string;
 }
 
 declare global {
@@ -44,6 +64,14 @@ declare global {
       notify: (title: string, body: string) => void;
       getToken?: () => string | null;
       setToken?: (token: string | null) => void;
+      updater?: {
+        getState: () => Promise<DesktopUpdaterState>;
+        checkForUpdates: () => Promise<{ ok: boolean; state?: DesktopUpdaterState; version?: string; releaseNotes?: string; error?: string }>;
+        downloadUpdate: () => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
+        cancelDownload: () => Promise<{ cancelled: boolean }>;
+        quitAndInstall: () => Promise<{ ok: boolean; error?: string }>;
+        onStatus: (cb: (payload: DesktopUpdateStatusPayload) => void) => () => void;
+      };
     };
   }
 }
@@ -54,6 +82,7 @@ export function SettingsModal({
   apiConnected,
   calendarPrefs: externalCalPrefs,
   onSaveCalendarPrefs,
+  focusUpdates,
   onClose,
   onSave,
   onSignOut,
@@ -76,10 +105,48 @@ export function SettingsModal({
   const [updateBusy, setUpdateBusy] = useState(false);
   const [needsInstallPermission, setNeedsInstallPermission] = useState(false);
   const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+  const [desktopUpdaterState, setDesktopUpdaterState] = useState<DesktopUpdaterState | null>(null);
+  const [desktopUpdateStatus, setDesktopUpdateStatus] = useState<DesktopUpdateStatusPayload | null>(null);
+  const updatesSectionRef = React.useRef<HTMLDivElement | null>(null);
   const installedVersion =
-    nativeVersion?.versionName || (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.6';
+    desktopUpdaterState?.version ||
+    nativeVersion?.versionName ||
+    (import.meta.env.VITE_APP_VERSION || '').trim() ||
+    '0.1.6';
   const clientPlatform = detectClientPlatform();
   const nativeUpdater = getNativeUpdater();
+  const desktopUpdater = typeof window !== 'undefined' ? window.cadenceDesktop?.updater : undefined;
+
+  useEffect(() => {
+    if (focusUpdates && updatesSectionRef.current) {
+      updatesSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [focusUpdates]);
+
+  useEffect(() => {
+    if (!desktopUpdater) return;
+    let active = true;
+    desktopUpdater
+      .getState()
+      .then((s) => {
+        if (active) setDesktopUpdaterState(s);
+      })
+      .catch(() => {});
+    const unsubscribe = desktopUpdater.onStatus((payload) => {
+      if (!active) return;
+      setDesktopUpdateStatus(payload);
+      if (payload.status === 'error' && payload.message) {
+        setUpdateError(payload.message);
+      }
+      if (payload.status === 'downloaded' || payload.status === 'cancelled' || payload.status === 'error') {
+        setUpdateBusy(false);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [desktopUpdater]);
 
   useEffect(() => {
     if (!nativeUpdater) return;
@@ -92,8 +159,30 @@ export function SettingsModal({
         }
       })
       .catch(() => {});
+
+    let permHandle: { remove: () => void | Promise<void> } | null = null;
+    if (nativeUpdater.addListener) {
+      Promise.resolve(
+        nativeUpdater.addListener('installPermissionResumed', () => {
+          if (active) {
+            setNeedsInstallPermission(false);
+            void nativeUpdater.installCachedApk().catch((err) => {
+              if (active) setUpdateError(err instanceof Error ? err.message : 'Could not resume installer.');
+            });
+          }
+        })
+      )
+        .then((h) => {
+          permHandle = h;
+        })
+        .catch(() => {});
+    }
+
     return () => {
       active = false;
+      if (permHandle) {
+        void Promise.resolve(permHandle.remove()).catch(() => {});
+      }
     };
   }, [nativeUpdater]);
 
@@ -102,12 +191,30 @@ export function SettingsModal({
     setUpdateError(null);
     setNeedsInstallPermission(false);
     try {
-      const info = await api.getVersionInfo();
-      setUpdateInfo(info);
+      if (desktopUpdater && desktopUpdaterState?.mode === 'auto') {
+        const res = await desktopUpdater.checkForUpdates();
+        if (!res.ok && res.error) {
+          setUpdateError(res.error);
+        }
+      } else {
+        const info = await api.getVersionInfo();
+        setUpdateInfo(info);
+      }
     } catch {
       setUpdateError('Could not check for updates right now. Please try again later.');
     } finally {
       setUpdateChecking(false);
+    }
+  };
+
+  const handleDesktopDownload = async () => {
+    if (!desktopUpdater) return;
+    setUpdateBusy(true);
+    setUpdateError(null);
+    const res = await desktopUpdater.downloadUpdate();
+    if (!res.ok && !res.cancelled && res.error) {
+      setUpdateError(res.error);
+      setUpdateBusy(false);
     }
   };
 
@@ -884,14 +991,29 @@ export function SettingsModal({
         )}
 
         {/* App Updates */}
-        <div className="p-2.5 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-950/40 space-y-2">
+        <div
+          ref={updatesSectionRef}
+          className={`p-2.5 rounded-xl border bg-stone-50/50 dark:bg-zinc-950/40 space-y-2 transition-colors ${
+            focusUpdates
+              ? 'border-emerald-500 ring-1 ring-emerald-500/40'
+              : 'border-stone-200/90 dark:border-zinc-800'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div>
               <span className="font-medium text-slate-700 dark:text-zinc-200">
                 Cadence v{installedVersion}
                 {nativeVersion?.versionCode ? ` (${nativeVersion.versionCode})` : ''}
               </span>
-              {updateInfo && (
+              {desktopUpdaterState?.mode === 'auto' && desktopUpdateStatus?.status === 'available' && (
+                <span className="ml-2 text-[10px] text-emerald-600 dark:text-emerald-400">
+                  Update available: v{desktopUpdateStatus.version}
+                </span>
+              )}
+              {desktopUpdaterState?.mode === 'auto' && desktopUpdateStatus?.status === 'not-available' && (
+                <span className="ml-2 text-[10px] text-slate-500 dark:text-zinc-400">Up to date</span>
+              )}
+              {updateInfo && desktopUpdaterState?.mode !== 'auto' && (
                 <span className="ml-2 text-[10px] text-slate-500 dark:text-zinc-400">
                   {isNewerVersion(installedVersion, updateInfo.latestVersion) ||
                   (nativeVersion?.versionCode &&
@@ -914,6 +1036,93 @@ export function SettingsModal({
 
           {updateError && (
             <p className="text-[10px] text-rose-600 dark:text-rose-400">{updateError}</p>
+          )}
+
+          {/* Desktop electron-updater flow (Windows NSIS & Linux AppImage) */}
+          {desktopUpdater && desktopUpdaterState?.mode === 'auto' && desktopUpdateStatus && (
+            <div className="space-y-1.5 pt-1 border-t border-stone-200/70 dark:border-zinc-800/80">
+              {desktopUpdateStatus.status === 'available' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={updateBusy}
+                    onClick={() => void handleDesktopDownload()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download v{desktopUpdateStatus.version}
+                  </button>
+                  {desktopUpdateStatus.releaseNotes && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReleaseNotes((v) => !v)}
+                      className="text-[10px] text-slate-500 dark:text-zinc-400 hover:underline cursor-pointer"
+                    >
+                      {showReleaseNotes ? 'Hide release notes' : 'Release notes'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {desktopUpdateStatus.status === 'downloading' && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-zinc-300">
+                    <span>
+                      Downloading v{desktopUpdateStatus.version || ''}...{' '}
+                      {desktopUpdateStatus.total ? `${formatBytes(desktopUpdateStatus.transferred)} / ${formatBytes(desktopUpdateStatus.total)}` : ''}
+                    </span>
+                    <span>{desktopUpdateStatus.percent ?? 0}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-150"
+                      style={{ width: `${Math.max(5, desktopUpdateStatus.percent ?? 0)}%` }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void desktopUpdater.cancelDownload()}
+                    className="text-[10px] text-slate-500 dark:text-zinc-400 hover:text-rose-500 cursor-pointer"
+                  >
+                    Cancel download
+                  </button>
+                </div>
+              )}
+
+              {desktopUpdateStatus.status === 'downloaded' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void desktopUpdater.quitAndInstall()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Install & Restart
+                  </button>
+                  <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+                    v{desktopUpdateStatus.version} verified and ready to install.
+                  </span>
+                </div>
+              )}
+
+              {showReleaseNotes && desktopUpdateStatus.releaseNotes && (
+                <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 text-[10px] text-slate-600 dark:text-zinc-300 font-sans">
+                  {desktopUpdateStatus.releaseNotes}
+                </pre>
+              )}
+
+              {desktopUpdaterState.platform === 'win32' && (
+                <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                  Unsigned Windows builds may trigger SmartScreen prompts; OS security checks remain enabled.
+                </p>
+              )}
+            </div>
+          )}
+
+          {desktopUpdaterState && desktopUpdaterState.mode !== 'auto' && desktopUpdaterState.reason && (
+            <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+              {desktopUpdaterState.reason}
+            </p>
           )}
 
           {updateProgress && (
@@ -968,26 +1177,35 @@ export function SettingsModal({
             </div>
           )}
 
-          {updateInfo &&
+          {desktopUpdaterState?.mode !== 'auto' &&
+            updateInfo &&
             (isNewerVersion(installedVersion, updateInfo.latestVersion) ||
               (nativeVersion?.versionCode &&
                 updateInfo.androidVersionCode > nativeVersion.versionCode)) &&
             (() => {
               const { asset, url, label } = resolvePlatformAsset(updateInfo, clientPlatform);
               const sizeLabel = formatBytes(asset?.size);
+              const hasTrustedAndroidDigest = Boolean(asset?.sha256);
               return (
                 <div className="space-y-1.5 pt-1 border-t border-stone-200/70 dark:border-zinc-800/80">
                   <div className="flex flex-wrap items-center gap-2">
                     {clientPlatform === 'android' && nativeUpdater && asset?.url ? (
                       <button
                         type="button"
-                        disabled={updateBusy}
+                        disabled={updateBusy || !hasTrustedAndroidDigest}
                         onClick={() => void handleNativeDownloadAndInstall(updateInfo)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                        title={
+                          hasTrustedAndroidDigest
+                            ? 'Download, verify checksum & signing certificate, and install'
+                            : 'Blocked: release is missing SHA-256 integrity metadata'
+                        }
                       >
                         <Download className="w-3.5 h-3.5" />
                         {updateBusy
                           ? 'Updating...'
+                          : !hasTrustedAndroidDigest
+                          ? 'Integrity metadata missing'
                           : `Download & Install${sizeLabel ? ` (${sizeLabel})` : ''}`}
                       </button>
                     ) : clientPlatform === 'web' ? (
@@ -1036,16 +1254,6 @@ export function SettingsModal({
                     <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 text-[10px] text-slate-600 dark:text-zinc-300 font-sans">
                       {updateInfo.releaseNotes}
                     </pre>
-                  )}
-
-                  {(clientPlatform === 'windows' ||
-                    clientPlatform === 'macos' ||
-                    clientPlatform === 'linux') && (
-                    <p className="text-[10px] text-slate-500 dark:text-zinc-400">
-                      Silent desktop auto-update requires code-signing certificates (Windows/macOS)
-                      or system authorization (Linux DEB). Opening the direct installer link preserves
-                      OS security checks.
-                    </p>
                   )}
                 </div>
               );

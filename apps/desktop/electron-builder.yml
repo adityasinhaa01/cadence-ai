@@ -40,3 +40,9 @@ mac:
     - dmg
     - zip
   category: public.app-category.productivity
+
+publish:
+  provider: github
+  owner: adityasinhaa01
+  repo: cadence-ai
+  releaseType: release

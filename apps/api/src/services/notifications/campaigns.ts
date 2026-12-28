@@ -437,7 +437,7 @@ export async function sendCampaign(
     const dataPayload: Record<string, string> =
       input.type === 'app_update' || !r.hasCompatibleClient
         ? {
-            deepLinkModule: 'settings',
+            deepLinkModule: 'app_update',
             externalUrl: copy.releaseUrl,
             campaignKey: copy.dedupeKey,
           }

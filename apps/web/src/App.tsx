@@ -137,6 +137,7 @@ export function App() {
   }>({ open: false });
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [settingsFocusUpdates, setSettingsFocusUpdates] = useState(false);
   const [donateModalOpen, setDonateModalOpen] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [notifInboxOpen, setNotifInboxOpen] = useState(false);
@@ -741,16 +742,20 @@ export function App() {
             const notif = (action.notification || {}) as {
               data?: { deepLinkModule?: string; externalUrl?: string };
             };
+            const target = notif.data?.deepLinkModule;
             const externalUrl = notif.data?.externalUrl;
             if (
-              typeof externalUrl === 'string' &&
-              externalUrl.startsWith('https://github.com/adityasinhaa01/cadence-ai/releases')
+              target === 'app_update' ||
+              target === 'open_updater' ||
+              (typeof externalUrl === 'string' &&
+                externalUrl.startsWith('https://github.com/adityasinhaa01/cadence-ai/releases'))
             ) {
-              window.open(externalUrl, '_blank', 'noopener,noreferrer');
+              setSettingsFocusUpdates(true);
+              setSettingsModalOpen(true);
               return;
             }
-            const target = notif.data?.deepLinkModule;
             if (target === 'verify_email') {
+              setSettingsFocusUpdates(false);
               setSettingsModalOpen(true);
               return;
             }
@@ -1332,7 +1337,11 @@ export function App() {
           apiConnected={apiConnected}
           calendarPrefs={calendarPrefs}
           onSaveCalendarPrefs={setCalendarPrefs}
-          onClose={() => setSettingsModalOpen(false)}
+          focusUpdates={settingsFocusUpdates}
+          onClose={() => {
+            setSettingsModalOpen(false);
+            setSettingsFocusUpdates(false);
+          }}
           onSave={handleSaveSettings}
           onSignOut={handleSignOut}
         />

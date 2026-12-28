@@ -76,8 +76,10 @@ async function main() {
     timestamp: new Date().toISOString(),
   }));
 
-  app.get('/api/version', async () => {
-    return getLatestVersionInfo();
+  app.get('/api/version', async (req) => {
+    const query = (req.query || {}) as { channel?: string };
+    const channel = query.channel === 'test' ? 'test' : 'stable';
+    return getLatestVersionInfo({ channel });
   });
 
   await app.register(authRoutes);

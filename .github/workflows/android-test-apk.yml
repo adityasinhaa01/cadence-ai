@@ -86,11 +86,14 @@ jobs:
             -PCADENCE_VERSION_NAME="$CADENCE_VERSION_NAME"
           APK_OUT="../../../test-artifacts/Cadence-${CADENCE_VERSION_NAME}-test-Android.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          (cd ../../../test-artifacts && sha256sum "Cadence-${CADENCE_VERSION_NAME}-test-Android.apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs "$APK_OUT"
 
       - uses: actions/upload-artifact@v4
         with:
           name: cadence-test-apk-${{ github.event.inputs.version_name }}-${{ github.event.inputs.version_code }}
-          path: test-artifacts/Cadence-*-test-Android.apk
+          path: |
+            test-artifacts/Cadence-*-test-Android.apk
+            test-artifacts/SHA256SUMS.txt
           retention-days: 14

@@ -2,57 +2,80 @@ import { describe, expect, it } from 'vitest';
 import {
   buildVersionInfoFromRelease,
   computeAndroidVersionCode,
+  isApprovedUpdateUrl,
+  parseSha256Sums,
   resolveReleaseAssets,
 } from '../updater.js';
 
-describe('Centralized Update Service', () => {
-  it('computes monotonic Android versionCodes from semver', () => {
+describe('updater service', () => {
+  it('computes monotonic Android version codes from semver', () => {
     expect(computeAndroidVersionCode('0.1.5')).toBe(105);
-    expect(computeAndroidVersionCode('0.1.6')).toBe(106);
-    expect(computeAndroidVersionCode('v1.2.3')).toBe(10203);
+    expect(computeAndroidVersionCode('v0.1.6')).toBe(106);
+    expect(computeAndroidVersionCode('1.2.3')).toBe(10203);
+    expect(computeAndroidVersionCode('0.1.6-test.1')).toBe(106);
   });
 
-  it('resolves HTTPS platform assets and extracts sha256 digests', () => {
-    const fakeDigest = `sha256:${'a'.repeat(64)}`;
-    const assets = resolveReleaseAssets([
-      {
-        name: 'Cadence-0.1.6-Android.apk',
-        size: 12_345_678,
-        browser_download_url: 'https://github.com/adityasinhaa01/cadence-ai/releases/download/v0.1.6/Cadence-0.1.6-Android.apk',
-        digest: fakeDigest,
-      },
-      {
-        name: 'Cadence-0.1.6-Setup.exe',
-        size: 80_000_000,
-        browser_download_url: 'https://github.com/adityasinhaa01/cadence-ai/releases/download/v0.1.6/Cadence-0.1.6-Setup.exe',
-      },
-      {
-        name: 'insecure.apk',
-        size: 1000,
-        browser_download_url: 'http://evil.example.com/bad.apk',
-      },
-    ]);
-    expect(assets.android?.name).toBe('Cadence-0.1.6-Android.apk');
-    expect(assets.android?.sha256).toBe('a'.repeat(64));
-    expect(assets.windows?.name).toBe('Cadence-0.1.6-Setup.exe');
-    expect(assets.macos).toBeNull();
+  it('allows only approved HTTPS release distribution hosts', () => {
+    expect(
+      isApprovedUpdateUrl('https://github.com/adityasinhaa01/cadence-ai/releases/download/v0.1.6/Cadence.apk')
+    ).toBe(true);
+    expect(
+      isApprovedUpdateUrl('https://objects.githubusercontent.com/github-production-release-asset/123/abc')
+    ).toBe(true);
+    expect(
+      isApprovedUpdateUrl('https://release-assets.githubusercontent.com/github-production-release-asset/123/abc')
+    ).toBe(true);
+
+    expect(isApprovedUpdateUrl('http://github.com/adityasinhaa01/cadence-ai/releases/download/v0.1.6/a.apk')).toBe(false);
+    expect(isApprovedUpdateUrl('https://github.com/attacker/repo/releases/download/v0.1.6/a.apk')).toBe(false);
+    expect(isApprovedUpdateUrl('https://evil.example.com/Cadence.apk')).toBe(false);
+    expect(isApprovedUpdateUrl('javascript:alert(1)')).toBe(false);
   });
 
-  it('ignores draft and prerelease GitHub releases', () => {
-    process.env.APP_LATEST_VERSION = '0.1.6';
-    const info = buildVersionInfoFromRelease({
-      tag_name: 'v9.9.9',
-      draft: true,
-      prerelease: false,
-      assets: [
+  it('parses SHA256SUMS.txt and uses it when asset digest is absent', () => {
+    const hash = 'a'.repeat(64);
+    const sums = parseSha256Sums(`
+# comment line
+${hash}  Cadence-0.1.6-Android.apk
+${'b'.repeat(64)} *./Cadence-0.1.6-Setup.exe
+`);
+    expect(sums['Cadence-0.1.6-Android.apk']).toBe(hash);
+    expect(sums['Cadence-0.1.6-Setup.exe']).toBe('b'.repeat(64));
+
+    const assets = resolveReleaseAssets(
+      [
         {
-          name: 'Cadence-9.9.9-Android.apk',
-          size: 5000,
-          browser_download_url: 'https://example.com/draft.apk',
+          name: 'Cadence-0.1.6-Android.apk',
+          size: 12345678,
+          browser_download_url:
+            'https://github.com/adityasinhaa01/cadence-ai/releases/download/v0.1.6/Cadence-0.1.6-Android.apk',
+          digest: null,
+        },
+        {
+          name: 'Cadence-0.1.6-Evil.exe',
+          size: 99999,
+          browser_download_url: 'https://evil.example.com/Cadence-0.1.6-Evil.exe',
         },
       ],
+      sums
+    );
+    expect(assets.android?.sha256).toBe(hash);
+    expect(assets.windows).toBeNull();
+  });
+
+  it('ignores draft and prerelease GitHub releases for stable channel', () => {
+    const draft = buildVersionInfoFromRelease({
+      tag_name: 'v9.9.9',
+      draft: true,
+      assets: [],
     });
-    expect(info.latestVersion).toBe('0.1.6');
-    expect(info.assets?.android).toBeUndefined();
+    expect(draft.latestVersion).not.toBe('9.9.9');
+
+    const pre = buildVersionInfoFromRelease({
+      tag_name: 'v0.2.0-beta.1',
+      prerelease: true,
+      assets: [],
+    });
+    expect(pre.latestVersion).not.toBe('0.2.0-beta.1');
   });
 });

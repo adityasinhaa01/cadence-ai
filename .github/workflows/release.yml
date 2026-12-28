@@ -166,6 +166,8 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
+            apps/desktop/release/latest*.yml
+            apps/desktop/release/*.blockmap
 
   publish-release:
     needs: [build-android, build-desktop]
@@ -177,6 +179,14 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Generate authenticated SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-assets
+          rm -f SHA256SUMS.txt
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' | sort | xargs sha256sum | sed 's| \./| |' > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
