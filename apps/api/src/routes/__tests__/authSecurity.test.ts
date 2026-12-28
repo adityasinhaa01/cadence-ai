@@ -611,4 +611,133 @@ describe('Cadence v0.1.6 Auth Security Overhaul', () => {
     expect(Boolean(d1?.active)).toBe(false);
     expect(Boolean(d2?.active)).toBe(true);
   });
+
+  it('supports secure email correction and revokes other active sessions', async () => {
+    const oldEmail = 'old-addr@example.com';
+    const newEmail = 'new-addr@example.com';
+    await app.inject({
+      method: 'POST',
+      url: '/api/auth/signup',
+      payload: { name: 'Mover', email: oldEmail, password: 'secure passphrase 77' },
+    });
+    const signupCode = latestCodeFor(oldEmail, 'verify_signup');
+    const verifyRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-email',
+      payload: { email: oldEmail, code: signupCode },
+    });
+    const primaryToken = verifyRes.json().token as string;
+    const secondSignIn = await app.inject({
+      method: 'POST',
+      url: '/api/auth/signin',
+      payload: { email: oldEmail, password: 'secure passphrase 77' },
+    });
+    const otherSessionToken = secondSignIn.json().token as string;
+
+    // Wrong password rejected
+    const badReq = await app.inject({
+      method: 'POST',
+      url: '/api/auth/change-email/request',
+      headers: { authorization: `Bearer ${primaryToken}` },
+      payload: { newEmail, password: 'wrong-password-123' },
+    });
+    expect(badReq.statusCode).toBe(401);
+
+    // Valid request sends OTP to proposed new email
+    const goodReq = await app.inject({
+      method: 'POST',
+      url: '/api/auth/change-email/request',
+      headers: { authorization: `Bearer ${primaryToken}` },
+      payload: { newEmail, password: 'secure passphrase 77' },
+    });
+    expect(goodReq.statusCode).toBe(200);
+    const changeCode = latestCodeFor(newEmail, 'change_email');
+
+    // Confirm updates email, preserves current session, revokes other session
+    const confirmRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/change-email/confirm',
+      headers: { authorization: `Bearer ${primaryToken}` },
+      payload: { newEmail, code: changeCode },
+    });
+    expect(confirmRes.statusCode).toBe(200);
+    expect(confirmRes.json().user.email).toBe(newEmail);
+    expect(confirmRes.json().user.emailVerified).toBe(true);
+
+    const primaryMe = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${primaryToken}` },
+    });
+    expect(primaryMe.statusCode).toBe(200);
+
+    const otherMe = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${otherSessionToken}` },
+    });
+    expect(otherMe.statusCode).toBe(401);
+  });
+
+  it('enforces verification grace period against existing sessions after expiration', async () => {
+    const email = 'grace@example.com';
+    const userId = 'usr-grace-1';
+    await dbModule.db.insert(schemaModule.users).values({
+      id: userId,
+      name: 'Grace User',
+      email,
+      passwordHash: await authService.hashPasswordAsync('grace passphrase 88'),
+      initials: 'GU',
+      role: 'user',
+      emailVerified: false,
+      emailVerifiedAt: '',
+      createdAt: new Date().toISOString(),
+    });
+    const sessionToken = await authService.createSession(userId);
+
+    // Enforcement flag off; grace period inactive -> allowed
+    process.env.AUTH_REQUIRE_EMAIL_VERIFICATION = 'false';
+    delete process.env.AUTH_VERIFICATION_GRACE_START;
+    const inactiveRes = await app.inject({
+      method: 'GET',
+      url: '/api/calendars',
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
+    expect(inactiveRes.statusCode).toBe(200);
+
+    // Active grace period (started now, 7 days) -> allowed
+    process.env.AUTH_VERIFICATION_GRACE_START = new Date().toISOString();
+    process.env.AUTH_VERIFICATION_GRACE_DAYS = '7';
+    const activeRes = await app.inject({
+      method: 'GET',
+      url: '/api/calendars',
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
+    expect(activeRes.statusCode).toBe(200);
+
+    // Invalid grace start timestamp -> safely inactive
+    process.env.AUTH_VERIFICATION_GRACE_START = 'not-a-date';
+    const invalidRes = await app.inject({
+      method: 'GET',
+      url: '/api/calendars',
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
+    expect(invalidRes.statusCode).toBe(200);
+
+    // Expired grace period (started 8 days ago) -> blocked with 403
+    process.env.AUTH_VERIFICATION_GRACE_START = new Date(
+      Date.now() - 8 * 24 * 60 * 60 * 1000
+    ).toISOString();
+    const expiredRes = await app.inject({
+      method: 'GET',
+      url: '/api/calendars',
+      headers: { authorization: `Bearer ${sessionToken}` },
+    });
+    expect(expiredRes.statusCode).toBe(403);
+    expect(expiredRes.json().code).toBe('EMAIL_NOT_VERIFIED');
+
+    // Clean up env
+    delete process.env.AUTH_VERIFICATION_GRACE_START;
+    process.env.AUTH_REQUIRE_EMAIL_VERIFICATION = 'true';
+  });
 });

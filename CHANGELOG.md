@@ -12,7 +12,13 @@
 - Persistent DB-backed atomic rate limiting (`auth_rate_limits`) and configurable global daily email budget (`EMAIL_DAILY_LIMIT`).
 - Strict fail-closed production CORS allowlist (`https://cadence-ai-plum.vercel.app,https://localhost`) rejecting `*`, `null`, and untrusted origins.
 - Hop-limited Fastify `trustProxy` predicate (default: `1` for Heroku router) to prevent spoofed `X-Forwarded-For` rate-limit bypasses.
-- Configurable 7-day verification grace period (`AUTH_VERIFICATION_GRACE_START`, inactive by default) and `GET /api/version` minimum-supported-version metadata endpoint.
+- Configurable 7-day verification grace period (`AUTH_VERIFICATION_GRACE_START`, inactive by default) integrated into `requireUser`, `GET /api/auth/me`, and the dismissible in-app `VerificationReminderBanner`.
+- Secure email correction flow (`POST /api/auth/change-email/request` & `/confirm`) requiring current password + active session + OTP bound to `userId` and proposed email, revoking all other sessions while preserving workspace data.
+- Application update management via `GET /api/version`, semantic version comparison (`semver.ts`), platform-specific download links, and in-Settings **Check for Updates**.
+
+### UI & AI Launcher Enhancements
+- **Android bottom navigation center AI button:** Enlarged from 48px to 60px, slightly elevated above the dock with a crisp ring border on `z-30` so the sliding active-tab indicator passes cleanly underneath without tinting or overlapping it.
+- **Web & Desktop animated AI launcher:** Replaced the static badge with a floating circular emerald AI icon + `"Ask Cadence"` pill featuring gentle idle float, breathing ring, subtle sparkle animation (paused when open, respects `prefers-reduced-motion`), and real streaming/error states.
 
 ### Bug Fixes & Notification Improvements
 - **Duplicate Android notifications fixed:** Made Firebase FCM authoritative on Android, cancelled legacy local reminder IDs (`9100..9199`) on app start/registration/token refresh, and prevented duplicate local firing in `fireNotification` when FCM is registered.

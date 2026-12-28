@@ -659,6 +659,37 @@ export const ResetPasswordSchema = z.object({
   newPassword: PasswordSchema,
 });
 
+export const ChangeEmailRequestSchema = z.object({
+  newEmail: z.string().trim().email().max(160),
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+
+export const ChangeEmailConfirmSchema = z.object({
+  newEmail: z.string().trim().email().max(160),
+  code: OtpCodeSchema,
+});
+
+export interface VerificationGraceDTO {
+  active: boolean;
+  expired: boolean;
+  endsAt: string | null;
+  daysRemaining: number;
+}
+
+export interface VersionInfoDTO {
+  latestVersion: string;
+  minSupportedVersion: string | null;
+  forceUpdate: boolean;
+  releasesUrl: string;
+  androidVersionCode: number;
+  downloadUrls: {
+    android: string;
+    windows: string;
+    macos: string;
+    linux: string;
+  };
+}
+
 export interface ReleaseAnnouncementDTO {
   id: string;
   version: string;

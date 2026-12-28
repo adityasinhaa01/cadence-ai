@@ -5,7 +5,7 @@ import { consumeDailyEmailBudget } from './rateLimit.js';
 export interface EmailSendRequest {
   to: string;
   template: EmailTemplate;
-  purpose: 'verify_signup' | 'verify_email' | 'reset_password' | 'password_changed';
+  purpose: 'verify_signup' | 'verify_email' | 'reset_password' | 'password_changed' | 'change_email';
 }
 
 export interface EmailSendResult {

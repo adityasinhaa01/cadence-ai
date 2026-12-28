@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { asc, count, eq } from 'drizzle-orm';
 import {
+  ChangeEmailConfirmSchema,
+  ChangeEmailRequestSchema,
   ForgotPasswordSchema,
   ResendVerificationSchema,
   ResetPasswordSchema,
@@ -15,9 +17,11 @@ import {
   createSession,
   deactivateUserPushToken,
   deleteAllUserSessions,
+  deleteOtherUserSessions,
   deleteSession,
   extractToken,
   getUserFromRequest,
+  getVerificationGraceStatus,
   hashPasswordAsync,
   isEmailVerificationRequired,
   makeInitials,
@@ -730,14 +734,203 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     if (!user) {
       return reply.status(401).send({ error: 'Not authenticated' });
     }
+    const gracePeriod = getVerificationGraceStatus();
     if (isEmailVerificationRequired() && !user.emailVerified) {
       return reply.status(403).send({
         code: 'EMAIL_NOT_VERIFIED',
         email: user.email,
+        gracePeriod,
         error: 'Email verification required.',
       });
     }
-    return { user };
+    return { user, gracePeriod };
+  });
+
+  app.post('/api/auth/change-email/request', async (req, reply) => {
+    const sessionUser = await getUserFromRequest(req);
+    if (!sessionUser) {
+      return reply.status(401).send({ error: 'Authentication required. Please sign in.' });
+    }
+
+    const parsed = ChangeEmailRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: parsed.error.issues[0]?.message || 'Invalid email change request.',
+      });
+    }
+
+    const ip = getClientIp(req);
+    const [ipLimit, userLimit] = await Promise.all([
+      consumeRateLimit({ key: `ip:change_email:${ip}`, limit: 15, windowMs: 60 * 60 * 1000 }),
+      consumeRateLimit({ key: `user:change_email:${sessionUser.id}`, limit: 5, windowMs: 60 * 60 * 1000 }),
+    ]);
+    if (!ipLimit.allowed || !userLimit.allowed) {
+      const retryAfter = Math.max(
+        ipLimit.allowed ? 0 : ipLimit.retryAfterSeconds,
+        userLimit.allowed ? 0 : userLimit.retryAfterSeconds
+      );
+      reply.header('Retry-After', String(retryAfter || 60));
+      return reply.status(429).send({
+        error: 'Too many email change requests. Please try again later.',
+        retryAfterSeconds: retryAfter || 60,
+      });
+    }
+
+    const [fullUser] = await db
+      .select({ id: users.id, email: users.email, passwordHash: users.passwordHash })
+      .from(users)
+      .where(eq(users.id, sessionUser.id));
+    if (!fullUser) {
+      return reply.status(401).send({ error: 'Account not found.' });
+    }
+
+    const passwordOk = await verifyPasswordAsync(parsed.data.password, fullUser.passwordHash);
+    if (!passwordOk) {
+      return reply.status(401).send({
+        code: 'INVALID_CREDENTIALS',
+        error: 'Incorrect current password.',
+      });
+    }
+
+    const newEmail = parsed.data.newEmail.toLowerCase().trim();
+    if (newEmail === fullUser.email.toLowerCase().trim()) {
+      return reply.status(400).send({
+        error: 'Please enter a different email address.',
+      });
+    }
+
+    // Anti-enumeration: never confirm whether the proposed email belongs to another account.
+    const [conflict] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, newEmail));
+    if (!conflict) {
+      const otp = await issueOtpChallenge({
+        email: newEmail,
+        purpose: 'change_email',
+        userId: fullUser.id,
+      });
+      if (!otp.ok) {
+        const status = otp.errorCode === 'CONFIG_ERROR' ? 503 : 429;
+        if (otp.errorCode !== 'CONFIG_ERROR') {
+          reply.header('Retry-After', String(otp.retryAfterSeconds));
+        }
+        return reply.status(status).send({
+          code: otp.errorCode,
+          error: otp.errorMessage,
+          retryAfterSeconds: otp.retryAfterSeconds,
+        });
+      }
+      const sendRes = await sendEmail({
+        to: newEmail,
+        purpose: 'change_email',
+        template: buildVerificationEmailTemplate({ code: otp.code, isExistingUser: true }),
+      });
+      if (!sendRes.ok) {
+        await invalidateOtpChallenge(otp.id);
+        return reply.status(sendRes.errorCode === 'QUOTA_EXCEEDED' ? 429 : 503).send({
+          code: sendRes.errorCode,
+          error: sendRes.errorMessage,
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      message: 'If this email address is available, a 6-digit verification code has been sent to it.',
+      resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    };
+  });
+
+  app.post('/api/auth/change-email/confirm', async (req, reply) => {
+    const rawToken = extractToken(req);
+    const sessionUser = await getUserFromRequest(req);
+    if (!sessionUser || !rawToken) {
+      return reply.status(401).send({ error: 'Authentication required. Please sign in.' });
+    }
+
+    const parsed = ChangeEmailConfirmSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: parsed.error.issues[0]?.message || 'Invalid email confirmation request.',
+      });
+    }
+
+    const ip = getClientIp(req);
+    const ipLimit = await consumeRateLimit({
+      key: `ip:change_email_confirm:${ip}`,
+      limit: 20,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!ipLimit.allowed) {
+      reply.header('Retry-After', String(ipLimit.retryAfterSeconds));
+      return reply.status(429).send({
+        error: 'Too many attempts. Please try again later.',
+        retryAfterSeconds: ipLimit.retryAfterSeconds,
+      });
+    }
+
+    const newEmail = parsed.data.newEmail.toLowerCase().trim();
+    const verifyRes = await verifyAndConsumeOtp({
+      email: newEmail,
+      purpose: 'change_email',
+      code: parsed.data.code,
+    });
+
+    if (!verifyRes.ok) {
+      const status = verifyRes.errorCode === 'TOO_MANY_ATTEMPTS' ? 429 : 400;
+      return reply.status(status).send({
+        code: verifyRes.errorCode,
+        error: verifyRes.errorMessage,
+        remainingAttempts: verifyRes.remainingAttempts,
+      });
+    }
+
+    // Bind OTP strictly to this authenticated account ID.
+    if (verifyRes.userId !== sessionUser.id) {
+      return reply.status(400).send({
+        code: 'INVALID_OTP',
+        error: 'This verification code does not belong to your account.',
+      });
+    }
+
+    const [conflict] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, newEmail));
+    if (conflict && conflict.id !== sessionUser.id) {
+      return reply.status(409).send({
+        code: 'EMAIL_TAKEN',
+        error: 'Unable to update email address. Please choose a different email.',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    try {
+      await db
+        .update(users)
+        .set({ email: newEmail, emailVerified: true, emailVerifiedAt: nowIso })
+        .where(eq(users.id, sessionUser.id));
+    } catch {
+      return reply.status(409).send({
+        code: 'EMAIL_TAKEN',
+        error: 'Unable to update email address. Please choose a different email.',
+      });
+    }
+
+    // Revoke all OTHER active sessions while preserving the current verified session.
+    await deleteOtherUserSessions(sessionUser.id, rawToken);
+
+    return {
+      ok: true,
+      user: {
+        ...sessionUser,
+        email: newEmail,
+        emailVerified: true,
+        emailVerifiedAt: nowIso,
+      },
+      message: 'Your email address has been updated and verified. Other active sessions were signed out.',
+    };
   });
 
   app.post('/api/auth/signout', async (req) => {

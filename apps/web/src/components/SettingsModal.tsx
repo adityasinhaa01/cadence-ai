@@ -1,5 +1,5 @@
 import React, { useEffect, useState, FormEvent } from 'react';
-import { X, Bell, LogOut, FileText, Upload, Trash2 } from 'lucide-react';
+import { X, Bell, LogOut, FileText, Upload, Trash2, Download, RefreshCw } from 'lucide-react';
 import {
   type AppSettingsDTO,
   type NotificationCategory,
@@ -7,8 +7,10 @@ import {
   type NotificationTone,
   type ProviderConnectionState,
   type UserDTO,
+  type VersionInfoDTO,
 } from '@cadence/shared';
 import { api } from '../lib/api';
+import { detectClientPlatform, isNewerVersion } from '../lib/semver';
 import { Checkbox, Dialog, Select, TimePicker } from './ui';
 import {
   formatHourShort,
@@ -60,6 +62,23 @@ export function SettingsModal({
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferencesDTO | null>(null);
   const [fcmConfigured, setFcmConfigured] = useState(false);
   const [testNotifStatus, setTestNotifStatus] = useState<string | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<VersionInfoDTO | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const installedVersion = (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.6';
+
+  const handleCheckUpdates = async () => {
+    setUpdateChecking(true);
+    setUpdateError(null);
+    try {
+      const info = await api.getVersionInfo();
+      setUpdateInfo(info);
+    } catch {
+      setUpdateError('Could not check for updates right now. Please try again later.');
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
   const [geminiConn, setGeminiConn] = useState<{
     state: ProviderConnectionState;
     message?: string;
@@ -726,6 +745,60 @@ export function SettingsModal({
             </div>
           </div>
         )}
+
+        {/* App Updates */}
+        <div className="p-2.5 rounded-xl border border-stone-200/90 dark:border-zinc-800 bg-stone-50/50 dark:bg-zinc-950/40 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div>
+              <span className="font-medium text-slate-700 dark:text-zinc-200">
+                Cadence v{installedVersion}
+              </span>
+              {updateInfo && (
+                <span className="ml-2 text-[10px] text-slate-500 dark:text-zinc-400">
+                  {isNewerVersion(installedVersion, updateInfo.latestVersion)
+                    ? `Update available: v${updateInfo.latestVersion}`
+                    : 'Up to date'}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={updateChecking}
+              onClick={() => void handleCheckUpdates()}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[10px] font-medium text-slate-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${updateChecking ? 'animate-spin' : ''}`} />
+              {updateChecking ? 'Checking...' : 'Check for Updates'}
+            </button>
+          </div>
+          {updateError && (
+            <p className="text-[10px] text-rose-600 dark:text-rose-400">{updateError}</p>
+          )}
+          {updateInfo && isNewerVersion(installedVersion, updateInfo.latestVersion) && (() => {
+            const platform = detectClientPlatform();
+            const url =
+              platform === 'android'
+                ? updateInfo.downloadUrls.android
+                : platform === 'windows'
+                ? updateInfo.downloadUrls.windows
+                : platform === 'macos'
+                ? updateInfo.downloadUrls.macos
+                : platform === 'linux'
+                ? updateInfo.downloadUrls.linux
+                : updateInfo.releasesUrl;
+            return (
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download v{updateInfo.latestVersion} for {platform}
+              </a>
+            );
+          })()}
+        </div>
 
         <div className="pt-2 space-y-2">
           {testNotifStatus && (

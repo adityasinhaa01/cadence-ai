@@ -4,6 +4,7 @@ import { MOTION_TAP, MOTION_VARIANTS } from '../lib/motion';
 import {
   Bot,
   History,
+  Loader2,
   Maximize2,
   Minimize2,
   Minus,
@@ -352,18 +353,59 @@ export function AiAssistant({
         <motion.button
           key="cadence-ai-fab"
           type="button"
-          initial={{ opacity: 0, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.94 }}
+          initial={{ opacity: 0, y: 8, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 6, scale: 0.94 }}
+          whileHover={{ y: -2, scale: 1.02 }}
           whileTap={MOTION_TAP}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => onOpenChange(true)}
-          aria-label="Open Cadence AI Assistant"
-          className="hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-3.5 py-2 rounded-lg text-white shadow-md border border-black/10 dark:border-white/10 hover:opacity-95 transition-opacity cursor-pointer"
-          style={{ backgroundColor: 'var(--accent-color)' }}
+          aria-label={
+            isStreaming
+              ? 'Cadence AI is generating a response — click to view'
+              : errorMsg
+              ? 'Cadence AI unavailable — click to retry'
+              : 'Ask Cadence AI Assistant'
+          }
+          className={`group hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full bg-white/95 dark:bg-[#17171A]/95 backdrop-blur-md border border-stone-200/90 dark:border-zinc-700/80 shadow-lg shadow-black/10 dark:shadow-black/45 hover:shadow-xl hover:border-emerald-500/40 dark:hover:border-emerald-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 transition-[box-shadow,border-color] cursor-pointer ${
+            !isStreaming ? 'animate-cadence-ai-float' : ''
+          }`}
         >
-          <Sparkles className="w-4 h-4 text-white" />
-          <span className="text-[12.5px] font-semibold tracking-tight text-white">Cadence AI</span>
-          {isStreaming && <span className="w-2 h-2 rounded-full bg-white animate-pulse" />}
+          <span className="relative flex items-center justify-center w-9 h-9 shrink-0">
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 rounded-full animate-cadence-ai-ring pointer-events-none"
+              style={{
+                border: `1.5px solid ${errorMsg ? '#f43f5e' : 'var(--accent-color)'}`,
+              }}
+            />
+            <span
+              className="relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-white shadow-sm"
+              style={{ backgroundColor: errorMsg ? '#e11d48' : 'var(--accent-color)' }}
+            >
+              {isStreaming ? (
+                <Loader2 className="w-4 h-4 text-white animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-white animate-cadence-ai-sparkle" />
+              )}
+            </span>
+          </span>
+          <span className="flex flex-col items-start text-left leading-none">
+            <span className="text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+              Ask Cadence
+            </span>
+            {(isStreaming || errorMsg) && (
+              <span
+                className={`text-[10px] font-medium mt-0.5 ${
+                  errorMsg
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {errorMsg ? 'Unavailable' : 'Thinking...'}
+              </span>
+            )}
+          </span>
         </motion.button>
       ) : isOpen ? (
         <motion.div

@@ -40,7 +40,9 @@ import type {
   UserDTO,
   UserResumeDTO,
   UserRole,
+  VerificationGraceDTO,
   VerifyEmailResponseDTO,
+  VersionInfoDTO,
 } from '@cadence/shared';
 
 const DEFAULT_PROD_API_ORIGIN = 'https://cadence-ai-060a12554a2f.herokuapp.com';
@@ -197,6 +199,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  requestEmailChange: (data: { newEmail: string; password: string }) =>
+    request<{ ok: boolean; message: string; resendCooldownSeconds: number }>(
+      '/auth/change-email/request',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    ),
+  confirmEmailChange: (data: { newEmail: string; code: string }) =>
+    request<{ ok: boolean; user: UserDTO; message: string }>(
+      '/auth/change-email/confirm',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    ),
+  getVersionInfo: () => request<VersionInfoDTO>('/version'),
   resendVerification: (email: string) =>
     request<{ ok: boolean; message: string; resendCooldownSeconds: number }>(
       '/auth/resend-verification',
@@ -223,7 +242,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  getMe: () => request<{ user: UserDTO }>('/auth/me'),
+  getMe: () =>
+    request<{ user: UserDTO; gracePeriod?: VerificationGraceDTO }>('/auth/me'),
   signOut: (pushToken?: string) =>
     request<{ ok: boolean }>('/auth/signout', {
       method: 'POST',

@@ -4,7 +4,7 @@ import { db } from '../db/index.js';
 import { emailVerificationCodes } from '../db/schema.js';
 import { consumeRateLimit } from './rateLimit.js';
 
-export type OtpPurpose = 'verify_signup' | 'verify_email' | 'reset_password';
+export type OtpPurpose = 'verify_signup' | 'verify_email' | 'reset_password' | 'change_email';
 
 export const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 export const OTP_RESEND_COOLDOWN_SECONDS = 60;

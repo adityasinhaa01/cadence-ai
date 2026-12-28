@@ -39,6 +39,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { DonateModal } from './components/DonateModal';
 import { ContactDeveloperModal } from './components/ContactDeveloperModal';
 import { NotificationInboxModal } from './components/NotificationInboxModal';
+import { VerificationReminderBanner } from './components/VerificationReminderBanner';
 import { CadenceLogo } from './components/CadenceLogo';
 import { ModulePlaceholder } from './components/ModulePlaceholder';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -140,8 +141,14 @@ export function App() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [notifInboxOpen, setNotifInboxOpen] = useState(false);
   const [releasePopup, setReleasePopup] = useState<ReleaseAnnouncementDTO | null>(null);
+  const [gracePeriod, setGracePeriod] = useState<{
+    active: boolean;
+    expired: boolean;
+    endsAt: string | null;
+    daysRemaining: number;
+  } | null>(null);
 
-  const APP_VERSION = (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.5';
+  const APP_VERSION = (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.6';
   const isNewerVersion = (announced: string, current: string): boolean => {
     const parse = (v: string) =>
       v
@@ -341,6 +348,7 @@ export function App() {
       .getMe()
       .then((res) => {
         setCurrentUser(res.user);
+        setGracePeriod(res.gracePeriod || null);
       })
       .catch(() => {
         setAuthToken(null);
@@ -881,6 +889,14 @@ export function App() {
         onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
       />
 
+      {!currentUser.emailVerified && (
+        <VerificationReminderBanner
+          user={currentUser}
+          gracePeriod={gracePeriod}
+          onUserUpdated={(updated) => setCurrentUser(updated)}
+        />
+      )}
+
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <LeftSidebar
           collapsed={leftCollapsed}
@@ -1132,7 +1148,7 @@ export function App() {
                 setWorkspaceMenuOpen(false);
                 setAiAssistantOpen(false);
               }}
-              className={`relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
+              className={`relative z-[1] flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
                 active
                   ? 'text-zinc-900 dark:text-zinc-100'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -1142,7 +1158,7 @@ export function App() {
                 <motion.span
                   layoutId="mobile-dock-active"
                   transition={MOTION_SPRING.snappy}
-                  className="absolute inset-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
+                  className="absolute inset-0 z-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
                 />
               )}
               <Icon
@@ -1156,20 +1172,20 @@ export function App() {
           );
         })}
 
-        {/* Prominent Central AI Assistant Button */}
+        {/* Prominent Elevated Central AI Assistant Button (always above sliding indicator) */}
         <motion.button
           type="button"
-          whileTap={{ scale: 0.92 }}
+          whileTap={{ scale: 0.93 }}
           onClick={() => {
             setWorkspaceMenuOpen(false);
             setAiAssistantOpen(true);
           }}
           aria-label="Open Cadence AI Assistant"
-          className="flex flex-col items-center justify-center w-12 h-12 -my-1.5 mx-0.5 rounded-full text-white shadow-md border border-black/10 dark:border-white/15 cursor-pointer shrink-0"
+          className="relative z-30 flex flex-col items-center justify-center w-[60px] h-[60px] -mt-5 -mb-1 mx-1 rounded-full text-white shadow-lg shadow-emerald-950/20 dark:shadow-black/50 ring-[3px] ring-white dark:ring-[#161618] border border-emerald-500/40 dark:border-emerald-400/30 cursor-pointer shrink-0 transition-transform"
           style={{ backgroundColor: 'var(--accent-color)' }}
         >
-          <Sparkles className="w-4 h-4 text-white" />
-          <span className="text-[9.5px] font-semibold leading-none mt-0.5 text-white">AI</span>
+          <Sparkles className="w-5 h-5 text-white" />
+          <span className="text-[10px] font-semibold leading-none mt-0.5 text-white tracking-tight">AI</span>
         </motion.button>
 
         {MODULES.filter((m) => m.id === 'exam_planner').map((m) => {
@@ -1184,7 +1200,7 @@ export function App() {
                 setWorkspaceMenuOpen(false);
                 setAiAssistantOpen(false);
               }}
-              className={`relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
+              className={`relative z-[1] flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[50px] transition cursor-pointer ${
                 active
                   ? 'text-zinc-900 dark:text-zinc-100'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -1194,7 +1210,7 @@ export function App() {
                 <motion.span
                   layoutId="mobile-dock-active"
                   transition={MOTION_SPRING.snappy}
-                  className="absolute inset-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
+                  className="absolute inset-0 z-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
                 />
               )}
               <Icon
@@ -1219,7 +1235,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setWorkspaceMenuOpen((v) => !v)}
-              className={`relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
+              className={`relative z-[1] flex flex-col items-center justify-center px-2.5 py-1.5 rounded-full min-w-[52px] transition cursor-pointer ${
                 wsActive
                   ? 'text-zinc-900 dark:text-zinc-100'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -1229,7 +1245,7 @@ export function App() {
                 <motion.span
                   layoutId="mobile-dock-active"
                   transition={MOTION_SPRING.snappy}
-                  className="absolute inset-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
+                  className="absolute inset-0 z-0 rounded-full bg-stone-200/80 dark:bg-zinc-800 shadow-2xs"
                 />
               )}
               <Layers

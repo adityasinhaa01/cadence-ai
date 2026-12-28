@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { eq, and, gt, or } from 'drizzle-orm';
+import { eq, and, gt, ne, or } from 'drizzle-orm';
 import type { AppSettingsDTO, UserDTO, UserRole } from '@cadence/shared';
 import { db } from '../db/index.js';
 import { calendars, pushTokens, sessions, settings, users } from '../db/schema.js';
@@ -92,6 +92,22 @@ export async function deleteSession(rawToken: string): Promise<void> {
 
 export async function deleteAllUserSessions(userId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+export async function deleteOtherUserSessions(
+  userId: string,
+  keepRawToken: string
+): Promise<void> {
+  const hashed = hashSessionToken(keepRawToken);
+  await db
+    .delete(sessions)
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        ne(sessions.token, hashed),
+        ne(sessions.token, keepRawToken)
+      )
+    );
 }
 
 export async function deactivateUserPushToken(userId: string, token: string): Promise<void> {
