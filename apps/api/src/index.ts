@@ -21,6 +21,7 @@ import { startHabitCron } from './services/verifiers.js';
 import { startNotificationScheduler } from './services/notifications/engine.js';
 import { startJobSpyBridge } from './services/jobspyProcess.js';
 import { createCorsOriginChecker } from './services/cors.js';
+import { getLatestVersionInfo } from './services/updater.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
@@ -76,25 +77,7 @@ async function main() {
   }));
 
   app.get('/api/version', async () => {
-    const latestVersion = (process.env.APP_LATEST_VERSION || '0.1.6').trim();
-    const minSupportedVersion = (process.env.APP_MIN_SUPPORTED_VERSION || '').trim() || null;
-    const forceUpdate = process.env.APP_FORCE_UPDATE === 'true' && Boolean(minSupportedVersion);
-    const releasesUrl =
-      (process.env.APP_RELEASES_URL || '').trim() ||
-      'https://github.com/adityasinhaa01/cadence-ai/releases/latest';
-    return {
-      latestVersion,
-      minSupportedVersion,
-      forceUpdate,
-      releasesUrl,
-      androidVersionCode: 106,
-      downloadUrls: {
-        android: `https://github.com/adityasinhaa01/cadence-ai/releases/download/v${latestVersion}/Cadence-${latestVersion}-Android.apk`,
-        windows: releasesUrl,
-        macos: releasesUrl,
-        linux: releasesUrl,
-      },
-    };
+    return getLatestVersionInfo();
   });
 
   await app.register(authRoutes);

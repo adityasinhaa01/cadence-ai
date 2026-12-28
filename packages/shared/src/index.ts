@@ -676,17 +676,33 @@ export interface VerificationGraceDTO {
   daysRemaining: number;
 }
 
+export interface ReleaseAssetMetaDTO {
+  name: string;
+  size: number;
+  url: string;
+  sha256?: string | null;
+}
+
 export interface VersionInfoDTO {
   latestVersion: string;
   minSupportedVersion: string | null;
   forceUpdate: boolean;
   releasesUrl: string;
+  releaseNotes?: string;
+  publishedAt?: string | null;
   androidVersionCode: number;
   downloadUrls: {
     android: string;
     windows: string;
     macos: string;
     linux: string;
+  };
+  assets?: {
+    android?: ReleaseAssetMetaDTO | null;
+    windows?: ReleaseAssetMetaDTO | null;
+    macos?: ReleaseAssetMetaDTO | null;
+    linuxAppImage?: ReleaseAssetMetaDTO | null;
+    linuxDeb?: ReleaseAssetMetaDTO | null;
   };
 }
 

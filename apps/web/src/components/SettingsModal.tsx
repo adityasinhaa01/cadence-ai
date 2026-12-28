@@ -11,6 +11,12 @@ import {
 } from '@cadence/shared';
 import { api } from '../lib/api';
 import { detectClientPlatform, isNewerVersion } from '../lib/semver';
+import {
+  formatBytes,
+  getNativeUpdater,
+  resolvePlatformAsset,
+  type UpdateProgressEvent,
+} from '../lib/updater';
 import { Checkbox, Dialog, Select, TimePicker } from './ui';
 import {
   formatHourShort,
@@ -65,11 +71,36 @@ export function SettingsModal({
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<VersionInfoDTO | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
-  const installedVersion = (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.6';
+  const [nativeVersion, setNativeVersion] = useState<{ versionName: string; versionCode: number } | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgressEvent | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [needsInstallPermission, setNeedsInstallPermission] = useState(false);
+  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+  const installedVersion =
+    nativeVersion?.versionName || (import.meta.env.VITE_APP_VERSION || '').trim() || '0.1.6';
+  const clientPlatform = detectClientPlatform();
+  const nativeUpdater = getNativeUpdater();
+
+  useEffect(() => {
+    if (!nativeUpdater) return;
+    let active = true;
+    nativeUpdater
+      .getInstalledInfo()
+      .then((info) => {
+        if (active && info?.versionName) {
+          setNativeVersion({ versionName: info.versionName, versionCode: info.versionCode });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [nativeUpdater]);
 
   const handleCheckUpdates = async () => {
     setUpdateChecking(true);
     setUpdateError(null);
+    setNeedsInstallPermission(false);
     try {
       const info = await api.getVersionInfo();
       setUpdateInfo(info);
@@ -77,6 +108,72 @@ export function SettingsModal({
       setUpdateError('Could not check for updates right now. Please try again later.');
     } finally {
       setUpdateChecking(false);
+    }
+  };
+
+  const handleNativeDownloadAndInstall = async (info: VersionInfoDTO) => {
+    if (!nativeUpdater) return;
+    const { asset, url } = resolvePlatformAsset(info, 'android');
+    if (!url.startsWith('https://')) {
+      setUpdateError('No valid HTTPS APK asset found for this release.');
+      return;
+    }
+
+    setUpdateBusy(true);
+    setUpdateError(null);
+    setNeedsInstallPermission(false);
+    setUpdateProgress({
+      phase: 'downloading',
+      progress: 0,
+      bytesDownloaded: 0,
+      totalBytes: asset?.size || -1,
+      message: 'Starting download...',
+    });
+
+    let listenerHandle: { remove: () => void | Promise<void> } | null = null;
+    try {
+      if (nativeUpdater.addListener) {
+        listenerHandle = await nativeUpdater.addListener('updateProgress', (ev) => {
+          setUpdateProgress(ev);
+        });
+      }
+      const res = await nativeUpdater.downloadAndInstallApk({
+        url,
+        expectedSha256: asset?.sha256 || null,
+        expectedPackageName: 'com.cadence.app',
+        minVersionCode: Math.max(info.androidVersionCode || 0, (nativeVersion?.versionCode || 0) + 1),
+      });
+      if (res.status === 'permission_required') {
+        setNeedsInstallPermission(true);
+      } else if (res.status === 'cancelled') {
+        setUpdateProgress(null);
+      }
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : 'Update download failed.');
+      setUpdateProgress(null);
+    } finally {
+      setUpdateBusy(false);
+      if (listenerHandle) {
+        try {
+          await listenerHandle.remove();
+        } catch {}
+      }
+    }
+  };
+
+  const handleResumeInstallAfterPermission = async () => {
+    if (!nativeUpdater) return;
+    setUpdateError(null);
+    try {
+      const res = await nativeUpdater.installCachedApk();
+      if (res.status === 'permission_required') {
+        setNeedsInstallPermission(true);
+        setUpdateError('Please allow "Install unknown apps" for Cadence first.');
+      } else {
+        setNeedsInstallPermission(false);
+      }
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : 'Could not start installer.');
     }
   };
   const [geminiConn, setGeminiConn] = useState<{
@@ -792,10 +889,13 @@ export function SettingsModal({
             <div>
               <span className="font-medium text-slate-700 dark:text-zinc-200">
                 Cadence v{installedVersion}
+                {nativeVersion?.versionCode ? ` (${nativeVersion.versionCode})` : ''}
               </span>
               {updateInfo && (
                 <span className="ml-2 text-[10px] text-slate-500 dark:text-zinc-400">
-                  {isNewerVersion(installedVersion, updateInfo.latestVersion)
+                  {isNewerVersion(installedVersion, updateInfo.latestVersion) ||
+                  (nativeVersion?.versionCode &&
+                    updateInfo.androidVersionCode > nativeVersion.versionCode)
                     ? `Update available: v${updateInfo.latestVersion}`
                     : 'Up to date'}
                 </span>
@@ -803,7 +903,7 @@ export function SettingsModal({
             </div>
             <button
               type="button"
-              disabled={updateChecking}
+              disabled={updateChecking || updateBusy}
               onClick={() => void handleCheckUpdates()}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[10px] font-medium text-slate-700 dark:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
             >
@@ -811,33 +911,145 @@ export function SettingsModal({
               {updateChecking ? 'Checking...' : 'Check for Updates'}
             </button>
           </div>
+
           {updateError && (
             <p className="text-[10px] text-rose-600 dark:text-rose-400">{updateError}</p>
           )}
-          {updateInfo && isNewerVersion(installedVersion, updateInfo.latestVersion) && (() => {
-            const platform = detectClientPlatform();
-            const url =
-              platform === 'android'
-                ? updateInfo.downloadUrls.android
-                : platform === 'windows'
-                ? updateInfo.downloadUrls.windows
-                : platform === 'macos'
-                ? updateInfo.downloadUrls.macos
-                : platform === 'linux'
-                ? updateInfo.downloadUrls.linux
-                : updateInfo.releasesUrl;
-            return (
-              <a
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+
+          {updateProgress && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-zinc-300">
+                <span>{updateProgress.message}</span>
+                <span>
+                  {updateProgress.phase === 'downloading' && updateProgress.totalBytes > 0
+                    ? `${updateProgress.progress}%`
+                    : ''}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-stone-200 dark:bg-zinc-800 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-150"
+                  style={{
+                    width:
+                      updateProgress.phase === 'downloading'
+                        ? `${Math.max(5, updateProgress.progress)}%`
+                        : '100%',
+                  }}
+                />
+              </div>
+              {updateBusy && updateProgress.phase === 'downloading' && (
+                <button
+                  type="button"
+                  onClick={() => void nativeUpdater?.cancelDownload()}
+                  className="text-[10px] text-slate-500 dark:text-zinc-400 hover:text-rose-500 cursor-pointer"
+                >
+                  Cancel download
+                </button>
+              )}
+            </div>
+          )}
+
+          {needsInstallPermission && nativeUpdater && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void nativeUpdater.openInstallPermissionSettings()}
+                className="px-2 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-medium cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                Download v{updateInfo.latestVersion} for {platform}
-              </a>
-            );
-          })()}
+                Allow Unknown Apps
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResumeInstallAfterPermission()}
+                className="px-2 py-1 rounded-md border border-stone-300 dark:border-zinc-700 text-[10px] font-medium text-slate-700 dark:text-zinc-200 cursor-pointer"
+              >
+                Retry Install
+              </button>
+            </div>
+          )}
+
+          {updateInfo &&
+            (isNewerVersion(installedVersion, updateInfo.latestVersion) ||
+              (nativeVersion?.versionCode &&
+                updateInfo.androidVersionCode > nativeVersion.versionCode)) &&
+            (() => {
+              const { asset, url, label } = resolvePlatformAsset(updateInfo, clientPlatform);
+              const sizeLabel = formatBytes(asset?.size);
+              return (
+                <div className="space-y-1.5 pt-1 border-t border-stone-200/70 dark:border-zinc-800/80">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {clientPlatform === 'android' && nativeUpdater && asset?.url ? (
+                      <button
+                        type="button"
+                        disabled={updateBusy}
+                        onClick={() => void handleNativeDownloadAndInstall(updateInfo)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {updateBusy
+                          ? 'Updating...'
+                          : `Download & Install${sizeLabel ? ` (${sizeLabel})` : ''}`}
+                      </button>
+                    ) : clientPlatform === 'web' ? (
+                      <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Refresh to Update
+                      </button>
+                    ) : (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Download v{updateInfo.latestVersion} ({label}
+                        {sizeLabel ? ` · ${sizeLabel}` : ''})
+                      </a>
+                    )}
+
+                    {updateInfo.releaseNotes && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReleaseNotes((v) => !v)}
+                        className="text-[10px] text-slate-500 dark:text-zinc-400 hover:underline cursor-pointer"
+                      >
+                        {showReleaseNotes ? 'Hide release notes' : 'Release notes'}
+                      </button>
+                    )}
+
+                    <a
+                      href={updateInfo.releasesUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[10px] text-slate-500 dark:text-zinc-400 hover:underline"
+                    >
+                      GitHub Release
+                    </a>
+                  </div>
+
+                  {showReleaseNotes && updateInfo.releaseNotes && (
+                    <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 text-[10px] text-slate-600 dark:text-zinc-300 font-sans">
+                      {updateInfo.releaseNotes}
+                    </pre>
+                  )}
+
+                  {(clientPlatform === 'windows' ||
+                    clientPlatform === 'macos' ||
+                    clientPlatform === 'linux') && (
+                    <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                      Silent desktop auto-update requires code-signing certificates (Windows/macOS)
+                      or system authorization (Linux DEB). Opening the direct installer link preserves
+                      OS security checks.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
         </div>
 
         <div className="pt-2 space-y-2">

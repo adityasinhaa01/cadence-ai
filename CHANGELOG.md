@@ -14,7 +14,7 @@
 - Hop-limited Fastify `trustProxy` predicate (default: `1` for Heroku router) to prevent spoofed `X-Forwarded-For` rate-limit bypasses.
 - Configurable 7-day verification grace period (`AUTH_VERIFICATION_GRACE_START`, inactive by default) integrated into `requireUser`, `GET /api/auth/me`, and the dismissible in-app `VerificationReminderBanner`.
 - Secure email correction flow (`POST /api/auth/change-email/request` & `/confirm`) requiring current password + active session + OTP bound to `userId` and proposed email, revoking all other sessions while preserving workspace data.
-- Application update management via `GET /api/version`, semantic version comparison (`semver.ts`), platform-specific download links, and in-Settings **Check for Updates**.
+- Application update management via cached `GET /api/version` (GitHub Releases `/releases/latest`, excludes draft/prerelease, resolves HTTPS assets & SHA-256 digests, monotonic `androidVersionCode`), semantic version comparison (`semver.ts`), **Android native in-app APK download/verify/install** (`CadenceUpdaterPlugin.java` + `FileProvider` + `REQUEST_INSTALL_PACKAGES` + progress/cancel/permission flow), Web **Refresh to Update**, Desktop direct installer downloads (noting code-signing certificate requirement for silent auto-update), and unified **App Updates** UI with expandable release notes and formatted download size.
 
 ### UI & AI Launcher Enhancements
 - **Android bottom navigation center AI button:** Enlarged from 48px to 60px, slightly elevated above the dock with a crisp ring border on `z-30` so the sliding active-tab indicator passes cleanly underneath without tinting or overlapping it.

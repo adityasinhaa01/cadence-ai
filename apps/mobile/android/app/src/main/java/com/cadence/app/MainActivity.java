@@ -16,6 +16,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(CadenceUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         createCadenceNotificationChannels();
 
