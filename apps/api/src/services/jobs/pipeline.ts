@@ -686,7 +686,7 @@ export interface JobQueryFilters {
   includeHidden?: boolean;
   sortBy?: 'newest' | 'match';
   page?: number;
-  limit?: number;
+  limit?: number | 'all';
 }
 
 export async function queryUserJobs(userId: string, filters: JobQueryFilters = {}) {
@@ -740,8 +740,19 @@ export async function queryUserJobs(userId: string, filters: JobQueryFilters = {
     filtered.sort((a, b) => b.matchScore - a.matchScore || a.id.localeCompare(b.id));
   }
 
+  if (filters.limit === 'all') {
+    return {
+      jobs: filtered,
+      totalCount: filtered.length,
+      totalStored: allDtos.length,
+      page: 1,
+      limit: filtered.length,
+      hasMore: false,
+    };
+  }
+
   const page = Math.max(1, filters.page || 1);
-  const limit = Math.max(1, Math.min(1000, filters.limit || 50));
+  const limit = Math.max(1, Math.min(5000, filters.limit || 50));
   const start = (page - 1) * limit;
   const paged = filtered.slice(start, start + limit);
 

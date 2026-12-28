@@ -1,4 +1,5 @@
-import { useState, useEffect, ChangeEvent } from 'react';
+import { useState, useEffect, useRef, ChangeEvent } from 'react';
+import { JobsPaginationBar, type JobPageSize } from './JobsPaginationBar';
 import { AnimatePresence, motion } from 'motion/react';
 import { MOTION_SPRING, MOTION_VARIANTS } from '../lib/motion';
 import {
@@ -103,42 +104,72 @@ export function JobScraperView({
   const [expFilters, setExpFilters] = useState<ExperienceFilter[]>([]);
   const [workModeFilters, setWorkModeFilters] = useState<WorkModeFilter[]>([]);
   const [sortBy, setSortBy] = useState<JobSortBy>('newest');
+  const [pageSize, setPageSize] = useState<JobPageSize>(() => {
+    try {
+      const saved = localStorage.getItem('cadence_jobs_page_size');
+      if (saved === 'all') return 'all';
+      const n = Number(saved);
+      if (n === 25 || n === 50 || n === 100 || n === 250 || n === 500) return n;
+    } catch {
+      // ignore storage errors
+    }
+    return 50;
+  });
   const [serverJobs, setServerJobs] = useState<ScrapedJobDTO[]>(jobs);
   const [serverPage, setServerPage] = useState(1);
   const [serverTotalCount, setServerTotalCount] = useState(jobs.length);
   const [serverTotalStored, setServerTotalStored] = useState(jobs.length);
-  const [serverHasMore, setServerHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingPage, setLoadingPage] = useState(false);
+  const reqSeqRef = useRef(0);
+  const resultsTopRef = useRef<HTMLDivElement | null>(null);
 
-  const loadJobsPage = async (targetPage: number, append: boolean) => {
-    setLoadingMore(true);
+  const loadJobsPage = async (targetPage: number, size: JobPageSize = pageSize) => {
+    const seq = ++reqSeqRef.current;
+    setLoadingPage(true);
     try {
       const res = await api.getJobs({
         q: query.trim() || undefined,
         eligibility: eligibilityFilter !== 'all' ? eligibilityFilter : undefined,
         sortBy: sortBy === 'newest' ? 'newest' : 'match',
-        page: targetPage,
-        limit: 50,
+        page: size === 'all' ? 1 : targetPage,
+        limit: size,
       });
+      // Ignore stale responses from superseded rapid page switches.
+      if (seq !== reqSeqRef.current) return;
       if (res.scanStats) setScanStats(res.scanStats);
       setServerTotalCount(res.totalCount ?? res.jobs.length);
       setServerTotalStored(res.totalStored ?? res.jobs.length);
-      setServerHasMore(Boolean(res.hasMore));
-      setServerPage(targetPage);
-      setServerJobs((prev) => {
-        if (!append) return res.jobs;
-        const seen = new Set(prev.map((j) => j.id));
-        return [...prev, ...res.jobs.filter((j) => !seen.has(j.id))];
-      });
+      setServerPage(size === 'all' ? 1 : targetPage);
+      setServerJobs(res.jobs);
     } catch {
       // keep existing rows on transient error
     } finally {
-      setLoadingMore(false);
+      if (seq === reqSeqRef.current) {
+        setLoadingPage(false);
+      }
     }
   };
 
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    void loadJobsPage(nextPage, pageSize);
+    resultsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handlePageSizeChange = (nextSize: JobPageSize) => {
+    setPageSize(nextSize);
+    try {
+      localStorage.setItem('cadence_jobs_page_size', String(nextSize));
+    } catch {
+      // ignore storage errors
+    }
+    setPage(1);
+    void loadJobsPage(1, nextSize);
+  };
+
   useEffect(() => {
-    void loadJobsPage(1, false);
+    setPage(1);
+    void loadJobsPage(1, pageSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, eligibilityFilter, sortBy, jobs.length]);
 
@@ -391,18 +422,20 @@ export function JobScraperView({
     return b.matchScore - a.matchScore;
   });
 
-  const PAGE_SIZE = 50;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  // Render all loaded server pages cleanly (no hidden 24-job or 100-job ceiling).
   const pagedJobs = filtered;
+  const activeSearchOrFilter =
+    Boolean(query.trim()) ||
+    eligibilityFilter !== 'all' ||
+    locationFilters.length > 0 ||
+    expFilters.length > 0 ||
+    workModeFilters.length > 0;
 
   const activeFilterCount =
     locationFilters.length + expFilters.length + workModeFilters.length + (eligibilityFilter !== 'all' ? 1 : 0);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)] p-4 sm:p-6">
-      <div className="w-full space-y-5">
+    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)] p-4 sm:p-6 pb-28 md:pb-24">
+      <div className="w-full space-y-5 md:pr-2">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-zinc-800">
           <div>
@@ -986,7 +1019,7 @@ export function JobScraperView({
           <div className="inline-flex flex-wrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
             {(
               [
-                { id: 'all', label: `All (${jobs.length})` },
+                { id: 'all', label: `All (${serverTotalStored})` },
                 { id: 'strong_match', label: 'Strong Match' },
                 { id: 'good_match', label: 'Good Match' },
                 { id: 'stretch', label: 'Stretch' },
@@ -1020,29 +1053,20 @@ export function JobScraperView({
             })}
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5 text-[11.5px] font-mono-num text-[var(--text-muted)]">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2 py-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] disabled:opacity-40 cursor-pointer"
-              >
-                Prev
-              </button>
-              <span>
-                Page {safePage}/{totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2 py-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] disabled:opacity-40 cursor-pointer"
-              >
-                Next
-              </button>
-            </div>
-          )}
+        {/* Top Pagination Controls (above results, always visible without scrolling) */}
+        <div ref={resultsTopRef}>
+          <JobsPaginationBar
+            page={serverPage}
+            pageSize={pageSize}
+            totalCount={serverTotalCount}
+            totalStored={serverTotalStored}
+            displayedCount={pagedJobs.length}
+            loading={loadingPage}
+            filteredActive={activeSearchOrFilter}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
+          />
+        </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1175,23 +1199,19 @@ export function JobScraperView({
           ))}
         </div>
 
-        {/* Server-Side Pagination & Accurate Counts */}
-        <div className="pt-2 pb-6 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-stone-200/80 dark:border-zinc-800/80 text-[12px]">
-          <div className="text-[var(--text-muted)] font-mono-num">
-            Showing <strong className="text-[var(--text-primary)]">{pagedJobs.length}</strong> of{' '}
-            <strong className="text-[var(--text-primary)]">{serverTotalCount}</strong> matching ·{' '}
-            <strong className="text-[var(--text-primary)]">{serverTotalStored}</strong> total stored
-          </div>
-          {serverHasMore && (
-            <button
-              type="button"
-              disabled={loadingMore}
-              onClick={() => void loadJobsPage(serverPage + 1, true)}
-              className="px-4 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-stone-100 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
-            >
-              {loadingMore ? 'Loading more...' : 'Load More (50 more)'}
-            </button>
-          )}
+        {/* Bottom Pagination Controls (with extra clearance for floating Ask Cadence launcher & Android dock) */}
+        <div className="pt-2 pb-10 md:pb-6 md:pr-44">
+          <JobsPaginationBar
+            page={serverPage}
+            pageSize={pageSize}
+            totalCount={serverTotalCount}
+            totalStored={serverTotalStored}
+            displayedCount={pagedJobs.length}
+            loading={loadingPage}
+            filteredActive={activeSearchOrFilter}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
+          />
         </div>
 
         {/* Source Diagnostics Drawer */}
@@ -1256,50 +1276,48 @@ export function JobScraperView({
               )}
 
               {sourceCredentials.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Credential-Dependent Sources
-                </div>
-                {sourceCredentials.map((cred) => (
-                  <div
-                    key={cred.sourceId}
-                    className="p-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[11.5px] space-y-0.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[var(--text-primary)]">{cred.sourceName}</span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${
-                          cred.configured
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Credential-Dependent Sources
+                  </div>
+                  {sourceCredentials.map((cred) => (
+                    <div
+                      key={cred.sourceId}
+                      className="p-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[11.5px] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-[var(--text-primary)]">{cred.sourceName}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${cred.configured
                             ? 'bg-emerald-500/15 text-emerald-500'
                             : 'bg-amber-500/15 text-amber-500'
-                        }`}
-                      >
-                        {cred.configured ? 'Configured' : 'Not Configured'}
-                      </span>
-                    </div>
-                    {!cred.configured && (
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {cred.setupInstructions} ({cred.envVars.join(', ')})
+                            }`}
+                        >
+                          {cred.configured ? 'Configured' : 'Not Configured'}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+                      {!cred.configured && (
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {cred.setupInstructions} ({cred.envVars.join(', ')})
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
-            <div className="space-y-2">
-              {(scanStats?.diagnostics || restrictedSources).map((d) => (
-                <div
-                  key={d.sourceId}
-                  className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[var(--text-primary)] truncate">
-                      {d.sourceName}
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${
-                        d.status === 'completed' || d.status === 'working'
+              <div className="space-y-2">
+                {(scanStats?.diagnostics || restrictedSources).map((d) => (
+                  <div
+                    key={d.sourceId}
+                    className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text-primary)] truncate">
+                        {d.sourceName}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num ${d.status === 'completed' || d.status === 'working'
                           ? 'bg-emerald-500/15 text-emerald-500'
                           : d.status === 'completed_empty' || d.status === 'running'
                             ? 'bg-sky-500/15 text-sky-400'
@@ -1308,144 +1326,144 @@ export function JobScraperView({
                               : d.status === 'failed' || d.status === 'restricted' || d.status === 'unavailable'
                                 ? 'bg-rose-500/15 text-rose-400'
                                 : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {d.status}
-                    </span>
+                          }`}
+                      >
+                        {d.status}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                      Planned: {d.queriesPlanned ?? d.queriesExecuted} · Executed: {d.queriesExecuted} · Pages: {d.pagesFetched ?? d.queriesExecuted}
+                      {typeof d.durationMs === 'number' && d.durationMs > 0 ? ` · ${d.durationMs}ms` : ''}
+                    </div>
+                    <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                      Raw: {d.rawResults} · Relevant: {d.relevantResults} · Existing Dupes: {d.existingDuplicates ?? 0} · New: {d.uniqueResults}
+                    </div>
+                    {d.error && (
+                      <div className="text-[11px] text-amber-500">{d.error}</div>
+                    )}
                   </div>
-                  <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                    Planned: {d.queriesPlanned ?? d.queriesExecuted} · Executed: {d.queriesExecuted} · Pages: {d.pagesFetched ?? d.queriesExecuted}
-                    {typeof d.durationMs === 'number' && d.durationMs > 0 ? ` · ${d.durationMs}ms` : ''}
-                  </div>
-                  <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                    Raw: {d.rawResults} · Relevant: {d.relevantResults} · Existing Dupes: {d.existingDuplicates ?? 0} · New: {d.uniqueResults}
-                  </div>
-                  {d.error && (
-                    <div className="text-[11px] text-amber-500">{d.error}</div>
-                  )}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
             </motion.div>
-              )}
-            </AnimatePresence>
+          )}
+        </AnimatePresence>
 
         {/* Job Detail Drawer */}
-          <AnimatePresence>
-            {(() => {
-              const selectedJob = jobs.find((j) => j.id === selectedJobId);
-              if (!selectedJob) return null;
-              return (
-                <motion.div
-                  key={selectedJob.id}
-                  initial={MOTION_VARIANTS.drawerRight.initial}
-                  animate={MOTION_VARIANTS.drawerRight.animate}
-                  exit={MOTION_VARIANTS.drawerRight.exit}
-                  transition={MOTION_VARIANTS.drawerRight.transition}
-                  className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
-                        {selectedJob.role}
-                      </h3>
-                      <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
-                        {selectedJob.company} · {selectedJob.location}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedJobId(null)}
-                      className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+        <AnimatePresence>
+          {(() => {
+            const selectedJob = jobs.find((j) => j.id === selectedJobId);
+            if (!selectedJob) return null;
+            return (
+              <motion.div
+                key={selectedJob.id}
+                initial={MOTION_VARIANTS.drawerRight.initial}
+                animate={MOTION_VARIANTS.drawerRight.animate}
+                exit={MOTION_VARIANTS.drawerRight.exit}
+                transition={MOTION_VARIANTS.drawerRight.transition}
+                className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-5 overflow-y-auto space-y-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
+                      {selectedJob.role}
+                    </h3>
+                    <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
+                      {selectedJob.company} · {selectedJob.location}
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedJobId(null)}
+                    className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-[12px]">
-                    <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                      <div className="text-[11px] text-[var(--text-muted)]">Match Score</div>
-                      <div className="font-semibold font-mono-num text-emerald-600 dark:text-emerald-400">
-                        {selectedJob.matchScore}%
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                      <div className="text-[11px] text-[var(--text-muted)]">Source</div>
-                      <div className="font-medium text-[var(--text-primary)] truncate">
-                        {selectedJob.source}
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                      <div className="text-[11px] text-[var(--text-muted)]">Posted</div>
-                      <div className="font-mono-num text-[var(--text-primary)]">
-                        {selectedJob.postedAt
-                          ? new Date(selectedJob.postedAt).toLocaleDateString()
-                          : 'Unknown'}
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
-                      <div className="text-[11px] text-[var(--text-muted)]">Scraped</div>
-                      <div className="font-mono-num text-[var(--text-primary)]">
-                        {new Date(selectedJob.scrapedAt).toLocaleDateString()}
-                      </div>
+                <div className="grid grid-cols-2 gap-2 text-[12px]">
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Match Score</div>
+                    <div className="font-semibold font-mono-num text-emerald-600 dark:text-emerald-400">
+                      {selectedJob.matchScore}%
                     </div>
                   </div>
-
-                  {selectedJob.tags && (
-                    <div className="space-y-1.5">
-                      <div className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
-                        Skills &amp; Tags
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedJob.tags
-                          .split(',')
-                          .map((t) => t.trim())
-                          .filter(Boolean)
-                          .map((tag) => (
-                            <span
-                              key={tag}
-                              className="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                      </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Source</div>
+                    <div className="font-medium text-[var(--text-primary)] truncate">
+                      {selectedJob.source}
                     </div>
-                  )}
-
-                  <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveToCrm(selectedJob.id)}
-                      disabled={selectedJob.savedToCrm}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-white disabled:opacity-50 cursor-pointer"
-                      style={{ backgroundColor: 'var(--accent-color)' }}
-                    >
-                      <BookmarkPlus className="w-3.5 h-3.5" />
-                      {selectedJob.savedToCrm ? 'Saved in CRM' : 'Save to CRM'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleScheduleApply(selectedJob.id)}
-                      disabled={selectedJob.scheduledApply}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5" />
-                      {selectedJob.scheduledApply ? 'Scheduled' : 'Schedule Apply'}
-                    </button>
-                    <a
-                      href={selectedJob.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      Open <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
                   </div>
-                </motion.div>
-              );
-            })()}
-          </AnimatePresence>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Posted</div>
+                    <div className="font-mono-num text-[var(--text-primary)]">
+                      {selectedJob.postedAt
+                        ? new Date(selectedJob.postedAt).toLocaleDateString()
+                        : 'Unknown'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">Scraped</div>
+                    <div className="font-mono-num text-[var(--text-primary)]">
+                      {new Date(selectedJob.scrapedAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                </div>
+
+                {selectedJob.tags && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                      Skills &amp; Tags
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedJob.tags
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean)
+                        .map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveToCrm(selectedJob.id)}
+                    disabled={selectedJob.savedToCrm}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium text-white disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-color)' }}
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    {selectedJob.savedToCrm ? 'Saved in CRM' : 'Save to CRM'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleApply(selectedJob.id)}
+                    disabled={selectedJob.scheduledApply}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[12px] font-medium text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    {selectedJob.scheduledApply ? 'Scheduled' : 'Schedule Apply'}
+                  </button>
+                  <a
+                    href={selectedJob.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border-subtle)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Open <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </motion.div>
+            );
+          })()}
+        </AnimatePresence>
       </div>
     </div>
   );

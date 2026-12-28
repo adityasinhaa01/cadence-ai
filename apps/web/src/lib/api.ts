@@ -534,7 +534,7 @@ export const api = {
     eligibility?: string;
     sortBy?: 'match' | 'newest';
     page?: number;
-    limit?: number;
+    limit?: number | 'all';
   }) => {
     const qs = new URLSearchParams();
     if (params?.q) qs.set('q', params.q);

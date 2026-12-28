@@ -101,4 +101,12 @@ describe('Job Scraper Server-Side Pagination (1,050 jobs, zero 100-job cap)', ()
     expect(companyRes.jobs.length).toBe(105);
     expect(companyRes.hasMore).toBe(false);
   });
+
+  it('returns all 1,050 jobs without truncation when limit is "all"', async () => {
+    const res = await pipeline.queryUserJobs(USER_ID, { limit: 'all', sortBy: 'match' });
+    expect(res.totalStored).toBe(TOTAL_JOBS);
+    expect(res.totalCount).toBe(TOTAL_JOBS);
+    expect(res.jobs.length).toBe(TOTAL_JOBS);
+    expect(res.hasMore).toBe(false);
+  });
 });
