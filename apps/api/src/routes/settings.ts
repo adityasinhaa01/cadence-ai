@@ -12,6 +12,47 @@ const TestConnectionSchema = z.object({
   apiKey: z.string().max(300).optional(),
 });
 
+export function classifyFirecrawlStatus(status: number): {
+  status: ProviderConnectionTestDTO['status'];
+  message: string;
+} {
+  if (status >= 200 && status < 300) {
+    return {
+      status: 'connected',
+      message: 'Firecrawl API v2 key verified successfully.',
+    };
+  }
+  if (status === 401 || status === 403) {
+    return {
+      status: 'invalid_key',
+      message: 'Firecrawl rejected this API key. Check key validity and account access.',
+    };
+  }
+  if (status === 402) {
+    return {
+      status: 'quota_exhausted',
+      message: 'Firecrawl credits are exhausted. Add credits or upgrade your Firecrawl plan.',
+    };
+  }
+  if (status === 410) {
+    return {
+      status: 'deprecated_endpoint',
+      message:
+        'Firecrawl returned HTTP 410 (deprecated endpoint). Please update Cadence to use Firecrawl API v2.',
+    };
+  }
+  if (status === 429) {
+    return {
+      status: 'rate_limited',
+      message: 'Firecrawl rate limit reached. Please wait briefly before testing again.',
+    };
+  }
+  return {
+    status: 'unavailable',
+    message: `Firecrawl returned HTTP ${status}. Service may be temporarily unavailable.`,
+  };
+}
+
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/settings', async (req, reply) => {
     const user = await requireUser(req, reply);
@@ -102,7 +143,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
-    // Firecrawl test using lightweight credit/usage endpoint (does not burn credits)
+    // Firecrawl v2 authenticated credit-usage endpoint (does not consume scrape credits)
     const apiKey = rawKey || (saved.firecrawlApiKey || '').trim() || (process.env.FIRECRAWL_API_KEY || '').trim();
     if (!apiKey) {
       return {
@@ -112,41 +153,22 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       } satisfies ProviderConnectionTestDTO;
     }
     try {
-      const resp = await fetch('https://api.firecrawl.dev/v1/team/credit-usage', {
+      const resp = await fetch('https://api.firecrawl.dev/v2/team/credit-usage', {
+        method: 'GET',
         headers: { Authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(8_000),
       });
-      if (resp.ok) {
-        return {
-          provider,
-          status: 'connected',
-          message: 'Firecrawl API key verified successfully.',
-        } satisfies ProviderConnectionTestDTO;
-      }
-      if (resp.status === 401 || resp.status === 403) {
-        return {
-          provider,
-          status: 'invalid_key',
-          message: 'Firecrawl rejected this API key.',
-        } satisfies ProviderConnectionTestDTO;
-      }
-      if (resp.status === 429) {
-        return {
-          provider,
-          status: 'rate_limited',
-          message: 'Firecrawl rate limit reached.',
-        } satisfies ProviderConnectionTestDTO;
-      }
+      const classified = classifyFirecrawlStatus(resp.status);
       return {
         provider,
-        status: 'unavailable',
-        message: `Firecrawl returned HTTP ${resp.status}. Try again shortly.`,
+        status: classified.status,
+        message: classified.message,
       } satisfies ProviderConnectionTestDTO;
     } catch {
       return {
         provider,
         status: 'unavailable',
-        message: 'Could not reach Firecrawl API.',
+        message: 'Could not reach Firecrawl API. Check network connectivity.',
       } satisfies ProviderConnectionTestDTO;
     }
   });

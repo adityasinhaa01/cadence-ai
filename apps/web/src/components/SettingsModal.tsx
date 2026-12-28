@@ -116,6 +116,10 @@ export function SettingsModal({
         return { label: 'Connected', cls: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30' };
       case 'invalid_key':
         return { label: 'Invalid Key', cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30' };
+      case 'quota_exhausted':
+        return { label: 'Credits Exhausted', cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' };
+      case 'deprecated_endpoint':
+        return { label: 'Endpoint Deprecated', cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/30' };
       case 'rate_limited':
         return { label: 'Rate Limited', cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30' };
       case 'unavailable':

@@ -894,6 +894,8 @@ export type ProviderConnectionState =
   | 'not_verified'
   | 'connected'
   | 'invalid_key'
+  | 'quota_exhausted'
+  | 'deprecated_endpoint'
   | 'rate_limited'
   | 'unavailable';
 

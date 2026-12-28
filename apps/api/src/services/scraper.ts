@@ -655,7 +655,7 @@ async function fetchFirecrawlSearch(
   const all: RawJobCandidate[] = [];
   for (const q of queries) {
     try {
-      const res = await fetch('https://api.firecrawl.dev/v1/search', {
+      const res = await fetch('https://api.firecrawl.dev/v2/search', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -670,13 +670,12 @@ async function fetchFirecrawlSearch(
       });
       if (!res.ok) continue;
       const json = (await res.json()) as {
-        data?: Array<{
-          url?: string;
-          title?: string;
-          description?: string;
-        }>;
+        data?:
+          | Array<{ url?: string; title?: string; description?: string }>
+          | { web?: Array<{ url?: string; title?: string; description?: string }> };
       };
-      for (const item of json.data || []) {
+      const items = Array.isArray(json.data) ? json.data : json.data?.web || [];
+      for (const item of items) {
         if (!item.url || !item.title) continue;
         let company = 'Web Search';
         try {
@@ -713,7 +712,7 @@ async function fetchFirecrawlCareers(
   const all: RawJobCandidate[] = [];
   for (const targetUrl of firecrawlUrls.slice(0, 10)) {
     try {
-      const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+      const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

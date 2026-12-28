@@ -1058,7 +1058,7 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         used++;
         try {
           const res = await fetchWithBackoff(
-            'https://api.firecrawl.dev/v1/search',
+            'https://api.firecrawl.dev/v2/search',
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
@@ -1069,8 +1069,13 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
             1
           );
           if (!res.ok) continue;
-          const json = (await res.json()) as { data?: Array<{ url?: string; title?: string; description?: string }> };
-          for (const item of json.data || []) {
+          const json = (await res.json()) as {
+            data?:
+              | Array<{ url?: string; title?: string; description?: string }>
+              | { web?: Array<{ url?: string; title?: string; description?: string }> };
+          };
+          const items = Array.isArray(json.data) ? json.data : json.data?.web || [];
+          for (const item of items) {
             if (!item.url || !item.title || !isSafePublicUrl(item.url)) continue;
             let company = 'Web Search';
             try {
@@ -1098,7 +1103,7 @@ export const JOB_SOURCE_ADAPTERS: JobSourceAdapter[] = [
         used++;
         try {
           const res = await fetchWithBackoff(
-            'https://api.firecrawl.dev/v1/scrape',
+            'https://api.firecrawl.dev/v2/scrape',
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },

@@ -43,7 +43,7 @@ async function crawlMarketWithFirecrawl(
 
     for (const q of queries) {
       try {
-        const res = await fetch('https://api.firecrawl.dev/v1/search', {
+        const res = await fetch('https://api.firecrawl.dev/v2/search', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -61,15 +61,13 @@ async function crawlMarketWithFirecrawl(
         });
         if (!res.ok) continue;
         const json = (await res.json()) as {
-          data?: Array<{
-            url?: string;
-            title?: string;
-            description?: string;
-            markdown?: string;
-          }>;
+          data?:
+            | Array<{ url?: string; title?: string; description?: string; markdown?: string }>
+            | { web?: Array<{ url?: string; title?: string; description?: string; markdown?: string }> };
         };
+        const items = Array.isArray(json.data) ? json.data : json.data?.web || [];
 
-        for (const item of json.data || []) {
+        for (const item of items) {
           if (!item.url || seenUrls.has(item.url)) continue;
           seenUrls.add(item.url);
           const snippet = (item.markdown || item.description || '')
