@@ -1,0 +1,96 @@
+name: Build Signed Android Test APK (No Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 0.1.6)'
+        required: true
+        default: '0.1.6'
+      version_code:
+        description: 'Monotonic Android versionCode (e.g. 106)'
+        required: true
+        default: '106'
+      api_url:
+        description: 'Backend API URL baked into the test APK'
+        required: true
+        default: 'https://cadence-ai-060a12554a2f.herokuapp.com'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies (mobile)
+        run: pnpm install --frozen-lockfile --filter @cadence/shared --filter @cadence/web --filter @cadence/mobile
+
+      - name: Ensure Android SDK 35 components
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build mobile web bundle & sync Capacitor
+        env:
+          CADENCE_MOBILE_BUILD: '1'
+          VITE_MOBILE_APP: '1'
+          VITE_APP_VERSION: ${{ github.event.inputs.version_name }}
+          VITE_API_URL: ${{ github.event.inputs.api_url }}
+        run: |
+          pnpm --filter @cadence/shared build
+          pnpm --filter @cadence/web build
+          pnpm --filter @cadence/mobile sync
+
+      - name: Build & verify signed Android test APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CADENCE_KEYSTORE_PASSWORD: ${{ secrets.CADENCE_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CADENCE_KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          CADENCE_KEY_PASSWORD: ${{ secrets.CADENCE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd apps/mobile/android
+          chmod +x gradlew
+          mkdir -p ../../../test-artifacts
+          trap 'rm -f release.keystore' EXIT
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$CADENCE_KEYSTORE_PASSWORD" ] || [ -z "$CADENCE_KEY_ALIAS" ] || [ -z "$CADENCE_KEY_PASSWORD" ]; then
+            echo "ERROR: Missing permanent Android release signing secrets."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
+          keytool -list -keystore release.keystore -storepass "$CADENCE_KEYSTORE_PASSWORD" -alias "$CADENCE_KEY_ALIAS" >/dev/null
+          export CADENCE_KEYSTORE_PATH="$(pwd)/release.keystore"
+          export CADENCE_VERSION_CODE="${{ github.event.inputs.version_code }}"
+          export CADENCE_VERSION_NAME="${{ github.event.inputs.version_name }}"
+          export CADENCE_REQUIRE_RELEASE_SIGNING=1
+          node ../../../apps/mobile/scripts/validate-android-release.mjs
+          ./gradlew assembleRelease \
+            -PCADENCE_VERSION_CODE="$CADENCE_VERSION_CODE" \
+            -PCADENCE_VERSION_NAME="$CADENCE_VERSION_NAME"
+          APK_OUT="../../../test-artifacts/Cadence-${CADENCE_VERSION_NAME}-test-Android.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs "$APK_OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadence-test-apk-${{ github.event.inputs.version_name }}-${{ github.event.inputs.version_code }}
+          path: test-artifacts/Cadence-*-test-Android.apk
+          retention-days: 14

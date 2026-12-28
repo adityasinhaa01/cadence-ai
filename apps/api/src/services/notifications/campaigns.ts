@@ -12,6 +12,7 @@ export interface CampaignInput {
   targetVersion?: string;
   milestone?: VerificationMilestone;
   releaseUrl?: string;
+  cycleId?: string;
 }
 
 export interface CampaignRecipient {
@@ -62,6 +63,15 @@ export function isDeviceOutdated(installedVersion: string, targetVersion: string
   return cmp === -1;
 }
 
+function getGraceCycleId(explicit?: string): string {
+  if (explicit && explicit.trim()) return explicit.trim().slice(0, 32);
+  const raw = (process.env.AUTH_VERIFICATION_GRACE_START || '').trim();
+  if (!raw) return 'manual';
+  const parsed = Date.parse(raw);
+  if (Number.isNaN(parsed)) return 'manual';
+  return new Date(parsed).toISOString().slice(0, 10);
+}
+
 function buildCampaignCopy(input: CampaignInput): {
   dedupeKey: string;
   title: string;
@@ -102,8 +112,9 @@ function buildCampaignCopy(input: CampaignInput): {
     },
   };
 
+  const cycleId = getGraceCycleId(input.cycleId);
   return {
-    dedupeKey: `campaign:email_verify:${milestone}`,
+    dedupeKey: `campaign:email_verify:${cycleId}:${milestone}`,
     ...copyByMilestone[milestone],
     releaseUrl,
   };
@@ -123,12 +134,19 @@ async function resolveRecipients(input: CampaignInput): Promise<{
     db.select({ id: users.id, email: users.email, emailVerified: users.emailVerified }).from(users),
     db.select().from(pushTokens).where(eq(pushTokens.active, true)),
     db
-      .select({ userId: notificationInbox.userId })
+      .select({
+        userId: notificationInbox.userId,
+        deliveryStatus: notificationInbox.deliveryStatus,
+      })
       .from(notificationInbox)
       .where(eq(notificationInbox.dedupeKey, copy.dedupeKey)),
   ]);
 
-  const alreadySentUsers = new Set(existingInbox.map((r) => r.userId));
+  const alreadySentUsers = new Set(
+    existingInbox
+      .filter((r) => r.deliveryStatus === 'sent' || r.deliveryStatus === 'queued')
+      .map((r) => r.userId)
+  );
   const tokensByUser = new Map<string, typeof allTokens>();
   for (const t of allTokens) {
     const list = tokensByUser.get(t.userId) || [];
@@ -208,13 +226,51 @@ export async function previewCampaign(input: CampaignInput): Promise<CampaignPre
   };
 }
 
+export async function checkReleaseAssetAvailable(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(6_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendCampaign(
   input: CampaignInput,
-  deps?: { sender?: typeof sendFcmPushToTokens }
+  deps?: {
+    sender?: typeof sendFcmPushToTokens;
+    skipAssetCheck?: boolean;
+  }
 ): Promise<CampaignSendResult> {
   const sender = deps?.sender || sendFcmPushToTokens;
   const { copy, recipients, skippedAlreadySent, skippedIneligible, updateFirstFallbackUsers } =
     await resolveRecipients(input);
+
+  // Verify release asset exists before sending any app_update campaign.
+  if (input.type === 'app_update' && !deps?.skipAssetCheck) {
+    const available = await checkReleaseAssetAvailable(copy.releaseUrl);
+    if (!available) {
+      return {
+        type: input.type,
+        dedupeKey: copy.dedupeKey,
+        title: copy.title,
+        body: copy.body,
+        eligibleUsers: recipients.length,
+        eligibleDevices: recipients.reduce((acc, r) => acc + r.tokens.length, 0),
+        skippedAlreadySent,
+        skippedIneligible,
+        updateFirstFallbackUsers,
+        sent: 0,
+        failed: 0,
+        deactivatedTokens: 0,
+        error: `Release asset is not available yet at ${copy.releaseUrl}. Aborting campaign.`,
+      };
+    }
+  }
 
   let sent = 0;
   let failed = 0;
@@ -222,37 +278,61 @@ export async function sendCampaign(
   const now = new Date().toISOString();
 
   for (const r of recipients) {
-    // Persistent deduplication claim in notification_inbox (unique on user_id + dedupe_key)
+    // Persistent deduplication claim in notification_inbox (unique on user_id + dedupe_key).
+    // Allows retrying a previously failed delivery without duplicating sent/queued entries.
     const inboxId = `ntf-${crypto.randomUUID()}`;
-    const inserted = await db
-      .insert(notificationInbox)
-      .values({
-        id: inboxId,
-        userId: r.userId,
-        category: 'system',
-        channelId: 'system',
-        title: copy.title,
-        body:
-          input.type === 'verification_reminder' && !r.hasCompatibleClient
-            ? 'Please update Cadence to v0.1.6 to verify your email address and secure your account.'
-            : copy.body,
-        deepLinkModule:
-          input.type === 'verification_reminder' && r.hasCompatibleClient
-            ? 'verify_email'
-            : 'settings',
-        deepLinkId: copy.dedupeKey,
-        dedupeKey: copy.dedupeKey,
-        isRead: false,
-        deliveryStatus: 'queued',
-        errorMessage: '',
-        createdAt: now,
-        readAt: '',
-      })
-      .onConflictDoNothing()
-      .returning({ id: notificationInbox.id });
+    const existingRows = await db
+      .select({ id: notificationInbox.id, deliveryStatus: notificationInbox.deliveryStatus })
+      .from(notificationInbox)
+      .where(
+        and(
+          eq(notificationInbox.userId, r.userId),
+          eq(notificationInbox.dedupeKey, copy.dedupeKey)
+        )
+      )
+      .limit(1);
 
-    if (inserted.length === 0) {
-      continue;
+    let claimedId = inboxId;
+    if (existingRows[0]) {
+      if (existingRows[0].deliveryStatus !== 'failed') {
+        continue;
+      }
+      claimedId = existingRows[0].id;
+      await db
+        .update(notificationInbox)
+        .set({ deliveryStatus: 'queued', errorMessage: '' })
+        .where(eq(notificationInbox.id, claimedId));
+    } else {
+      const inserted = await db
+        .insert(notificationInbox)
+        .values({
+          id: inboxId,
+          userId: r.userId,
+          category: 'system',
+          channelId: 'system',
+          title: copy.title,
+          body:
+            input.type === 'verification_reminder' && !r.hasCompatibleClient
+              ? 'Please update Cadence to v0.1.6 to verify your email address and secure your account.'
+              : copy.body,
+          deepLinkModule:
+            input.type === 'verification_reminder' && r.hasCompatibleClient
+              ? 'verify_email'
+              : 'settings',
+          deepLinkId: copy.dedupeKey,
+          dedupeKey: copy.dedupeKey,
+          isRead: false,
+          deliveryStatus: 'queued',
+          errorMessage: '',
+          createdAt: now,
+          readAt: '',
+        })
+        .onConflictDoNothing()
+        .returning({ id: notificationInbox.id });
+
+      if (inserted.length === 0) {
+        continue;
+      }
     }
 
     const bodyText =
@@ -297,7 +377,7 @@ export async function sendCampaign(
         deliveryStatus: res.sent > 0 ? 'sent' : 'failed',
         errorMessage: res.error || '',
       })
-      .where(eq(notificationInbox.id, inboxId));
+      .where(eq(notificationInbox.id, claimedId));
   }
 
   return {

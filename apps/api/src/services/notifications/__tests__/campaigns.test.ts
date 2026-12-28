@@ -103,6 +103,7 @@ describe('FCM Update & Email Verification Campaigns', () => {
     const sendRes = await campaigns.sendCampaign(
       { type: 'app_update', targetVersion: '0.1.6' },
       {
+        skipAssetCheck: true,
         sender: async (p) => {
           calls.push(p as unknown as Record<string, unknown>);
           return {
@@ -127,7 +128,7 @@ describe('FCM Update & Email Verification Campaigns', () => {
     // Rerunning same campaign sends zero duplicates
     const secondRes = await campaigns.sendCampaign(
       { type: 'app_update', targetVersion: '0.1.6' },
-      { sender: async () => ({ sent: 1, failed: 0, invalidTokens: [] }) }
+      { skipAssetCheck: true, sender: async () => ({ sent: 1, failed: 0, invalidTokens: [] }) }
     );
     expect(secondRes.eligibleUsers).toBe(0);
     expect(secondRes.skippedAlreadySent).toBe(1);
@@ -227,5 +228,24 @@ describe('FCM Update & Email Verification Campaigns', () => {
     expect(sendRes.sent).toBe(2);
     expect(payloads.some((p) => p.data?.deepLinkModule === 'verify_email')).toBe(true);
     expect(payloads.some((p) => p.data?.externalUrl?.includes('releases/tag/v0.1.6'))).toBe(true);
+
+    // Separate migration cycle gets a fresh dedupe key and can send again
+    const nextCycle = await campaigns.previewCampaign({
+      type: 'verification_reminder',
+      milestone: 'days_3',
+      cycleId: '2027-02-01',
+    });
+    expect(nextCycle.eligibleUsers).toBe(2);
+    expect(nextCycle.dedupeKey).toContain('2027-02-01');
+  });
+
+  it('aborts app_update campaign when release asset URL is unavailable', async () => {
+    const res = await campaigns.sendCampaign({
+      type: 'app_update',
+      targetVersion: '9.9.9',
+      releaseUrl: 'https://invalid.local.test/nonexistent-asset.apk',
+    });
+    expect(res.sent).toBe(0);
+    expect(res.error).toContain('not available');
   });
 });

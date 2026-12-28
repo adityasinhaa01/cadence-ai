@@ -739,12 +739,24 @@ export function App() {
         handles.push(
           await push.addListener('pushNotificationActionPerformed', (action) => {
             const notif = (action.notification || {}) as {
-              data?: { deepLinkModule?: string };
+              data?: { deepLinkModule?: string; externalUrl?: string };
             };
-            const target = notif.data?.deepLinkModule as ActiveModule | undefined;
+            const externalUrl = notif.data?.externalUrl;
+            if (
+              typeof externalUrl === 'string' &&
+              externalUrl.startsWith('https://github.com/adityasinhaa01/cadence-ai/releases')
+            ) {
+              window.open(externalUrl, '_blank', 'noopener,noreferrer');
+              return;
+            }
+            const target = notif.data?.deepLinkModule;
+            if (target === 'verify_email') {
+              setSettingsModalOpen(true);
+              return;
+            }
             if (target) {
               sessionStorage.setItem('cadence_pending_deeplink', target);
-              setActiveModule(target);
+              setActiveModule(target as ActiveModule);
             }
           })
         );
