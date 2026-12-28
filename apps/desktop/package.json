@@ -12,10 +12,10 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "prepare:web": "node -e \"const fs=require('fs'),p=require('path');const src=p.resolve('../web/dist'),dst=p.resolve('./web-dist');fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(src,dst,{recursive:true});\"",
-    "pack:linux": "pnpm run build && pnpm run prepare:web && electron-builder --linux --config electron-builder.yml",
-    "pack:win": "pnpm run build && pnpm run prepare:web && electron-builder --win --config electron-builder.yml",
-    "pack:mac": "pnpm run build && pnpm run prepare:web && electron-builder --mac --config electron-builder.yml",
-    "pack:all": "pnpm run build && pnpm run prepare:web && electron-builder -mwl --config electron-builder.yml"
+    "pack:linux": "pnpm run build && pnpm run prepare:web && electron-builder --linux --publish never --config electron-builder.yml",
+    "pack:win": "pnpm run build && pnpm run prepare:web && electron-builder --win --publish never --config electron-builder.yml",
+    "pack:mac": "pnpm run build && pnpm run prepare:web && electron-builder --mac --publish never --config electron-builder.yml",
+    "pack:all": "pnpm run build && pnpm run prepare:web && electron-builder -mwl --publish never --config electron-builder.yml"
   },
   "dependencies": {
     "@cadence/shared": "workspace:*",
