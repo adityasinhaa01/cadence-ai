@@ -15,8 +15,10 @@ import {
   GitBranch,
 } from 'lucide-react';
 import type { ThemeMode, UserDTO } from '@cadence/shared';
-import { api, setAuthToken } from '../lib/api';
+import { api, ApiError, setAuthToken } from '../lib/api';
 import { CadenceLogo } from './CadenceLogo';
+import { ForgotPasswordPanel, VerifyEmailPanel } from './AuthOtpPanels';
+import { PasswordStrengthBar } from './PasswordStrengthBar';
 
 interface DesktopAuthScreenProps {
   theme: ThemeMode;
@@ -54,7 +56,11 @@ export function DesktopAuthScreen({
   onToggleTheme,
   onAuthenticated,
 }: DesktopAuthScreenProps) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'verify' | 'forgot'>('signin');
+  const [verifyEmailAddr, setVerifyEmailAddr] = useState('');
+  const [verifyCooldown, setVerifyCooldown] = useState(60);
+  const [verifyExistingNotice, setVerifyExistingNotice] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -70,28 +76,46 @@ export function DesktopAuthScreen({
     e.preventDefault();
     if (submitting) return;
     setError(null);
+    setNotice(null);
     setSubmitting(true);
 
     try {
-      const res =
-        mode === 'signup'
-          ? await api.signUp({
-              name: name.trim(),
-              email: email.trim(),
-              password,
-              geminiApiKey: geminiApiKey.trim() || undefined,
-              firecrawlApiKey: firecrawlApiKey.trim() || undefined,
-              leetcodeUsername: leetcodeUsername.trim() || undefined,
-              githubUsername: githubUsername.trim() || undefined,
-            })
-          : await api.signIn({
-              email: email.trim(),
-              password,
-            });
-
-      setAuthToken(res.token);
-      onAuthenticated(res.user, res.token);
+      if (mode === 'signup') {
+        const res = await api.signUp({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          geminiApiKey: geminiApiKey.trim() || undefined,
+          firecrawlApiKey: firecrawlApiKey.trim() || undefined,
+          leetcodeUsername: leetcodeUsername.trim() || undefined,
+          githubUsername: githubUsername.trim() || undefined,
+        });
+        if ('requiresVerification' in res) {
+          setVerifyEmailAddr(res.email);
+          setVerifyCooldown(res.resendCooldownSeconds || 60);
+          setVerifyExistingNotice(false);
+          setMode('verify');
+          return;
+        }
+        setAuthToken(res.token);
+        onAuthenticated(res.user, res.token);
+      } else {
+        const res = await api.signIn({
+          email: email.trim(),
+          password,
+        });
+        setAuthToken(res.token);
+        onAuthenticated(res.user, res.token);
+      }
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+        const targetEmail = err.email || email.trim();
+        setVerifyEmailAddr(targetEmail);
+        setVerifyExistingNotice(true);
+        setVerifyCooldown(0);
+        setMode('verify');
+        return;
+      }
       setError(
         err instanceof Error ? err.message : 'Authentication failed. Please try again.'
       );
@@ -226,6 +250,29 @@ export function DesktopAuthScreen({
             style={{ animationDelay: '120ms' }}
             className="animate-cadence-fade-up w-full max-w-md rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#141417] p-5 sm:p-7 shadow-sm space-y-5"
           >
+            {mode === 'verify' ? (
+              <VerifyEmailPanel
+                email={verifyEmailAddr}
+                initialCooldownSeconds={verifyCooldown}
+                existingUserNotice={verifyExistingNotice}
+                onVerified={onAuthenticated}
+                onChangeEmail={() => {
+                  setMode('signup');
+                  setError(null);
+                }}
+              />
+            ) : mode === 'forgot' ? (
+              <ForgotPasswordPanel
+                initialEmail={email}
+                onBackToSignIn={(msg) => {
+                  setMode('signin');
+                  setError(null);
+                  setPassword('');
+                  if (msg) setNotice(msg);
+                }}
+              />
+            ) : (
+            <>
             <div>
               <h2 className="text-lg font-semibold">
                 {mode === 'signin' ? 'Sign in to Cadence' : 'Create your account'}
@@ -233,7 +280,7 @@ export function DesktopAuthScreen({
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 {mode === 'signin'
                   ? 'Sign in to open your Cadence workspace.'
-                  : 'Set up your private workspace and optional API keys.'}
+                  : 'Set up your private workspace with email verification.'}
               </p>
             </div>
 
@@ -243,6 +290,7 @@ export function DesktopAuthScreen({
                 onClick={() => {
                   setMode('signin');
                   setError(null);
+                  setNotice(null);
                 }}
                 className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
                   mode === 'signin'
@@ -257,6 +305,7 @@ export function DesktopAuthScreen({
                 onClick={() => {
                   setMode('signup');
                   setError(null);
+                  setNotice(null);
                 }}
                 className={`py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
                   mode === 'signup'
@@ -268,8 +317,20 @@ export function DesktopAuthScreen({
               </button>
             </div>
 
+            {notice && (
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-300"
+              >
+                {notice}
+              </div>
+            )}
+
             {error && (
-              <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300"
+              >
                 {error}
               </div>
             )}
@@ -314,22 +375,40 @@ export function DesktopAuthScreen({
               </div>
 
               <div>
-                <label
-                  htmlFor="auth-password-input"
-                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
-                >
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor="auth-password-input"
+                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                  >
+                    Password
+                  </label>
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setNotice(null);
+                        setMode('forgot');
+                      }}
+                      className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <input
                   id="auth-password-input"
                   type="password"
                   required
-                  minLength={mode === 'signup' ? 6 : 1}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  minLength={mode === 'signup' ? 8 : 1}
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
+                  placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
                   className="w-full px-3 py-2 rounded-lg border border-stone-300 dark:border-zinc-700 bg-[#FAF9F7] dark:bg-[#1A1A1E] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50"
                 />
+                {mode === 'signup' && <PasswordStrengthBar password={password} />}
               </div>
 
               {mode === 'signup' && (
@@ -416,12 +495,14 @@ export function DesktopAuthScreen({
                   {submitting
                     ? 'Connecting...'
                     : mode === 'signup'
-                    ? 'Create & Open Workspace'
+                    ? 'Send Verification Code'
                     : 'Sign In'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
+            </>
+            )}
 
             <div className="pt-2 border-t border-stone-200 dark:border-zinc-800 flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />

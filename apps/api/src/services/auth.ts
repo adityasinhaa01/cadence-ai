@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, or } from 'drizzle-orm';
 import type { AppSettingsDTO, UserDTO, UserRole } from '@cadence/shared';
 import { db } from '../db/index.js';
-import { calendars, sessions, settings, users } from '../db/schema.js';
+import { calendars, pushTokens, sessions, settings, users } from '../db/schema.js';
+import { hashPasswordAsync, verifyPasswordAsync } from './passwordPolicy.js';
+
+export { hashPasswordAsync, verifyPasswordAsync };
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -27,21 +30,45 @@ export function makeInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+export function isEmailVerificationRequired(): boolean {
+  return process.env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true';
+}
+
+export function hashSessionToken(rawToken: string): string {
+  const digest = crypto.createHash('sha256').update(rawToken).digest('hex');
+  return `sha256:${digest}`;
+}
+
 export async function createSession(userId: string): Promise<string> {
-  const token = crypto.randomBytes(32).toString('hex');
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const storedToken = hashSessionToken(rawToken);
   const now = new Date();
   const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   await db.insert(sessions).values({
-    token,
+    token: storedToken,
     userId,
     createdAt: now.toISOString(),
     expiresAt: expires.toISOString(),
   });
-  return token;
+  return rawToken;
 }
 
-export async function deleteSession(token: string): Promise<void> {
-  await db.delete(sessions).where(eq(sessions.token, token));
+export async function deleteSession(rawToken: string): Promise<void> {
+  const hashed = hashSessionToken(rawToken);
+  await db
+    .delete(sessions)
+    .where(or(eq(sessions.token, hashed), eq(sessions.token, rawToken)));
+}
+
+export async function deleteAllUserSessions(userId: string): Promise<void> {
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+export async function deactivateUserPushToken(userId: string, token: string): Promise<void> {
+  await db
+    .update(pushTokens)
+    .set({ active: false, updatedAt: new Date().toISOString() })
+    .where(and(eq(pushTokens.userId, userId), eq(pushTokens.token, token)));
 }
 
 export function extractToken(req: FastifyRequest): string | null {
@@ -54,14 +81,23 @@ export function extractToken(req: FastifyRequest): string | null {
 }
 
 export async function getUserFromRequest(req: FastifyRequest): Promise<UserDTO | null> {
-  const token = extractToken(req);
-  if (!token) return null;
+  const rawToken = extractToken(req);
+  if (!rawToken) return null;
 
+  const hashed = hashSessionToken(rawToken);
   const nowIso = new Date().toISOString();
+
+  // Match hashed token (v0.1.6+) or legacy raw token during staged rollout.
   const [session] = await db
     .select()
     .from(sessions)
-    .where(and(eq(sessions.token, token), gt(sessions.expiresAt, nowIso)));
+    .where(
+      and(
+        or(eq(sessions.token, hashed), eq(sessions.token, rawToken)),
+        gt(sessions.expiresAt, nowIso)
+      )
+    )
+    .limit(1);
 
   if (!session) return null;
 
@@ -72,6 +108,8 @@ export async function getUserFromRequest(req: FastifyRequest): Promise<UserDTO |
       email: users.email,
       initials: users.initials,
       role: users.role,
+      emailVerified: users.emailVerified,
+      emailVerifiedAt: users.emailVerifiedAt,
       createdAt: users.createdAt,
     })
     .from(users)
@@ -79,8 +117,14 @@ export async function getUserFromRequest(req: FastifyRequest): Promise<UserDTO |
 
   if (!user) return null;
   return {
-    ...user,
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    initials: user.initials,
     role: (user.role === 'admin' ? 'admin' : 'user') as UserRole,
+    emailVerified: Boolean(user.emailVerified),
+    emailVerifiedAt: user.emailVerifiedAt || '',
+    createdAt: user.createdAt,
   };
 }
 
@@ -91,6 +135,14 @@ export async function requireUser(
   const user = await getUserFromRequest(req);
   if (!user) {
     reply.status(401).send({ error: 'Authentication required. Please sign in.' });
+    return null;
+  }
+  if (isEmailVerificationRequired() && !user.emailVerified) {
+    reply.status(403).send({
+      code: 'EMAIL_NOT_VERIFIED',
+      email: user.email,
+      error: 'Email verification required before accessing your workspace.',
+    });
     return null;
   }
   return user;

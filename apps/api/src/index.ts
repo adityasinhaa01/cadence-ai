@@ -30,8 +30,21 @@ const HOST = process.env.HOST || '0.0.0.0';
 async function main() {
   await initDatabase();
 
+  const trustProxyRaw = process.env.TRUST_PROXY_HOPS;
+  const maxProxyHops =
+    trustProxyRaw !== undefined && trustProxyRaw.trim() !== '' && Number.isFinite(Number(trustProxyRaw))
+      ? Math.max(0, Math.floor(Number(trustProxyRaw)))
+      : 1;
+  // Trust only the configured proxy hop count (default: 1 for Heroku router)
+  // so client-spoofed X-Forwarded-For headers cannot bypass IP rate limits.
+  const trustProxy =
+    trustProxyRaw === 'false'
+      ? false
+      : (_address: string, hop: number) => hop <= maxProxyHops;
+
   const app = Fastify({
     logger: true,
+    trustProxy,
     bodyLimit: 25 * 1024 * 1024, // 25MB for multi-page PDF base64 uploads
   });
   const corsOrigins = process.env.CORS_ORIGIN
@@ -39,6 +52,11 @@ async function main() {
         .map((s) => s.trim())
         .filter(Boolean)
     : null;
+  if (process.env.NODE_ENV === 'production' && (!corsOrigins || corsOrigins.length === 0)) {
+    app.log.warn(
+      'CORS_ORIGIN is not set in production; set an explicit comma-separated origin allowlist for hardened browser security.'
+    );
+  }
   await app.register(cors, {
     origin: corsOrigins && corsOrigins.length > 0 ? corsOrigins : true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],

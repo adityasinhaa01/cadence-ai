@@ -80,7 +80,48 @@ async function initPostgresDatabase(): Promise<void> {
       password_hash TEXT NOT NULL,
       initials TEXT NOT NULL DEFAULT 'U',
       role TEXT NOT NULL DEFAULT 'user',
+      email_verified BOOLEAN NOT NULL DEFAULT false,
+      email_verified_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
+    );
+
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE IF NOT EXISTS pending_registrations (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      initials TEXT NOT NULL DEFAULT 'U',
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS email_verification_codes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT '',
+      pending_id TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 5,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_evc_email_purpose_created
+      ON email_verification_codes(email, purpose, created_at);
+
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL DEFAULT 0,
+      window_start TEXT NOT NULL,
+      expires_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS sessions (
@@ -371,7 +412,45 @@ const SQLITE_SCHEMA_SQL = `
       password_hash TEXT NOT NULL,
       initials TEXT NOT NULL DEFAULT 'U',
       role TEXT NOT NULL DEFAULT 'user',
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      email_verified_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS pending_registrations (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      initials TEXT NOT NULL DEFAULT 'U',
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS email_verification_codes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT '',
+      pending_id TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 5,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_evc_email_purpose_created
+      ON email_verification_codes(email, purpose, created_at);
+
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL DEFAULT 0,
+      window_start TEXT NOT NULL,
+      expires_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS sessions (
@@ -594,6 +673,12 @@ async function initTursoDatabase(): Promise<void> {
       }
     }
   };
+
+  await ensureTursoColumns('users', [
+    ['role', `TEXT NOT NULL DEFAULT 'user'`],
+    ['email_verified', 'INTEGER NOT NULL DEFAULT 0'],
+    ['email_verified_at', `TEXT NOT NULL DEFAULT ''`],
+  ]);
 
   await ensureTursoColumns('habits', [
     ['goal_total_questions', 'INTEGER NOT NULL DEFAULT 0'],
@@ -884,6 +969,12 @@ function initSqliteDatabase(): void {
   const userCols = sqlite.prepare(`PRAGMA table_info(users)`).all() as { name: string }[];
   if (!userCols.some((c) => c.name === 'role')) {
     sqlite.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`);
+  }
+  if (!userCols.some((c) => c.name === 'email_verified')) {
+    sqlite.exec(`ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!userCols.some((c) => c.name === 'email_verified_at')) {
+    sqlite.exec(`ALTER TABLE users ADD COLUMN email_verified_at TEXT NOT NULL DEFAULT ''`);
   }
 }
 

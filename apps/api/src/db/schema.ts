@@ -27,6 +27,8 @@ const sqliteUsers = sqliteTable('users', {
   passwordHash: text('password_hash').notNull(),
   initials: text('initials').notNull().default('U'),
   role: text('role').notNull().default('user'),
+  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+  emailVerifiedAt: text('email_verified_at').notNull().default(''),
   createdAt: text('created_at').notNull(),
 });
 
@@ -290,6 +292,39 @@ const sqliteNotificationInbox = sqliteTable('notification_inbox', {
   readAt: text('read_at').notNull().default(''),
 });
 
+const sqlitePendingRegistrations = sqliteTable('pending_registrations', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull(),
+  name: text('name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  initials: text('initials').notNull().default('U'),
+  metadataJson: text('metadata_json').notNull().default('{}'),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+const sqliteEmailVerificationCodes = sqliteTable('email_verification_codes', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().default(''),
+  pendingId: text('pending_id').notNull().default(''),
+  email: text('email').notNull(),
+  purpose: text('purpose').notNull(),
+  codeHash: text('code_hash').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  maxAttempts: integer('max_attempts').notNull().default(5),
+  expiresAt: text('expires_at').notNull(),
+  consumedAt: text('consumed_at').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+});
+
+const sqliteAuthRateLimits = sqliteTable('auth_rate_limits', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull().default(0),
+  windowStart: text('window_start').notNull(),
+  expiresAt: text('expires_at').notNull(),
+});
+
 // ── PostgreSQL Table Definitions (Neon / Render production) ─────────────────
 
 const pgUsers = pgTable('users', {
@@ -299,6 +334,8 @@ const pgUsers = pgTable('users', {
   passwordHash: pgText('password_hash').notNull(),
   initials: pgText('initials').notNull().default('U'),
   role: pgText('role').notNull().default('user'),
+  emailVerified: pgBoolean('email_verified').notNull().default(false),
+  emailVerifiedAt: pgText('email_verified_at').notNull().default(''),
   createdAt: pgText('created_at').notNull(),
 });
 
@@ -546,6 +583,39 @@ const pgNotificationInbox = pgTable('notification_inbox', {
   readAt: pgText('read_at').notNull().default(''),
 });
 
+const pgPendingRegistrations = pgTable('pending_registrations', {
+  id: pgText('id').primaryKey(),
+  email: pgText('email').notNull(),
+  name: pgText('name').notNull(),
+  passwordHash: pgText('password_hash').notNull(),
+  initials: pgText('initials').notNull().default('U'),
+  metadataJson: pgText('metadata_json').notNull().default('{}'),
+  expiresAt: pgText('expires_at').notNull(),
+  createdAt: pgText('created_at').notNull(),
+  updatedAt: pgText('updated_at').notNull(),
+});
+
+const pgEmailVerificationCodes = pgTable('email_verification_codes', {
+  id: pgText('id').primaryKey(),
+  userId: pgText('user_id').notNull().default(''),
+  pendingId: pgText('pending_id').notNull().default(''),
+  email: pgText('email').notNull(),
+  purpose: pgText('purpose').notNull(),
+  codeHash: pgText('code_hash').notNull(),
+  attempts: pgInteger('attempts').notNull().default(0),
+  maxAttempts: pgInteger('max_attempts').notNull().default(5),
+  expiresAt: pgText('expires_at').notNull(),
+  consumedAt: pgText('consumed_at').notNull().default(''),
+  createdAt: pgText('created_at').notNull(),
+});
+
+const pgAuthRateLimits = pgTable('auth_rate_limits', {
+  key: pgText('key').primaryKey(),
+  count: pgInteger('count').notNull().default(0),
+  windowStart: pgText('window_start').notNull(),
+  expiresAt: pgText('expires_at').notNull(),
+});
+
 // Unified runtime exports (typed against SQLite schema shape for Drizzle compatibility)
 export const users = (isPostgres ? pgUsers : sqliteUsers) as unknown as typeof sqliteUsers;
 export const sessions = (isPostgres ? pgSessions : sqliteSessions) as unknown as typeof sqliteSessions;
@@ -564,3 +634,6 @@ export const aiMessages = (isPostgres ? pgAiMessages : sqliteAiMessages) as unkn
 export const bulkSchedulePlans = (isPostgres ? pgBulkSchedulePlans : sqliteBulkSchedulePlans) as unknown as typeof sqliteBulkSchedulePlans;
 export const pushTokens = (isPostgres ? pgPushTokens : sqlitePushTokens) as unknown as typeof sqlitePushTokens;
 export const notificationInbox = (isPostgres ? pgNotificationInbox : sqliteNotificationInbox) as unknown as typeof sqliteNotificationInbox;
+export const pendingRegistrations = (isPostgres ? pgPendingRegistrations : sqlitePendingRegistrations) as unknown as typeof sqlitePendingRegistrations;
+export const emailVerificationCodes = (isPostgres ? pgEmailVerificationCodes : sqliteEmailVerificationCodes) as unknown as typeof sqliteEmailVerificationCodes;
+export const authRateLimits = (isPostgres ? pgAuthRateLimits : sqliteAuthRateLimits) as unknown as typeof sqliteAuthRateLimits;

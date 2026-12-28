@@ -34,6 +34,7 @@ import type {
   ReleaseAnnouncementDTO,
   ResumeIntelligenceDTO,
   ScrapedJobDTO,
+  SignUpResponseDTO,
   StudySourceType,
   UserDTO,
   UserResumeDTO,
@@ -92,6 +93,33 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
   unauthorizedHandler = fn;
 }
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  email?: string;
+  retryAfterSeconds?: number;
+  remainingAttempts?: number;
+
+  constructor(
+    message: string,
+    opts: {
+      status: number;
+      code?: string;
+      email?: string;
+      retryAfterSeconds?: number;
+      remainingAttempts?: number;
+    }
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = opts.status;
+    this.code = opts.code;
+    this.email = opts.email;
+    this.retryAfterSeconds = opts.retryAfterSeconds;
+    this.remainingAttempts = opts.remainingAttempts;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (init?.body !== undefined) {
@@ -115,15 +143,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body = await res.text();
     let msg = body || `Request failed: ${res.status}`;
+    let code: string | undefined;
+    let email: string | undefined;
+    let retryAfterSeconds: number | undefined;
+    let remainingAttempts: number | undefined;
     try {
       const parsed = JSON.parse(body);
       if (parsed && typeof parsed.error === 'string') {
         msg = parsed.error;
       }
+      if (parsed && typeof parsed.code === 'string') code = parsed.code;
+      if (parsed && typeof parsed.email === 'string') email = parsed.email;
+      if (parsed && typeof parsed.retryAfterSeconds === 'number') {
+        retryAfterSeconds = parsed.retryAfterSeconds;
+      }
+      if (parsed && typeof parsed.remainingAttempts === 'number') {
+        remainingAttempts = parsed.remainingAttempts;
+      }
     } catch {
       // keep raw text
     }
-    throw new Error(msg);
+    throw new ApiError(msg, {
+      status: res.status,
+      code,
+      email,
+      retryAfterSeconds,
+      remainingAttempts,
+    });
   }
   return res.json() as Promise<T>;
 }
@@ -140,7 +186,33 @@ export const api = {
     leetcodeUsername?: string;
     githubUsername?: string;
   }) =>
-    request<AuthResponseDTO>('/auth/signup', {
+    request<SignUpResponseDTO>('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  verifyEmail: (data: { email: string; code: string }) =>
+    request<AuthResponseDTO>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  resendVerification: (email: string) =>
+    request<{ ok: boolean; message: string; resendCooldownSeconds: number }>(
+      '/auth/resend-verification',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }
+    ),
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean; message: string; resendCooldownSeconds: number }>(
+      '/auth/forgot-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }
+    ),
+  resetPassword: (data: { email: string; code: string; newPassword: string }) =>
+    request<{ ok: boolean; message: string }>('/auth/reset-password', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -150,7 +222,11 @@ export const api = {
       body: JSON.stringify(data),
     }),
   getMe: () => request<{ user: UserDTO }>('/auth/me'),
-  signOut: () => request<{ ok: boolean }>('/auth/signout', { method: 'POST' }),
+  signOut: (pushToken?: string) =>
+    request<{ ok: boolean }>('/auth/signout', {
+      method: 'POST',
+      body: JSON.stringify(pushToken ? { pushToken } : {}),
+    }),
 
   getAdminOverview: () => request<AdminOverviewDTO>('/admin/overview'),
   getAdminUserDetail: (userId: string) =>

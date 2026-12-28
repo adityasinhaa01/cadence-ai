@@ -524,6 +524,8 @@ export interface UserDTO {
   email: string;
   initials: string;
   role: UserRole;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string;
   createdAt: string;
 }
 
@@ -586,15 +588,38 @@ export interface AdminUserDetailDTO {
   scrapedJobs: ScrapedJobDTO[];
 }
 
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+export const OTP_LENGTH = 6;
+
+export const PasswordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`)
+  .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters.`);
+
+export const OtpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit verification code.');
+
 export interface AuthResponseDTO {
   user: UserDTO;
   token: string;
 }
 
+export interface AuthPendingVerificationDTO {
+  requiresVerification: true;
+  email: string;
+  message: string;
+  resendCooldownSeconds: number;
+}
+
+export type SignUpResponseDTO = AuthResponseDTO | AuthPendingVerificationDTO;
+
 export const SignUpSchema = z.object({
   name: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(160),
-  password: z.string().min(6).max(128),
+  password: PasswordSchema,
   geminiApiKey: z.string().max(300).optional(),
   firecrawlApiKey: z.string().max(300).optional(),
   leetcodeUsername: z.string().max(80).optional(),
@@ -603,7 +628,26 @@ export const SignUpSchema = z.object({
 
 export const SignInSchema = z.object({
   email: z.string().trim().email().max(160),
-  password: z.string().min(1).max(128),
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+
+export const VerifyEmailSchema = z.object({
+  email: z.string().trim().email().max(160),
+  code: OtpCodeSchema,
+});
+
+export const ResendVerificationSchema = z.object({
+  email: z.string().trim().email().max(160),
+});
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().trim().email().max(160),
+});
+
+export const ResetPasswordSchema = z.object({
+  email: z.string().trim().email().max(160),
+  code: OtpCodeSchema,
+  newPassword: PasswordSchema,
 });
 
 export interface ReleaseAnnouncementDTO {
